@@ -11,63 +11,55 @@ import legacySunday2026 from "./sunday-2026-legacy.json";
 import legacyPlanning2026 from "./planning-2026-legacy.json";
 import {
   COQUE_PLACES,
-  GENERAL_COLUMN_KEY,
   PLANNING_DAYS,
   PROGRAMME_CATEGORIES,
   PROGRAMME_END,
   PROGRAMME_START,
   PROGRAMME_STEP,
-  activityMatchesColumn,
-  buildProgrammeColumns,
+  applyBriefingSeries,
+  getActivityConflicts,
+  getActivityGroups,
   getCategory,
-  getColumnMatchTargets,
-  mergeExtraColumn,
-  moveActivityToDay,
-  getColumnSuggestion,
   getColumnActivities,
   getPlanningDay,
   getPlanningDayDate,
   getProgrammeTimeOptions,
-  getTeamSubRoleNames,
+  getSeriesRows,
+  getTimelineForGroups,
   getTrackEntries,
-  getVolunteerColumns,
-  getVolunteerTimeline,
   importLegacyDay,
   layoutLanes,
+  moveActivityToDay,
   normalizeProgramme,
   sortActivitiesForList,
+  stackSeriesActivities,
   toMinutes,
   toTimeLabel,
 } from "./meeting-day-programme";
+import {
+  EVERYONE,
+  assignmentFromSelection,
+  assignmentIncludes,
+  buildGroupCatalogue,
+  groupLabel,
+  selectionFromAssignment,
+  setFamilyInSelection,
+  summarizeAssignment,
+  teamLeadsByGroup,
+  toggleGroupInSelection,
+} from "./planning-groups";
 
 // Équipes & affectations › Planning : un onglet par jour de la CLIM Week
-// (lundi → lundi). Le dimanche est la grille du jour du meeting (maquette
-// design/programme validée par Margot le 09/11/2026) ; les autres jours
-// reprennent le même principe, en grille ou en liste (décision du 09/11/2026).
+// (lundi → lundi), en grille ou en liste. Depuis le 24/11/2026 (maquette
+// design/planning/maquette-planning-groupes.html) : les colonnes sont des
+// rangements (lieu, chantier) ; on assigne des groupes à une colonne ou à une
+// activité, on crée les briefings par groupe en une fois, et « Voir comme »
+// montre ce que voit une équipe ou un poste dans son planning.
 
 const ROW_PX = 20;
 const SAVE_DELAY_MS = 600;
 const LEGACY = { ...legacyPlanning2026, sunday: legacySunday2026 };
-
 const OTHER_PLACE = "__other__";
-
-const PANEL_STORAGE_KEY = "myclim.planning.panelCollapsed";
-
-function readPanelCollapsed() {
-  try {
-    return window.localStorage.getItem(PANEL_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-function writePanelCollapsed(collapsed) {
-  try {
-    window.localStorage.setItem(PANEL_STORAGE_KEY, collapsed ? "1" : "0");
-  } catch {
-    // Stockage indisponible (navigation privée) : le choix vaut pour la page.
-  }
-}
 
 function newId(prefix) {
   return `${prefix}-${globalThis.crypto?.randomUUID?.() || Math.random().toString(36).slice(2)}`;
@@ -77,11 +69,318 @@ function formatDayDate(date) {
   return date ? date.toLocaleDateString("fr-FR", { day: "numeric", month: "short" }) : "";
 }
 
-function columnLabel(column) {
-  return column.kind === "subrole" ? `${column.teamName} › ${column.name}` : column.name;
+// Nom affiché d'une colonne : le sien, sinon celui de son groupe (colonne
+// reprise de l'ancien planning, où chaque colonne était une équipe).
+function columnTitle(column, catalogue) {
+  if (column.name) return column.name;
+  return summarizeAssignment(column.groups, catalogue)[0]?.text || "Colonne";
 }
 
-function ActivityBlock({ activity, lane, laneCount, selected, onSelect, showMulti }) {
+function GroupChips({ assignment, catalogue, inherited = false, empty }) {
+  const items = summarizeAssignment(assignment, catalogue);
+  if (!items.length) return empty ? <span className="mdp-gchip mdp-gchip--none">{empty}</span> : null;
+  return items.map((item) => (
+    <span key={item.text} className={`mdp-gchip${item.all ? " mdp-gchip--all" : ""}${inherited ? " mdp-gchip--inherited" : ""}`}>
+      {inherited ? "↳ " : ""}
+      {item.text}
+    </span>
+  ));
+}
+
+// Sélecteur de groupes : « Tout le monde / Tous les bénévoles / Toute
+// l'organisation », tout cocher / décocher par famille, puis équipe par
+// équipe ou poste par poste.
+// allowNone : « Aucun » n'a de sens que pour une colonne (pour une activité,
+// ne rien cocher revient à reprendre les groupes de sa colonne).
+function GroupPicker({ catalogue, value, onChange, allowNone = true }) {
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState({});
+  const selection = useMemo(() => selectionFromAssignment(value, catalogue), [value, catalogue]);
+  const query = search.trim().toLowerCase();
+  const apply = (next) => onChange(assignmentFromSelection(next, catalogue));
+  const matches = (group) => !query || group.name.toLowerCase().includes(query) || group.subs.some((sub) => sub.name.toLowerCase().includes(query));
+
+  return (
+    <div className="mdp-picker">
+      <div className="mdp-picker__top">
+        <button className="mdp-btn" type="button" onClick={() => onChange({ ...EVERYONE })}>
+          Tout le monde
+        </button>
+        <button className="mdp-btn" type="button" onClick={() => apply(setFamilyInSelection(selection, "vol", true, catalogue))}>
+          Tous les bénévoles
+        </button>
+        <button className="mdp-btn" type="button" onClick={() => apply(setFamilyInSelection(selection, "org", true, catalogue))}>
+          Toute l'organisation
+        </button>
+        {allowNone ? (
+          <button className="mdp-btn" type="button" onClick={() => onChange(null)}>
+            Aucun
+          </button>
+        ) : null}
+        <input placeholder="Rechercher une équipe ou un poste…" value={search} onChange={(event) => setSearch(event.target.value)} />
+      </div>
+      {catalogue.families.map((family) => {
+        const count = family.groups.filter((group) => selection.has(group.id)).length;
+        const groups = family.groups.filter(matches);
+        if (!groups.length) return null;
+        return (
+          <div key={family.id} className="mdp-picker__family">
+            <div className="mdp-picker__familyhead">
+              <strong>{family.label.fr}</strong>
+              <span className="mdp-muted">
+                {count}/{family.groups.length}
+              </span>
+              <span className="mdp-picker__spacer" />
+              <button className="mdp-linkbtn" type="button" onClick={() => apply(setFamilyInSelection(selection, family.id, true, catalogue))}>
+                tout cocher
+              </button>
+              <button className="mdp-linkbtn" type="button" onClick={() => apply(setFamilyInSelection(selection, family.id, false, catalogue))}>
+                tout décocher
+              </button>
+            </div>
+            {groups.map((group) => {
+              const partial = !selection.has(group.id) && group.subs.some((sub) => selection.has(sub.id));
+              const expanded = open[group.id] || (query && group.subs.some((sub) => sub.name.toLowerCase().includes(query)));
+              return (
+                <div key={group.id}>
+                  <div className="mdp-picker__row">
+                    <button
+                      aria-label={expanded ? `Replier les postes de ${group.name}` : `Postes de ${group.name}`}
+                      className="mdp-picker__exp"
+                      disabled={!group.subs.length}
+                      type="button"
+                      onClick={() => setOpen((current) => ({ ...current, [group.id]: !current[group.id] }))}
+                    >
+                      {group.subs.length ? (expanded ? "▾" : "▸") : ""}
+                    </button>
+                    <label>
+                      <input
+                        checked={selection.has(group.id)}
+                        type="checkbox"
+                        onChange={(event) => apply(toggleGroupInSelection(selection, group.id, event.target.checked, catalogue))}
+                      />
+                      {group.name}
+                    </label>
+                    {partial ? (
+                      <span className="mdp-muted">· {group.subs.filter((sub) => selection.has(sub.id)).length} poste(s)</span>
+                    ) : null}
+                  </div>
+                  {expanded && group.subs.length ? (
+                    <div className="mdp-picker__subs">
+                      {group.subs.map((sub) => (
+                        <label key={sub.id}>
+                          <input
+                            checked={selection.has(sub.id) || selection.has(group.id)}
+                            disabled={selection.has(group.id)}
+                            type="checkbox"
+                            onChange={(event) => apply(toggleGroupInSelection(selection, sub.id, event.target.checked, catalogue))}
+                          />
+                          {sub.name}
+                        </label>
+                      ))}
+                    </div>
+                  ) : null}
+                </div>
+              );
+            })}
+          </div>
+        );
+      })}
+      <div className="mdp-picker__summary">
+        <GroupChips assignment={value} catalogue={catalogue} empty="Aucun groupe" />
+      </div>
+    </div>
+  );
+}
+
+// Tableau « Briefings par groupe » : une ligne par équipe (début, durée,
+// lieu, responsable — par défaut le chef d'équipe d'Affectations).
+function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, timeOptions, onSave, onClose }) {
+  const [rows, setRows] = useState(() => {
+    const existing = seriesId ? getSeriesRows(programme, seriesId) : [];
+    return catalogue.families.flatMap((family) =>
+      family.groups.map((group) => {
+        const saved = existing.find((row) => row.groupId === group.id);
+        return {
+          groupId: group.id,
+          family: family.id,
+          name: group.name,
+          on: seriesId ? Boolean(saved) : family.id === "vol",
+          start: saved?.start || "09:15",
+          duration: saved?.duration || 15,
+          place: saved?.place || "",
+          owner: saved ? saved.owner : (leads[group.id] || []).join(", "),
+        };
+      }),
+    );
+  });
+  const briefingColumn = programme.columns.find((column) => /briefing/i.test(column.name));
+  const existingColumnId = seriesId ? getSeriesRows(programme, seriesId)[0]?.columnId : "";
+  const [columnId, setColumnId] = useState(existingColumnId || briefingColumn?.id || "__new__");
+  const [bulkStart, setBulkStart] = useState("09:15");
+  const [bulkDuration, setBulkDuration] = useState(15);
+
+  const setRow = (index, patch) => setRows((current) => current.map((row, i) => (i === index ? { ...row, ...patch } : row)));
+  const setOn = (patch, filter = () => true) => setRows((current) => current.map((row) => (row.on && filter(row) ? { ...row, ...patch } : row)));
+
+  // Deux briefings au même endroit, ou avec le même responsable, en même temps.
+  const issues = useMemo(() => {
+    const on = rows.filter((row) => row.on && toMinutes(row.start) !== null);
+    const out = {};
+    on.forEach((row) => {
+      const start = toMinutes(row.start);
+      const end = start + Number(row.duration || 0);
+      const overlaps = on.filter((other) => other !== row && toMinutes(other.start) < end && start < toMinutes(other.start) + Number(other.duration || 0));
+      const samePlace = overlaps.filter((other) => row.place.trim() && other.place.trim().toLowerCase() === row.place.trim().toLowerCase());
+      const sameOwner = overlaps.filter((other) => row.owner.trim() && other.owner.trim().toLowerCase() === row.owner.trim().toLowerCase());
+      const short = (list) => list.slice(0, 2).map((other) => other.name).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "");
+      const messages = [samePlace.length ? `même lieu : ${short(samePlace)}` : "", sameOwner.length ? `même responsable : ${short(sameOwner)}` : ""].filter(Boolean);
+      if (messages.length) out[row.groupId] = messages;
+    });
+    return out;
+  }, [rows]);
+
+  const count = rows.filter((row) => row.on).length;
+  const allLeads = [...new Set(Object.values(leads).flat())];
+
+  return (
+    <div className="mdp-modal" role="dialog" aria-modal="true" aria-label="Briefings par groupe" onClick={onClose}>
+      <div className="mdp-modal__box" onClick={(event) => event.stopPropagation()}>
+        <h3>Briefings par groupe</h3>
+        <p className="mdp-muted">
+          Une ligne = un briefing, visible seulement par ce groupe. Le responsable proposé est le chef d'équipe (Affectations).
+          Plusieurs briefings peuvent avoir lieu en même temps dans des lieux différents.
+        </p>
+        <div className="mdp-modal__bulk">
+          <span className="mdp-muted">Lignes cochées :</span>
+          <select value={bulkStart} onChange={(event) => setBulkStart(event.target.value)}>
+            {timeOptions.map((time) => (
+              <option key={time}>{time}</option>
+            ))}
+          </select>
+          <button className="mdp-btn" type="button" onClick={() => setOn({ start: bulkStart })}>
+            même heure
+          </button>
+          <input min="5" step="5" type="number" value={bulkDuration} onChange={(event) => setBulkDuration(event.target.value)} />
+          <button className="mdp-btn" type="button" onClick={() => setOn({ duration: Number(bulkDuration) || 15 })}>
+            même durée (min)
+          </button>
+          <button
+            className="mdp-btn"
+            type="button"
+            onClick={() => {
+              let next = toMinutes(bulkStart);
+              setRows((current) =>
+                current.map((row) => {
+                  if (!row.on) return row;
+                  const start = toTimeLabel(Math.min(next, PROGRAMME_END - PROGRAMME_STEP));
+                  next += Number(row.duration) || PROGRAMME_STEP;
+                  return { ...row, start };
+                }),
+              );
+            }}
+          >
+            à la suite
+          </button>
+          <label className="mdp-modal__column">
+            Colonne
+            <select value={columnId} onChange={(event) => setColumnId(event.target.value)}>
+              <option value="__new__">Nouvelle colonne « Briefings »</option>
+              {programme.columns.map((column) => (
+                <option key={column.id} value={column.id}>
+                  {columnTitle(column, catalogue)}
+                </option>
+              ))}
+            </select>
+          </label>
+        </div>
+        <div className="mdp-modal__table">
+          {catalogue.families.map((family) => (
+            <table key={family.id} className="data-table data-table--sheet mdp-series">
+              <thead>
+                <tr>
+                  <th className="mdp-series__tick">
+                    <input
+                      aria-label={`Tout cocher : ${family.label.fr}`}
+                      checked={rows.filter((row) => row.family === family.id).every((row) => row.on)}
+                      type="checkbox"
+                      onChange={(event) => setRows((current) => current.map((row) => (row.family === family.id ? { ...row, on: event.target.checked } : row)))}
+                    />
+                  </th>
+                  <th>{family.label.fr}</th>
+                  <th>Début</th>
+                  <th>Durée</th>
+                  <th>Lieu</th>
+                  <th>Responsable</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, index) =>
+                  row.family !== family.id ? null : (
+                    <tr key={row.groupId} className={row.on ? "" : "mdp-series__off"}>
+                      <td className="mdp-series__tick">
+                        <input aria-label={`Briefing ${row.name}`} checked={row.on} type="checkbox" onChange={(event) => setRow(index, { on: event.target.checked })} />
+                      </td>
+                      <td className="mdp-series__name">{row.name}</td>
+                      <td>
+                        <select disabled={!row.on} value={row.start} onChange={(event) => setRow(index, { start: event.target.value })}>
+                          {timeOptions.map((time) => (
+                            <option key={time}>{time}</option>
+                          ))}
+                        </select>
+                      </td>
+                      <td>
+                        <input disabled={!row.on} min="5" step="5" type="number" value={row.duration} onChange={(event) => setRow(index, { duration: Number(event.target.value) || 15 })} />
+                      </td>
+                      <td>
+                        <input disabled={!row.on} list="mdp-places" value={row.place} onChange={(event) => setRow(index, { place: event.target.value })} />
+                      </td>
+                      <td>
+                        <input
+                          disabled={!row.on}
+                          list={`mdp-leads-${index}`}
+                          placeholder="Qui anime"
+                          value={row.owner}
+                          onChange={(event) => setRow(index, { owner: event.target.value })}
+                        />
+                        <datalist id={`mdp-leads-${index}`}>
+                          {[...new Set([...(leads[row.groupId] || []), ...allLeads])].map((name) => (
+                            <option key={name} value={name} />
+                          ))}
+                        </datalist>
+                      </td>
+                      <td className="mdp-series__issue">{row.on && issues[row.groupId] ? `⚠ ${issues[row.groupId].join(" · ")}` : ""}</td>
+                    </tr>
+                  ),
+                )}
+              </tbody>
+            </table>
+          ))}
+          <datalist id="mdp-places">
+            {COQUE_PLACES.map((place) => (
+              <option key={place} value={place} />
+            ))}
+          </datalist>
+        </div>
+        <div className="mdp-modal__actions">
+          <span className="mdp-muted">
+            {count} briefing(s){Object.keys(issues).length ? " · ⚠ à vérifier (parfois voulu)" : ""}
+          </span>
+          <span className="mdp-picker__spacer" />
+          <button className="mdp-btn" type="button" onClick={onClose}>
+            Annuler
+          </button>
+          <button className="mdp-btn mdp-btn--primary" type="button" onClick={() => onSave({ rows, columnId })}>
+            {seriesId ? "Mettre à jour les briefings" : "Créer les briefings"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function ActivityBlock({ activity, lane, laneCount, selected, dimmed, onSelect }) {
   const category = getCategory(activity.category);
   const top = ((toMinutes(activity.start) - PROGRAMME_START) / PROGRAMME_STEP) * ROW_PX;
   const height = Math.max(((toMinutes(activity.end) - toMinutes(activity.start)) / PROGRAMME_STEP) * ROW_PX - 1, ROW_PX - 1);
@@ -89,26 +388,25 @@ function ActivityBlock({ activity, lane, laneCount, selected, onSelect, showMult
   const details = [activity.people, activity.place, activity.owner && `Resp. ${activity.owner}`, activity.note].filter(Boolean).join(" · ");
   return (
     <button
-      className={`mdp-block${selected ? " mdp-block--selected" : ""}`}
+      className={`mdp-block${selected ? " mdp-block--selected" : ""}${dimmed ? " mdp-block--dim" : ""}${activity.stack ? " mdp-block--stack" : ""}`}
       style={{
         top,
         height,
         left: `calc(${lane * width}% + 2px)`,
         width: `calc(${width}% - 4px)`,
-        background: category.background,
+        background: activity.stack ? undefined : category.background,
         borderLeftColor: category.border,
       }}
       title={`${activity.start}–${activity.end} · ${activity.title}${details ? ` · ${details}` : ""}`}
       type="button"
       onClick={(event) => {
         event.stopPropagation();
-        onSelect(activity.id);
+        onSelect(activity);
       }}
     >
       <small>{activity.start}</small> {activity.title}
-      {showMulti && activity.columns.length > 1 ? <span className="mdp-block__multi">×{activity.columns.length}</span> : null}
-      {activity.people && height > 34 ? <small className="mdp-block__place">{activity.people}</small> : null}
-      {!activity.people && activity.place && height > 34 ? <small className="mdp-block__place">{activity.place}</small> : null}
+      {activity.owner && height > 34 ? <small className="mdp-block__place">Resp. {activity.owner}</small> : null}
+      {!activity.owner && (activity.people || activity.place) && height > 34 ? <small className="mdp-block__place">{activity.people || activity.place}</small> : null}
     </button>
   );
 }
@@ -116,7 +414,7 @@ function ActivityBlock({ activity, lane, laneCount, selected, onSelect, showMult
 export function MeetingDayProgrammePage() {
   const { siteEditionYear, loading: yearLoading } = useSiteEditionYear();
   const { editions } = useMeetingEditions();
-  const { roles: teams } = useTeamConfiguration();
+  const { roles: teams, teamAssignments } = useTeamConfiguration();
   const { teams: orgTeams } = useOrganisationTeams(true);
   const year = siteEditionYear || editions[0]?.year || null;
   const edition = editions.find((item) => Number(item.year || item.id) === Number(year)) || null;
@@ -146,67 +444,56 @@ export function MeetingDayProgrammePage() {
           );
         })}
       </nav>
-      <PlanningDayEditor key={`${year}-${dayKey}`} dayKey={dayKey} edition={edition} orgTeams={orgTeams} teams={teams} year={year} />
+      <PlanningDayEditor
+        key={`${year}-${dayKey}`}
+        dayKey={dayKey}
+        edition={edition}
+        orgTeams={orgTeams}
+        teamAssignments={teamAssignments || []}
+        teams={teams}
+        year={year}
+      />
     </section>
   );
 }
 
-function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
+function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignments }) {
   const day = getPlanningDay(dayKey);
   const isMeetingDay = dayKey === "sunday";
   const { programme: remoteProgramme, exists, loading, error } = useDayProgramme(year, dayKey);
 
   const [draft, setDraft] = useState(null);
-  const [selectedId, setSelectedId] = useState(null);
+  const [selection, setSelection] = useState(null); // { type: "activity" | "column", id }
   const [hiddenCategories, setHiddenCategories] = useState(() => new Set());
-  const [view, setView] = useState("board");
-  const [teamViewKey, setTeamViewKey] = useState("");
-  const [sidePanel, setSidePanel] = useState("activity");
-  // Panneau latéral replié (préférence gardée dans ce navigateur). Il se
-  // rouvre de lui-même dès qu'on choisit une autre activité ou « Colonnes ».
-  const [collapsedFor, setCollapsedFor] = useState(() => (readPanelCollapsed() ? { selectedId: null, sidePanel: "activity" } : null));
-  const [newColumnName, setNewColumnName] = useState("");
+  const [viewAs, setViewAs] = useState("");
+  const [series, setSeries] = useState(null); // { seriesId } (null = fermé)
   const [saveState, setSaveState] = useState("");
-  const [undo, setUndo] = useState(null);
   const saveTimer = useRef(null);
   const saveVersion = useRef(0);
 
   // Le brouillon local sert à l'édition ; il suit Firestore tant qu'on ne tape pas.
   const programme = draft || remoteProgramme;
-  const columns = useMemo(() => (programme ? buildProgrammeColumns(teams, programme, orgTeams) : []), [programme, teams, orgTeams]);
-  const allColumns = useMemo(
-    () => (programme ? buildProgrammeColumns(teams, programme, orgTeams, { all: true }) : []),
-    [programme, teams, orgTeams],
-  );
-  const matchTargets = useMemo(() => (programme ? getColumnMatchTargets(teams, programme, orgTeams) : []), [programme, teams, orgTeams]);
-  const targetByKey = useMemo(() => new Map(matchTargets.map((target) => [target.key, target])), [matchTargets]);
-  const matchByExtraId = useMemo(
-    () => new Map((programme?.extraColumns || []).map((column) => [column.id, getColumnSuggestion(column.name, matchTargets)])),
-    [programme, matchTargets],
-  );
-  const suggestedMatches = (programme?.extraColumns || [])
-    .filter((column) => matchByExtraId.get(column.id)?.strong)
-    .map((column) => ({ column, key: matchByExtraId.get(column.id).key }));
+  const catalogue = useMemo(() => buildGroupCatalogue(teams, orgTeams), [teams, orgTeams]);
+  const leads = useMemo(() => teamLeadsByGroup(teams, teamAssignments), [teams, teamAssignments]);
   const trackEntries = useMemo(() => (isMeetingDay ? getTrackEntries(edition?.timetable) : []), [edition, isMeetingDay]);
   const timeOptions = useMemo(() => getProgrammeTimeOptions(), []);
   const rows = (PROGRAMME_END - PROGRAMME_START) / PROGRAMME_STEP;
-  const selected = programme?.activities.find((activity) => activity.id === selectedId) || null;
+  const selectedActivity = selection?.type === "activity" ? programme?.activities.find((activity) => activity.id === selection.id) || null : null;
+  const selectedColumn = selection?.type === "column" ? programme?.columns.find((column) => column.id === selection.id) || null : null;
   const dayDate = getPlanningDayDate(edition?.date, dayKey);
   const dayTitle = `${isMeetingDay ? "Dimanche" : day.label}${dayDate ? ` ${formatDayDate(dayDate)}` : ""}`;
 
-  const panelCollapsed = Boolean(collapsedFor) && collapsedFor.selectedId === selectedId && collapsedFor.sidePanel === sidePanel;
-
-  function setPanelCollapsed(collapsed) {
-    setCollapsedFor(collapsed ? { selectedId, sidePanel } : null);
-    writePanelCollapsed(collapsed);
-  }
-
   useEffect(() => () => window.clearTimeout(saveTimer.current), []);
 
+  // Enregistre au format 2 ; une colonne reprise de l'ancien planning reçoit
+  // alors son nom (celui de son équipe) pour de bon.
+  function withNames(next) {
+    next.columns = next.columns.map((column) => (column.name ? column : { ...column, name: columnTitle(column, catalogue) }));
+    return next;
+  }
+
   function update(mutator) {
-    // Toute autre modification rend l'annulation du rattachement caduque.
-    setUndo(null);
-    const next = normalizeProgramme(mutator(structuredClone(programme)), dayKey);
+    const next = withNames(normalizeProgramme(mutator(structuredClone(programme)), dayKey));
     setDraft(next);
     setSaveState("Enregistrement…");
     saveVersion.current += 1;
@@ -226,10 +513,10 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
     }, SAVE_DELAY_MS);
   }
 
-  function updateSelected(patch) {
+  function updateActivity(id, patch) {
     update((current) => {
       current.activities = current.activities.map((activity) => {
-        if (activity.id !== selectedId) return activity;
+        if (activity.id !== id) return activity;
         const next = { ...activity, ...patch };
         if (toMinutes(next.end) <= toMinutes(next.start)) next.end = toTimeLabel(Math.min(toMinutes(next.start) + PROGRAMME_STEP, PROGRAMME_END));
         return next;
@@ -238,10 +525,31 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
     });
   }
 
-  function addActivity(columnKey, start = "10:00") {
+  function updateColumn(id, patch) {
+    update((current) => {
+      current.columns = current.columns.map((column) => (column.id === id ? { ...column, ...patch } : column));
+      return current;
+    });
+  }
+
+  function addColumn() {
+    const id = newId("col");
+    update((current) => {
+      current.columns.push({ id, name: "Nouvelle colonne", groups: null });
+      return current;
+    });
+    setSelection({ type: "column", id });
+  }
+
+  function addActivity(columnId, start = "10:00") {
     const id = newId("act");
     const startMinutes = toMinutes(start);
     update((current) => {
+      let column = columnId || current.columns[0]?.id;
+      if (!column) {
+        column = newId("col");
+        current.columns.push({ id: column, name: "Général", groups: { ...EVERYONE } });
+      }
       current.activities.push({
         id,
         title: "Nouvelle activité",
@@ -253,13 +561,38 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
         note: "",
         people: "",
         allDay: false,
-        columns: columnKey ? [columnKey] : [GENERAL_COLUMN_KEY],
+        column,
+        groups: null,
+        seriesId: "",
       });
       return current;
     });
-    setSelectedId(id);
-    setSidePanel("activity");
-    setView("board");
+    setSelection({ type: "activity", id });
+  }
+
+  function moveColumn(id, offset) {
+    update((current) => {
+      const index = current.columns.findIndex((column) => column.id === id);
+      const target = index + offset;
+      if (index < 0 || target < 0 || target >= current.columns.length) return current;
+      const [column] = current.columns.splice(index, 1);
+      current.columns.splice(target, 0, column);
+      return current;
+    });
+  }
+
+  function saveSeries({ rows: seriesRows, columnId }) {
+    const seriesId = series?.seriesId || newId("serie");
+    update((current) => {
+      let target = columnId;
+      if (target === "__new__") {
+        target = newId("col");
+        current.columns.push({ id: target, name: "Briefings", groups: null });
+      }
+      return applyBriefingSeries(current, { seriesId, columnId: target, rows: seriesRows, makeId: () => newId("act") });
+    });
+    setSeries(null);
+    setSelection(null);
   }
 
   function importLastYear() {
@@ -270,7 +603,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
   // Change l'activité sélectionnée de jour : retirée d'ici, ajoutée au jour
   // choisi, en une seule transaction (pas de doublon ni de perte).
   async function moveSelectedToDay(targetDayKey) {
-    if (!selected || targetDayKey === dayKey) return;
+    if (!selectedActivity || targetDayKey === dayKey) return;
     const targetDay = getPlanningDay(targetDayKey);
     const targetDate = getPlanningDayDate(edition?.date, targetDayKey);
     const targetTitle = `${targetDay.label}${targetDate ? ` ${formatDayDate(targetDate)}` : ""}`;
@@ -282,79 +615,17 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
         const targetRef = programmeDocRef(year, targetDayKey);
         const snapshot = await transaction.get(targetRef);
         const target = normalizeProgramme(snapshot.exists() ? snapshot.data() : {}, targetDayKey);
-        const moved = moveActivityToDay(programme, target, selected.id);
+        const moved = moveActivityToDay(withNames(structuredClone(programme)), withNames(target), selectedActivity.id);
         transaction.set(targetRef, { ...moved.target, updatedAt: serverTimestamp() });
         transaction.set(programmeDocRef(year, dayKey), { ...moved.source, updatedAt: serverTimestamp() });
       });
       setDraft(null);
-      setSelectedId(null);
-      setSaveState(`« ${selected.title} » déplacée au ${targetTitle.toLowerCase()}.`);
+      setSelection(null);
+      setSaveState(`« ${selectedActivity.title} » déplacée au ${targetTitle.toLowerCase()}.`);
     } catch (moveError) {
       console.error("Impossible de déplacer l'activité.", moveError);
       setSaveState("Le déplacement a échoué. Réessayez dans un instant.");
     }
-  }
-
-  // Menu « Rattacher à… » d'une colonne libre ({ id, name }) : dans le
-  // panneau Colonnes et dans l'en-tête de la colonne de la grille.
-  function renderMatchSelect(column, className) {
-    const suggestion = suggestionOf(column);
-    return (
-      <select
-        aria-label={`Rattacher « ${column.name} » à une équipe`}
-        className={className}
-        title="Rattacher toute la colonne à une équipe ou un rôle"
-        value=""
-        onClick={(event) => event.stopPropagation()}
-        onChange={(event) => event.target.value && mergeColumn(column, event.target.value)}
-      >
-        <option value="">
-          {suggestion.key ? `${suggestion.strong ? "→" : "Peut-être"} ${targetByKey.get(suggestion.key)?.label} ?` : "Rattacher à…"}
-        </option>
-        {suggestion.key ? <option value={suggestion.key}>✓ {targetByKey.get(suggestion.key)?.label} (suggestion)</option> : null}
-        {["Équipes bénévoles", "Sous-rôles", "Équipes de l'organisation"].map((group) => {
-          const options = matchTargets.filter((target) => target.group === group);
-          return options.length ? (
-            <optgroup key={group} label={group}>
-              {options.map((target) => (
-                <option key={target.key} value={target.key}>
-                  {target.label}
-                </option>
-              ))}
-            </optgroup>
-          ) : null;
-        })}
-      </select>
-    );
-  }
-
-  function suggestionOf(column) {
-    return matchByExtraId.get(column.id) || { key: "", strong: false };
-  }
-
-  // Rattacher s'applique tout de suite, avec « Annuler » à côté de
-  // l'enregistrement (pas de window.confirm : le navigateur intégré de
-  // l'app ferme ces fenêtres tout seul, ce qui annulait le rattachement).
-  function mergeColumn(column, targetKey) {
-    const target = targetByKey.get(targetKey);
-    const used = programme.activities.filter((activity) => activity.columns.includes(`extra:${column.id}`)).length;
-    const previous = structuredClone(programme);
-    update((current) => mergeExtraColumn(current, column.id, targetKey));
-    setUndo({ previous, label: `« ${column.name} » → ${target?.label} (${used} activité${used > 1 ? "s" : ""})` });
-  }
-
-  function mergeAllSuggestions() {
-    const previous = structuredClone(programme);
-    const count = suggestedMatches.length;
-    update((current) => suggestedMatches.reduce((next, { column, key }) => mergeExtraColumn(next, column.id, key), current));
-    setUndo({ previous, label: `${count} colonnes rattachées à leur équipe` });
-  }
-
-  function toggleSet(field, id, on) {
-    update((current) => {
-      current[field] = on ? [...new Set([...current[field], id])] : current[field].filter((item) => item !== id);
-      return current;
-    });
   }
 
   if (loading) return <p className="mdp-status">Chargement du {dayTitle.toLowerCase()}…</p>;
@@ -368,9 +639,8 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
         <h3>Planning · {dayTitle}</h3>
         <p>
           {hasLegacy
-            ? "Ce jour est vide. Partez de l'an dernier (fichier « Task and Organisation » : grille des 3 jours et CLIM Week), puis ajustez."
-            : "Ce jour est vide. Ajoutez des activités, en grille (colonnes par équipe) ou en liste."}
-          {!orgTeams.length ? " Astuce : créez d'abord les équipes de l'organisation (onglet Équipes organisation) pour retrouver Apex, TV, LUNEX… en colonnes." : ""}
+            ? "Ce jour est vide. Partez de l'an dernier (fichier « Task and Organisation »), puis rangez les colonnes et assignez les groupes."
+            : "Ce jour est vide. Créez des colonnes (lieux, chantiers) et ajoutez des activités, puis assignez-les aux groupes."}
         </p>
         <div className="mdp-empty__actions">
           {hasLegacy ? (
@@ -386,52 +656,83 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
     );
   }
 
-  const teamViewChoices = columns.filter((column) => column.kind === "team" || column.kind === "subrole" || column.kind === "org");
-  const teamColumn = teamViewChoices.find((column) => column.key === teamViewKey) || teamViewChoices[0];
-  const teamTimeline = teamColumn
-    ? teamColumn.kind === "org"
-      ? getVolunteerTimeline(programme.activities, [columns[0], teamColumn])
-      : getVolunteerTimeline(
-          programme.activities,
-          getVolunteerColumns(columns, [teamColumn.teamName], teamColumn.kind === "subrole" ? { [teamColumn.teamName]: teamColumn.name } : {}),
-        )
-    : [];
+  const isVisibleForView = (activity) => !viewAs || assignmentIncludes(getActivityGroups(activity, programme.columns), viewAs);
   const visibleActivities = programme.activities.filter((activity) => !hiddenCategories.has(activity.category));
   const allDayActivities = visibleActivities.filter((activity) => activity.allDay);
   const listActivities = sortActivitiesForList(visibleActivities);
-  const columnByKey = new Map(allColumns.map((column) => [column.key, column]));
+  const columnById = new Map(programme.columns.map((column) => [column.id, column]));
   const isGrid = programme.mode === "grid";
-  // Une colonne où des activités se chevauchent s’élargit (une voie = 92 px,
+  const viewTimeline = viewAs ? getTimelineForGroups(programme, [viewAs]) : [];
+  // Une colonne où des activités se chevauchent s'élargit (une voie = 92 px,
   // 5 voies au plus) pour rester lisible.
-  const columnLayouts = columns.map((column) => {
-    const activities = getColumnActivities(visibleActivities, column).filter((activity) => !activity.allDay);
+  const columnLayouts = programme.columns.map((column) => {
+    const activities = stackSeriesActivities(getColumnActivities(visibleActivities, column).filter((activity) => !activity.allDay)).map((activity) =>
+      activity.stack
+        ? {
+            ...activity,
+            title: `${activity.members.length} briefings par groupe`,
+            place: `${new Set(activity.members.map((member) => member.place).filter(Boolean)).size} lieu(x)`,
+            owner: "",
+            people: "",
+            note: "",
+          }
+        : activity,
+    );
     const { laneById, laneCount } = layoutLanes(activities);
-    return { column, activities, laneById, laneCount, width: laneCount <= 1 ? 132 : Math.min(laneCount, 5) * 92 };
+    return { column, activities, laneById, laneCount, width: laneCount <= 1 ? 140 : Math.min(laneCount, 5) * 92 };
   });
+
+  function selectBlock(activity) {
+    if (activity.stack) {
+      // Une pile s'ouvre sur sa série ; en « Voir comme », sur le briefing du groupe.
+      const own = viewAs ? activity.members.find((member) => isVisibleForView(member)) : null;
+      if (own) setSelection({ type: "activity", id: own.id });
+      else setSeries({ seriesId: activity.seriesId });
+      return;
+    }
+    setSelection({ type: "activity", id: activity.id });
+  }
+
+  const conflicts = selectedActivity ? getActivityConflicts(selectedActivity, programme.activities) : [];
+  const selectedColumnForActivity = selectedActivity ? columnById.get(selectedActivity.column) : null;
 
   return (
     <section className="mdp">
       <div className="mdp-bar">
         <div className="mdp-seg" aria-label="Affichage du jour">
-          <button className={view === "board" && isGrid ? "is-on" : ""} type="button" onClick={() => { setView("board"); if (!isGrid) update((current) => ({ ...current, mode: "grid" })); }}>
+          <button className={isGrid ? "is-on" : ""} type="button" onClick={() => !isGrid && update((current) => ({ ...current, mode: "grid" }))}>
             Grille
           </button>
-          <button className={view === "board" && !isGrid ? "is-on" : ""} type="button" onClick={() => { setView("board"); if (isGrid) update((current) => ({ ...current, mode: "list" })); }}>
+          <button className={!isGrid ? "is-on" : ""} type="button" onClick={() => isGrid && update((current) => ({ ...current, mode: "list" }))}>
             Liste
           </button>
-          <button className={view === "team" ? "is-on" : ""} type="button" onClick={() => setView("team")}>
-            Vue d'une équipe
-          </button>
         </div>
-        {view === "team" ? (
-          <select value={teamColumn?.key || ""} onChange={(event) => setTeamViewKey(event.target.value)}>
-            {teamViewChoices.map((column) => (
-              <option key={column.key} value={column.key}>
-                {column.kind === "org" ? `Organisation · ${column.name}` : columnLabel(column)}
-              </option>
+        <label className="mdp-viewas">
+          Voir comme
+          <select
+            value={viewAs}
+            onChange={(event) => {
+              setViewAs(event.target.value);
+              setSelection(null);
+            }}
+          >
+            <option value="">— tout (vue organisation) —</option>
+            {catalogue.families.map((family) => (
+              <optgroup key={family.id} label={family.label.fr}>
+                {family.groups.flatMap((group) => [
+                  <option key={group.id} value={group.id}>
+                    {group.name}
+                  </option>,
+                  ...group.subs.map((sub) => (
+                    <option key={sub.id} value={sub.id}>
+                      {`  ${group.name} › ${sub.name}`}
+                    </option>
+                  )),
+                ])}
+              </optgroup>
             ))}
           </select>
-        ) : null}
+        </label>
         <div className="mdp-cats">
           {PROGRAMME_CATEGORIES.map((category) => (
             <button
@@ -454,23 +755,11 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
           ))}
         </div>
         <span className="mdp-bar__save">{saveState}</span>
-        {undo ? (
-          <span className="mdp-undo">
-            {undo.label}
-            <button
-              className="mdp-linkbtn"
-              type="button"
-              onClick={() => {
-                const { previous } = undo;
-                update(() => previous);
-              }}
-            >
-              Annuler
-            </button>
-          </span>
-        ) : null}
-        <button className="mdp-btn" type="button" onClick={() => setSidePanel(sidePanel === "columns" ? "activity" : "columns")}>
-          Colonnes
+        <button className="mdp-btn" type="button" onClick={addColumn}>
+          + Colonne
+        </button>
+        <button className="mdp-btn" type="button" onClick={() => setSeries({ seriesId: "" })}>
+          + Briefings par groupe
         </button>
         <button className="mdp-btn" type="button" onClick={() => window.print()}>
           Imprimer
@@ -480,369 +769,268 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
         </button>
       </div>
 
-      {view === "team" && teamColumn ? (
-        <div className="mdp-team">
-          <p className="mdp-team__eyebrow">Ce que voit l'équipe · lecture seule</p>
-          <h3>
-            {columnLabel(teamColumn)} — {dayTitle.toLowerCase()} {year}
-          </h3>
-          <p className="mdp-muted">Leur équipe + les activités générales (bordure pointillée).</p>
-          <div className="mdp-timeline">
-            {teamTimeline.length === 0 ? <p className="mdp-muted">Aucune activité.</p> : null}
-            {teamTimeline.map((activity) => {
-              const category = getCategory(activity.category);
-              return (
-                <div key={activity.id} className="mdp-timeline__row">
-                  <span className="mdp-timeline__time">{activity.allDay ? "Journée" : `${activity.start} – ${activity.end}`}</span>
-                  <div
-                    className={`mdp-timeline__body${activity.general ? " mdp-timeline__body--general" : ""}`}
-                    style={{ background: category.background, borderLeftColor: category.border }}
-                  >
-                    <strong>
-                      {activity.title}
-                      {activity.general ? <span className="mdp-muted"> · général</span> : null}
-                    </strong>
-                    <span>
-                      {[activity.people, activity.place, activity.owner && `Resp. ${activity.owner}`, activity.note].filter(Boolean).join(" · ") ||
-                        category.label}
-                    </span>
-                  </div>
+      <div className="mdp-board">
+        {isGrid ? (
+          <div className="mdp-gridwrap">
+            <div
+              className="mdp-grid"
+              style={{ gridTemplateColumns: `46px ${isMeetingDay ? "160px " : ""}${columnLayouts.map((layout) => `${layout.width}px`).join(" ")}` }}
+            >
+              <div className="mdp-hcell mdp-hcell--time" />
+              {isMeetingDay ? (
+                <div className="mdp-hcell mdp-hcell--track">
+                  Programme piste<small>timetable de l'édition {year}</small>
                 </div>
-              );
-            })}
-          </div>
-        </div>
-      ) : (
-        <div className={`mdp-board${panelCollapsed ? " mdp-board--collapsed" : ""}`}>
-          {isGrid ? (
-            <div className="mdp-gridwrap">
-              <div
-                className="mdp-grid"
-                style={{ gridTemplateColumns: `46px ${isMeetingDay ? "160px " : ""}${columnLayouts.map((layout) => `${layout.width}px`).join(" ")}` }}
-              >
-                <div className="mdp-hcell mdp-hcell--time" />
-                {isMeetingDay ? (
-                  <div className="mdp-hcell mdp-hcell--track">
-                    Programme piste<small>timetable de l'édition {year}</small>
-                  </div>
-                ) : null}
-                {columns.map((column) => (
-                  <div key={column.key} className={`mdp-hcell mdp-hcell--${column.kind}`} title={column.name}>
-                    {column.kind === "subrole" ? <span className="mdp-hcell__team">{column.teamName} ›</span> : null}
-                    {column.name}
-                    {column.kind === "general" ? <small>visible par toutes les équipes</small> : null}
-                    {column.kind === "org" ? <small>organisation</small> : null}
-                    {column.kind === "extra" ? renderMatchSelect({ id: column.extraId, name: column.name }, "mdp-hcell__match") : null}
-                  </div>
-                ))}
+              ) : null}
+              {programme.columns.map((column) => (
+                <button
+                  key={column.id}
+                  className={`mdp-hcell mdp-hcell--column${selectedColumn?.id === column.id ? " mdp-hcell--on" : ""}`}
+                  title="Nom et groupes par défaut de la colonne"
+                  type="button"
+                  onClick={() => setSelection({ type: "column", id: column.id })}
+                >
+                  <span className="mdp-hcell__name">{columnTitle(column, catalogue)}</span>
+                  <span className="mdp-hcell__groups">
+                    {(() => {
+                      const items = summarizeAssignment(column.groups, catalogue);
+                      // Colonne reprise de l'ancien planning : même nom que son groupe.
+                      if (items.length === 1 && items[0].text === columnTitle(column, catalogue)) {
+                        return <span className="mdp-gchip">✓ son équipe</span>;
+                      }
+                      return <GroupChips assignment={column.groups} catalogue={catalogue} empty="sans groupe" />;
+                    })()}
+                  </span>
+                </button>
+              ))}
 
-                {allDayActivities.length ? (
-                  <>
-                    <div className="mdp-allday-label">Journée</div>
-                    {isMeetingDay ? <div className="mdp-allday" /> : null}
-                    {columns.map((column) => (
-                      <div key={column.key} className="mdp-allday">
-                        {allDayActivities
-                          .filter((activity) => activityMatchesColumn(activity, column))
-                          .map((activity) => (
-                            <button
-                              key={activity.id}
-                              className={`mdp-chip${activity.id === selectedId ? " mdp-chip--on" : ""}`}
-                              style={{ borderLeftColor: getCategory(activity.category).border }}
-                              title={[activity.title, activity.people, activity.note].filter(Boolean).join(" · ")}
-                              type="button"
-                              onClick={() => {
-                                setSelectedId(activity.id);
-                                setSidePanel("activity");
-                              }}
-                            >
-                              {activity.title}
-                              {activity.people ? <small> · {activity.people}</small> : null}
-                            </button>
-                          ))}
-                      </div>
-                    ))}
-                  </>
-                ) : null}
-
-                <div className="mdp-tcol">
-                  {Array.from({ length: rows }, (_, index) => {
-                    const minute = PROGRAMME_START + index * PROGRAMME_STEP;
-                    return (
-                      <div key={minute} className={`mdp-tlabel${minute % 60 === 0 ? " mdp-tlabel--hour" : ""}`}>
-                        {minute % 30 === 0 ? toTimeLabel(minute) : ""}
-                      </div>
-                    );
-                  })}
-                </div>
-
-                {isMeetingDay ? (
-                  <div className="mdp-col mdp-col--track">
-                    {Array.from({ length: rows }, (_, index) => {
-                      const minute = PROGRAMME_START + index * PROGRAMME_STEP;
-                      const entries = trackEntries.filter(
-                        (entry) => toMinutes(entry.time) >= minute && toMinutes(entry.time) < minute + PROGRAMME_STEP,
-                      );
-                      const text = entries.map((entry) => `${entry.time} ${entry.label}`).join("\n");
-                      return (
-                        <div key={minute} className={`mdp-slot${(minute + PROGRAMME_STEP) % 60 === 0 ? " mdp-slot--hour" : ""}`} title={text}>
-                          {entries.length ? (
-                            <span className="mdp-track">
-                              {entries.at(0).time} {entries.at(0).label}
-                              {entries.length > 1 ? ` +${entries.length - 1}` : ""}
-                            </span>
-                          ) : null}
-                        </div>
-                      );
-                    })}
-                    {trackEntries.length === 0 ? <p className="mdp-track__empty">Timetable de l'édition pas encore saisi (Site web › Édition).</p> : null}
-                  </div>
-                ) : null}
-
-                {columnLayouts.map(({ column, activities, laneById, laneCount }) => {
-                  return (
-                    <div key={column.key} className={`mdp-col mdp-col--${column.kind}`}>
-                      {Array.from({ length: rows }, (_, index) => {
-                        const minute = PROGRAMME_START + index * PROGRAMME_STEP;
-                        return (
+              {allDayActivities.length ? (
+                <>
+                  <div className="mdp-allday-label">Journée</div>
+                  {isMeetingDay ? <div className="mdp-allday" /> : null}
+                  {programme.columns.map((column) => (
+                    <div key={column.id} className="mdp-allday">
+                      {allDayActivities
+                        .filter((activity) => activity.column === column.id)
+                        .map((activity) => (
                           <button
-                            key={minute}
-                            aria-label={`Ajouter une activité à ${toTimeLabel(minute)} dans ${column.name}`}
-                            className={`mdp-slot mdp-slot--add${(minute + PROGRAMME_STEP) % 60 === 0 ? " mdp-slot--hour" : ""}`}
+                            key={activity.id}
+                            className={`mdp-chip${activity.id === selectedActivity?.id ? " mdp-chip--on" : ""}${isVisibleForView(activity) ? "" : " mdp-block--dim"}`}
+                            style={{ borderLeftColor: getCategory(activity.category).border }}
+                            title={[activity.title, activity.people, activity.note].filter(Boolean).join(" · ")}
                             type="button"
-                            onClick={() => addActivity(column.key, toTimeLabel(minute))}
-                          />
-                        );
-                      })}
-                      {activities.map((activity) => (
-                        <ActivityBlock
-                          key={activity.id}
-                          activity={activity}
-                          lane={laneById.get(activity.id)}
-                          laneCount={laneCount}
-                          selected={activity.id === selectedId}
-                          showMulti
-                          onSelect={(id) => {
-                            setSelectedId(id);
-                            setSidePanel("activity");
-                          }}
-                        />
-                      ))}
+                            onClick={() => setSelection({ type: "activity", id: activity.id })}
+                          >
+                            {activity.title}
+                            {activity.people ? <small> · {activity.people}</small> : null}
+                          </button>
+                        ))}
+                    </div>
+                  ))}
+                </>
+              ) : null}
+
+              <div className="mdp-tcol">
+                {Array.from({ length: rows }, (_, index) => {
+                  const minute = PROGRAMME_START + index * PROGRAMME_STEP;
+                  return (
+                    <div key={minute} className={`mdp-tlabel${minute % 60 === 0 ? " mdp-tlabel--hour" : ""}`}>
+                      {minute % 30 === 0 ? toTimeLabel(minute) : ""}
                     </div>
                   );
                 })}
               </div>
-            </div>
-          ) : (
-            <div className="mdp-listwrap">
-              <table className="data-table data-table--sheet mdp-list">
-                <thead>
-                  <tr>
-                    <th>Heure</th>
-                    <th>Tâche / activité</th>
-                    <th>Équipes</th>
-                    <th>Personnes</th>
-                    <th>Lieu</th>
-                    <th>Infos</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {listActivities.length === 0 ? (
-                    <tr>
-                      <td className="orgt-muted" colSpan={6}>
-                        Aucune activité ce jour-là. « + Activité » pour en ajouter une.
-                      </td>
-                    </tr>
-                  ) : null}
-                  {listActivities.map((activity) => (
-                    <tr
-                      key={activity.id}
-                      className={activity.id === selectedId ? "orgt-row--active" : ""}
-                      onClick={() => {
-                        setSelectedId(activity.id);
-                        setSidePanel("activity");
-                      }}
-                    >
-                      <td className="mdp-list__time">{activity.allDay ? "Journée" : `${activity.start}–${activity.end}`}</td>
-                      <td className="mdp-list__title">
-                        <i style={{ background: getCategory(activity.category).border }} />
-                        {activity.title}
-                      </td>
-                      <td>
-                        {activity.columns
-                          .map((key) => columnByKey.get(key))
-                          .filter(Boolean)
-                          .map((column) => (column.kind === "general" ? "Général" : columnLabel(column)))
-                          .join(", ") || "—"}
-                      </td>
-                      <td>{activity.people || "—"}</td>
-                      <td>{activity.place || "—"}</td>
-                      <td className="mdp-list__note">{[activity.owner && `Resp. ${activity.owner}`, activity.note].filter(Boolean).join(" · ") || "—"}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
 
-          {panelCollapsed ? (
-            <button
-              className="mdp-rail"
-              title="Afficher le panneau"
-              type="button"
-              onClick={() => setPanelCollapsed(false)}
-            >
-              <span aria-hidden="true">‹</span>
-              <span className="mdp-rail__label">{sidePanel === "columns" ? "Colonnes" : selected ? "Activité" : "Panneau"}</span>
-            </button>
-          ) : (
-          <aside className="mdp-panel">
-            <button className="mdp-panel__collapse" title="Replier le panneau" type="button" onClick={() => setPanelCollapsed(true)}>
-              ›
-            </button>
-            {sidePanel === "columns" ? (
-              <>
-                <h3>Colonnes du {dayTitle.toLowerCase()}</h3>
-                <p className="mdp-muted">Équipes bénévoles affichées ce jour-là. Une équipe détaillée a une colonne par sous-rôle.</p>
-                <div className="mdp-teams">
-                  {teams.map((team) => {
-                    const shown = !programme.hiddenTeamIds.includes(team.id);
-                    const split = programme.splitTeamIds.includes(team.id);
-                    const subRoles = getTeamSubRoleNames(team, programme);
+              {isMeetingDay ? (
+                <div className="mdp-col mdp-col--track">
+                  {Array.from({ length: rows }, (_, index) => {
+                    const minute = PROGRAMME_START + index * PROGRAMME_STEP;
+                    const entries = trackEntries.filter((entry) => toMinutes(entry.time) >= minute && toMinutes(entry.time) < minute + PROGRAMME_STEP);
+                    const text = entries.map((entry) => `${entry.time} ${entry.label}`).join("\n");
                     return (
-                      <div key={team.id} className="mdp-teams__row">
-                        <label>
-                          <input checked={shown} type="checkbox" onChange={(event) => toggleSet("hiddenTeamIds", team.id, !event.target.checked)} />
-                          {team.roleName}
-                        </label>
-                        {shown ? (
-                          <label className="mdp-teams__split">
-                            <input checked={split} type="checkbox" onChange={(event) => toggleSet("splitTeamIds", team.id, event.target.checked)} />
-                            par sous-rôle
-                          </label>
-                        ) : null}
-                        {shown && split ? (
-                          <div className="mdp-teams__subs">
-                            {subRoles.map((subRole) => (
-                              <span key={subRole} className="mdp-tag">
-                                {subRole}
-                              </span>
-                            ))}
-                            <input
-                              placeholder="+ sous-rôle (Entrée)"
-                              onKeyDown={(event) => {
-                                const value = event.currentTarget.value.trim();
-                                if (event.key !== "Enter" || !value) return;
-                                event.preventDefault();
-                                event.currentTarget.value = "";
-                                update((current) => {
-                                  current.subRoleColumns[team.id] = [...(current.subRoleColumns[team.id] || []), value];
-                                  return current;
-                                });
-                              }}
-                            />
-                          </div>
+                      <div key={minute} className={`mdp-slot${(minute + PROGRAMME_STEP) % 60 === 0 ? " mdp-slot--hour" : ""}`} title={text}>
+                        {entries.length ? (
+                          <span className="mdp-track">
+                            {entries.at(0).time} {entries.at(0).label}
+                            {entries.length > 1 ? ` +${entries.length - 1}` : ""}
+                          </span>
                         ) : null}
                       </div>
                     );
                   })}
+                  {trackEntries.length === 0 ? <p className="mdp-track__empty">Timetable de l'édition pas encore saisi (Site web › Édition).</p> : null}
                 </div>
-                <h3 className="mdp-panel__sub">Équipes de l'organisation</h3>
-                {orgTeams.length ? (
-                  <div className="mdp-teams">
-                    {orgTeams.map((team) => (
-                      <div key={team.id} className="mdp-teams__row">
-                        <label>
-                          <input
-                            checked={programme.visibleOrgTeamIds.includes(team.id)}
-                            type="checkbox"
-                            onChange={(event) => toggleSet("visibleOrgTeamIds", team.id, event.target.checked)}
-                          />
-                          {team.name}
-                        </label>
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <p className="mdp-muted">Aucune équipe : créez-les dans l'onglet Équipes organisation.</p>
-                )}
-                <h3 className="mdp-panel__sub">Colonnes libres</h3>
-                <p className="mdp-muted">
-                  Pour ce qui n'est ni une équipe bénévole ni une équipe de l'organisation. Rattachez une colonne à une
-                  équipe : ses activités y passent et la colonne libre disparaît.
-                </p>
-                {suggestedMatches.length ? (
-                  <button className="mdp-btn mdp-btn--primary mdp-extra__all" type="button" onClick={mergeAllSuggestions}>
-                    Rattacher les {suggestedMatches.length} suggestions
-                  </button>
+              ) : null}
+
+              {columnLayouts.map(({ column, activities, laneById, laneCount }) => (
+                <div key={column.id} className="mdp-col">
+                  {Array.from({ length: rows }, (_, index) => {
+                    const minute = PROGRAMME_START + index * PROGRAMME_STEP;
+                    return (
+                      <button
+                        key={minute}
+                        aria-label={`Ajouter une activité à ${toTimeLabel(minute)} dans ${columnTitle(column, catalogue)}`}
+                        className={`mdp-slot mdp-slot--add${(minute + PROGRAMME_STEP) % 60 === 0 ? " mdp-slot--hour" : ""}`}
+                        type="button"
+                        onClick={() => addActivity(column.id, toTimeLabel(minute))}
+                      />
+                    );
+                  })}
+                  {activities.map((activity) => {
+                    const own = activity.stack && viewAs ? activity.members.find((member) => isVisibleForView(member)) : null;
+                    const shown = own ? { ...own, id: activity.id, stack: true } : activity;
+                    return (
+                      <ActivityBlock
+                        key={activity.id}
+                        activity={shown}
+                        dimmed={activity.stack ? Boolean(viewAs) && !own : !isVisibleForView(activity)}
+                        lane={laneById.get(activity.id)}
+                        laneCount={laneCount}
+                        selected={activity.id === selectedActivity?.id}
+                        onSelect={() => selectBlock(activity)}
+                      />
+                    );
+                  })}
+                </div>
+              ))}
+            </div>
+          </div>
+        ) : (
+          <div className="mdp-listwrap">
+            <table className="data-table data-table--sheet mdp-list">
+              <thead>
+                <tr>
+                  <th>Heure</th>
+                  <th>Activité</th>
+                  <th>Pour qui</th>
+                  <th>Responsable</th>
+                  <th>Lieu</th>
+                  <th>Colonne</th>
+                </tr>
+              </thead>
+              <tbody>
+                {listActivities.length === 0 ? (
+                  <tr>
+                    <td className="orgt-muted" colSpan={6}>
+                      Aucune activité ce jour-là. « + Activité » pour en ajouter une.
+                    </td>
+                  </tr>
                 ) : null}
-                {programme.extraColumns.map((column) => (
-                  <div key={column.id} className="mdp-extra mdp-extra--match">
-                    {renderMatchSelect(column, "mdp-extra__match")}
-                    <input
-                      aria-label="Nom de la colonne"
-                      value={column.name}
-                      onChange={(event) =>
-                        update((current) => {
-                          current.extraColumns = current.extraColumns.map((item) =>
-                            item.id === column.id ? { ...item, name: event.target.value || " " } : item,
-                          );
-                          return current;
-                        })
-                      }
-                    />
-                    <button
-                      className="mdp-btn mdp-btn--danger"
-                      title="Supprimer la colonne"
-                      type="button"
-                      onClick={() => {
-                        const key = `extra:${column.id}`;
-                        const used = programme.activities.filter((activity) => activity.columns.includes(key)).length;
-                        if (!window.confirm(`Supprimer la colonne « ${column.name} » ? ${used} activité(s) y sont rattachées.`)) return;
-                        update((current) => {
-                          current.extraColumns = current.extraColumns.filter((item) => item.id !== column.id);
-                          current.activities = current.activities
-                            .map((activity) => ({ ...activity, columns: activity.columns.filter((item) => item !== key) }))
-                            .filter((activity) => activity.columns.length);
-                          return current;
-                        });
-                      }}
-                    >
-                      ×
-                    </button>
-                  </div>
-                ))}
-                <div className="mdp-extra">
-                  <input placeholder="Nouvelle colonne" value={newColumnName} onChange={(event) => setNewColumnName(event.target.value)} />
-                  <button
-                    className="mdp-btn"
-                    type="button"
-                    onClick={() => {
-                      const name = newColumnName.trim();
-                      if (!name) return;
-                      update((current) => {
-                        current.extraColumns.push({ id: newId("col"), name });
-                        return current;
-                      });
-                      setNewColumnName("");
-                    }}
+                {listActivities.map((activity) => (
+                  <tr
+                    key={activity.id}
+                    className={`${activity.id === selectedActivity?.id ? "orgt-row--active" : ""}${isVisibleForView(activity) ? "" : " mdp-row--dim"}`}
+                    onClick={() => setSelection({ type: "activity", id: activity.id })}
                   >
-                    Ajouter
-                  </button>
-                </div>
-                {hasLegacy ? (
-                  <button className="mdp-btn mdp-panel__import" type="button" onClick={importLastYear}>
-                    Réimporter l'an dernier pour ce jour
-                  </button>
-                ) : null}
-              </>
-            ) : selected ? (
-              <>
-                <h3>Activité</h3>
-                <label className="mdp-field">
-                  <span>Titre</span>
-                  <input value={selected.title} onChange={(event) => updateSelected({ title: event.target.value })} />
+                    <td className="mdp-list__time">{activity.allDay ? "Journée" : `${activity.start}–${activity.end}`}</td>
+                    <td className="mdp-list__title">
+                      <i style={{ background: getCategory(activity.category).border }} />
+                      {activity.title}
+                      {activity.people ? <small className="mdp-muted"> · {activity.people}</small> : null}
+                    </td>
+                    <td>
+                      <GroupChips
+                        assignment={getActivityGroups(activity, programme.columns)}
+                        catalogue={catalogue}
+                        empty="personne"
+                        inherited={!activity.groups}
+                      />
+                    </td>
+                    <td>{activity.owner || "—"}</td>
+                    <td>{activity.place || "—"}</td>
+                    <td className="mdp-muted">{columnById.get(activity.column) ? columnTitle(columnById.get(activity.column), catalogue) : "—"}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+
+        <aside className="mdp-panel">
+          {selectedColumn ? (
+            <>
+              <h3>Colonne</h3>
+              <p className="mdp-muted">Un rangement de la grille (lieu, chantier), pas une équipe. Ses groupes par défaut valent pour les activités qui n'ont pas les leurs.</p>
+              <label className="mdp-field">
+                <span>Nom</span>
+                <input
+                  placeholder={columnTitle({ ...selectedColumn, name: "" }, catalogue)}
+                  value={selectedColumn.name}
+                  onChange={(event) => updateColumn(selectedColumn.id, { name: event.target.value })}
+                />
+              </label>
+              <div className="mdp-field">
+                <span>Groupes par défaut</span>
+                <label className="mdp-check">
+                  <input
+                    checked={!selectedColumn.groups}
+                    type="checkbox"
+                    onChange={(event) => updateColumn(selectedColumn.id, { groups: event.target.checked ? null : { ...EVERYONE } })}
+                  />
+                  Aucun (chaque activité choisit ses groupes)
                 </label>
+                {selectedColumn.groups ? (
+                  <GroupPicker catalogue={catalogue} value={selectedColumn.groups} onChange={(groups) => updateColumn(selectedColumn.id, { groups })} />
+                ) : null}
+              </div>
+              {(() => {
+                const inColumn = programme.activities.filter((activity) => activity.column === selectedColumn.id);
+                const inheriting = inColumn.filter((activity) => !activity.groups).length;
+                const index = programme.columns.findIndex((column) => column.id === selectedColumn.id);
+                return (
+                  <>
+                    <p className="mdp-muted">
+                      {inColumn.length} activité(s), dont {inheriting} qui reprennent ces groupes.
+                      {!selectedColumn.groups && inheriting ? " Elles ne sont vues par personne tant qu'elles n'ont pas de groupe." : ""}
+                    </p>
+                    <div className="mdp-panel__actions">
+                      <button className="mdp-btn" disabled={index <= 0} type="button" onClick={() => moveColumn(selectedColumn.id, -1)}>
+                        ← Déplacer
+                      </button>
+                      <button className="mdp-btn" disabled={index >= programme.columns.length - 1} type="button" onClick={() => moveColumn(selectedColumn.id, 1)}>
+                        Déplacer →
+                      </button>
+                      <button
+                        className="mdp-btn mdp-btn--danger"
+                        type="button"
+                        onClick={() => {
+                          if (inColumn.length) {
+                            window.alert(`Déplacez d'abord ses ${inColumn.length} activité(s) dans une autre colonne.`);
+                            return;
+                          }
+                          update((current) => {
+                            current.columns = current.columns.filter((column) => column.id !== selectedColumn.id);
+                            return current;
+                          });
+                          setSelection(null);
+                        }}
+                      >
+                        Supprimer
+                      </button>
+                      <button className="mdp-btn mdp-panel__close" type="button" onClick={() => setSelection(null)}>
+                        Fermer
+                      </button>
+                    </div>
+                  </>
+                );
+              })()}
+            </>
+          ) : selectedActivity ? (
+            <>
+              <h3>Activité</h3>
+              {selectedActivity.seriesId ? (
+                <p className="mdp-note">
+                  Fait partie des briefings par groupe.{" "}
+                  <button className="mdp-linkbtn" type="button" onClick={() => setSeries({ seriesId: selectedActivity.seriesId })}>
+                    Modifier tous les briefings
+                  </button>
+                </p>
+              ) : null}
+              <label className="mdp-field">
+                <span>Titre</span>
+                <input value={selectedActivity.title} onChange={(event) => updateActivity(selectedActivity.id, { title: event.target.value })} />
+              </label>
+              <div className="mdp-field-row">
                 <label className="mdp-field">
                   <span>Jour</span>
                   <select value={dayKey} onChange={(event) => moveSelectedToDay(event.target.value)}>
@@ -857,33 +1045,45 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
                     })}
                   </select>
                 </label>
-                <label className="mdp-check">
-                  <input checked={selected.allDay} type="checkbox" onChange={(event) => updateSelected({ allDay: event.target.checked })} />
-                  Toute la journée (poste, sans horaire précis)
+                <label className="mdp-field">
+                  <span>Colonne</span>
+                  <select value={selectedActivity.column} onChange={(event) => updateActivity(selectedActivity.id, { column: event.target.value })}>
+                    {programme.columns.map((column) => (
+                      <option key={column.id} value={column.id}>
+                        {columnTitle(column, catalogue)}
+                      </option>
+                    ))}
+                  </select>
                 </label>
-                {!selected.allDay ? (
-                  <div className="mdp-field-row">
-                    <label className="mdp-field">
-                      <span>Début</span>
-                      <select value={selected.start} onChange={(event) => updateSelected({ start: event.target.value })}>
-                        {timeOptions.map((time) => (
-                          <option key={time}>{time}</option>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="mdp-field">
-                      <span>Fin</span>
-                      <select value={selected.end} onChange={(event) => updateSelected({ end: event.target.value })}>
-                        {timeOptions.map((time) => (
-                          <option key={time}>{time}</option>
-                        ))}
-                      </select>
-                    </label>
-                  </div>
-                ) : null}
+              </div>
+              <label className="mdp-check">
+                <input checked={selectedActivity.allDay} type="checkbox" onChange={(event) => updateActivity(selectedActivity.id, { allDay: event.target.checked })} />
+                Toute la journée (poste, sans horaire précis)
+              </label>
+              {!selectedActivity.allDay ? (
+                <div className="mdp-field-row">
+                  <label className="mdp-field">
+                    <span>Début</span>
+                    <select value={selectedActivity.start} onChange={(event) => updateActivity(selectedActivity.id, { start: event.target.value })}>
+                      {timeOptions.map((time) => (
+                        <option key={time}>{time}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="mdp-field">
+                    <span>Fin</span>
+                    <select value={selectedActivity.end} onChange={(event) => updateActivity(selectedActivity.id, { end: event.target.value })}>
+                      {timeOptions.map((time) => (
+                        <option key={time}>{time}</option>
+                      ))}
+                    </select>
+                  </label>
+                </div>
+              ) : null}
+              <div className="mdp-field-row">
                 <label className="mdp-field">
                   <span>Catégorie</span>
-                  <select value={selected.category} onChange={(event) => updateSelected({ category: event.target.value })}>
+                  <select value={selectedActivity.category} onChange={(event) => updateActivity(selectedActivity.id, { category: event.target.value })}>
                     {PROGRAMME_CATEGORIES.map((category) => (
                       <option key={category.value} value={category.value}>
                         {category.label}
@@ -892,173 +1092,203 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams }) {
                   </select>
                 </label>
                 <label className="mdp-field">
-                  <span>Personnes / effectif</span>
+                  <span>Responsable</span>
                   <input
-                    placeholder="ex. LUNEX (2), Margot, All hands"
-                    value={selected.people}
-                    onChange={(event) => updateSelected({ people: event.target.value })}
+                    list="mdp-owner-list"
+                    placeholder="Qui anime / gère"
+                    value={selectedActivity.owner}
+                    onChange={(event) => updateActivity(selectedActivity.id, { owner: event.target.value })}
                   />
+                  <datalist id="mdp-owner-list">
+                    {[...new Set(Object.values(leads).flat())].map((name) => (
+                      <option key={name} value={name} />
+                    ))}
+                  </datalist>
                 </label>
-                <div className="mdp-field-row">
-                  <label className="mdp-field">
-                    <span>Lieu</span>
-                    {/* Une liste déroulante plutôt qu'un datalist : la fenêtre de
-                        suggestions du navigateur s'ouvrait loin du champ. */}
-                    <select
-                      value={!selected.place ? "" : COQUE_PLACES.includes(selected.place) ? selected.place : OTHER_PLACE}
-                      onChange={(event) =>
-                        updateSelected({ place: event.target.value === OTHER_PLACE ? selected.place || " " : event.target.value })
-                      }
-                    >
-                      <option value="">—</option>
-                      {COQUE_PLACES.map((place) => (
-                        <option key={place} value={place}>
-                          {place}
-                        </option>
-                      ))}
-                      <option value={OTHER_PLACE}>Autre…</option>
-                    </select>
-                    {selected.place && !COQUE_PLACES.includes(selected.place) ? (
-                      <input
-                        aria-label="Autre lieu"
-                        autoFocus={selected.place === " "}
-                        placeholder="Lieu"
-                        value={selected.place.trim()}
-                        onChange={(event) => updateSelected({ place: event.target.value || " " })}
-                      />
-                    ) : null}
-                  </label>
-                  <label className="mdp-field">
-                    <span>Responsable</span>
-                    <input value={selected.owner} onChange={(event) => updateSelected({ owner: event.target.value })} />
-                  </label>
-                </div>
+              </div>
+              <div className="mdp-field-row">
                 <label className="mdp-field">
-                  <span>Note / consignes</span>
-                  <textarea rows="2" value={selected.note} onChange={(event) => updateSelected({ note: event.target.value })} />
+                  <span>Lieu</span>
+                  {/* Une liste déroulante plutôt qu'un datalist : la fenêtre de
+                      suggestions du navigateur s'ouvrait loin du champ. */}
+                  <select
+                    value={!selectedActivity.place ? "" : COQUE_PLACES.includes(selectedActivity.place) ? selectedActivity.place : OTHER_PLACE}
+                    onChange={(event) =>
+                      updateActivity(selectedActivity.id, { place: event.target.value === OTHER_PLACE ? selectedActivity.place || " " : event.target.value })
+                    }
+                  >
+                    <option value="">—</option>
+                    {COQUE_PLACES.map((place) => (
+                      <option key={place} value={place}>
+                        {place}
+                      </option>
+                    ))}
+                    <option value={OTHER_PLACE}>Autre…</option>
+                  </select>
+                  {selectedActivity.place && !COQUE_PLACES.includes(selectedActivity.place) ? (
+                    <input
+                      aria-label="Autre lieu"
+                      autoFocus={selectedActivity.place === " "}
+                      placeholder="Lieu"
+                      value={selectedActivity.place.trim()}
+                      onChange={(event) => updateActivity(selectedActivity.id, { place: event.target.value || " " })}
+                    />
+                  ) : null}
                 </label>
-                <div className="mdp-field">
-                  <span>
-                    Affectée à ({selected.columns.length}){" "}
-                    <button
-                      className="mdp-linkbtn"
-                      type="button"
-                      onClick={() =>
-                        updateSelected({
-                          columns: [
-                            ...new Set([
-                              ...selected.columns,
-                              ...columns.filter((column) => column.kind === "team" || column.kind === "subrole").map((column) => column.key),
-                            ]),
-                          ],
-                        })
-                      }
-                    >
-                      toutes les équipes bénévoles
-                    </button>
-                  </span>
-                  <div className="mdp-collist">
-                    {[
-                      ["general", "Général"],
-                      ["team", "Équipes bénévoles"],
-                      ["subrole", "Sous-rôles"],
-                      ["org", "Équipes de l'organisation"],
-                      ["extra", "Colonnes libres"],
-                    ].map(([kind, label]) => {
-                      const group = allColumns.filter((column) => column.kind === kind);
-                      if (!group.length) return null;
-                      return (
-                        <div key={kind}>
-                          <p className="mdp-collist__group">{label}</p>
-                          {group.map((column) => (
-                            <label key={column.key}>
-                              <input
-                                checked={activityMatchesColumn(selected, column)}
-                                type="checkbox"
-                                onChange={(event) => {
-                                  const on = event.target.checked;
-                                  // Un seul enregistrement : l'affectation, et l'équipe cochée
-                                  // rendue visible dans la grille de ce jour.
-                                  update((current) => {
-                                    current.activities = current.activities.map((activity) =>
-                                      activity.id !== selected.id
-                                        ? activity
-                                        : {
-                                            ...activity,
-                                            columns: on
-                                              ? [...activity.columns, column.key]
-                                              : activity.columns.filter(
-                                                  (key) => key !== column.key && !(column.kind === "subrole" && key === `team:${column.teamId}`),
-                                                ),
-                                          },
-                                    );
-                                    if (on && column.kind === "org") current.visibleOrgTeamIds = [...new Set([...current.visibleOrgTeamIds, column.orgTeamId])];
-                                    if (on && (column.kind === "team" || column.kind === "subrole")) {
-                                      current.hiddenTeamIds = current.hiddenTeamIds.filter((id) => id !== column.teamId);
-                                    }
-                                    return current;
-                                  });
-                                }}
-                              />
-                              {columnLabel(column)}
-                            </label>
-                          ))}
-                        </div>
-                      );
-                    })}
+                <label className="mdp-field">
+                  <span>Effectif</span>
+                  <input placeholder="ex. 2 par équipe" value={selectedActivity.people} onChange={(event) => updateActivity(selectedActivity.id, { people: event.target.value })} />
+                </label>
+              </div>
+              {conflicts.length ? (
+                <p className="mdp-warn">
+                  {conflicts.map((conflict) => (
+                    <span key={`${conflict.kind}-${conflict.other.id}`}>
+                      ⚠ {conflict.kind === "owner" ? `${selectedActivity.owner} anime aussi` : `${selectedActivity.place} déjà pris par`} « {conflict.other.title} » ({conflict.other.start}–{conflict.other.end})
+                    </span>
+                  ))}
+                </p>
+              ) : null}
+              <label className="mdp-field">
+                <span>Note / consignes</span>
+                <textarea rows="2" value={selectedActivity.note} onChange={(event) => updateActivity(selectedActivity.id, { note: event.target.value })} />
+              </label>
+              <div className="mdp-field">
+                <span>Pour qui</span>
+                <label className="mdp-check">
+                  <input
+                    checked={!selectedActivity.groups}
+                    name="mdp-groups-mode"
+                    type="radio"
+                    onChange={() => updateActivity(selectedActivity.id, { groups: null })}
+                  />
+                  Groupes de la colonne « {selectedColumnForActivity ? columnTitle(selectedColumnForActivity, catalogue) : "—"} »
+                </label>
+                <label className="mdp-check">
+                  <input
+                    checked={Boolean(selectedActivity.groups)}
+                    name="mdp-groups-mode"
+                    type="radio"
+                    onChange={() =>
+                      updateActivity(selectedActivity.id, { groups: selectedColumnForActivity?.groups ? structuredClone(selectedColumnForActivity.groups) : { ...EVERYONE } })
+                    }
+                  />
+                  Groupes propres à cette activité
+                </label>
+                {selectedActivity.groups ? (
+                  <GroupPicker
+                    allowNone={false}
+                    catalogue={catalogue}
+                    value={selectedActivity.groups}
+                    onChange={(groups) => updateActivity(selectedActivity.id, { groups })}
+                  />
+                ) : (
+                  <div className="mdp-gchips">
+                    <GroupChips
+                      assignment={selectedColumnForActivity?.groups}
+                      catalogue={catalogue}
+                      empty="la colonne n'a pas de groupe : personne ne voit cette activité"
+                      inherited
+                    />
                   </div>
-                </div>
-                <div className="mdp-panel__actions">
-                  <button
-                    className="mdp-btn"
-                    type="button"
-                    onClick={() => {
-                      const id = newId("act");
-                      update((current) => {
-                        current.activities.push({ ...selected, id, columns: [...selected.columns] });
-                        return current;
-                      });
-                      setSelectedId(id);
-                    }}
-                  >
-                    Dupliquer
-                  </button>
-                  <button
-                    className="mdp-btn mdp-btn--danger"
-                    type="button"
-                    onClick={() => {
-                      if (!window.confirm(`Supprimer « ${selected.title} » (${selected.columns.length} colonne(s)) ?`)) return;
-                      update((current) => {
-                        current.activities = current.activities.filter((activity) => activity.id !== selected.id);
-                        return current;
-                      });
-                      setSelectedId(null);
-                    }}
-                  >
-                    Supprimer
-                  </button>
-                  <button className="mdp-btn mdp-panel__close" type="button" onClick={() => setSelectedId(null)}>
-                    Fermer
-                  </button>
-                </div>
-              </>
-            ) : (
-              <>
-                <h3>Activité</h3>
-                <p className="mdp-muted">
-                  {isGrid
-                    ? "Cliquez sur un bloc pour le modifier, ou sur une case vide pour ajouter une activité à cette heure dans cette colonne."
-                    : "Cliquez sur une ligne pour la modifier, ou « + Activité » pour en ajouter une."}
-                </p>
-                <p className="mdp-muted">
-                  {programme.activities.length} activités · {columns.length} colonnes · 8:00 à 20:00 par 15 min.
-                </p>
-              </>
-            )}
-          </aside>
+                )}
+              </div>
+              <div className="mdp-panel__actions">
+                <button
+                  className="mdp-btn"
+                  type="button"
+                  onClick={() => {
+                    const id = newId("act");
+                    update((current) => {
+                      current.activities.push({ ...structuredClone(selectedActivity), id, seriesId: "" });
+                      return current;
+                    });
+                    setSelection({ type: "activity", id });
+                  }}
+                >
+                  Dupliquer
+                </button>
+                <button
+                  className="mdp-btn mdp-btn--danger"
+                  type="button"
+                  onClick={() => {
+                    if (!window.confirm(`Supprimer « ${selectedActivity.title} » ?`)) return;
+                    update((current) => {
+                      current.activities = current.activities.filter((activity) => activity.id !== selectedActivity.id);
+                      return current;
+                    });
+                    setSelection(null);
+                  }}
+                >
+                  Supprimer
+                </button>
+                <button className="mdp-btn mdp-panel__close" type="button" onClick={() => setSelection(null)}>
+                  Fermer
+                </button>
+              </div>
+            </>
+          ) : viewAs ? (
+            <>
+              <h3>{groupLabel(viewAs, catalogue)}</h3>
+              <p className="mdp-muted">Ce que voit ce groupe dans son planning, ce jour-là. Pointillés : pour tous les bénévoles ou toute l'organisation.</p>
+              <div className="mdp-timeline">
+                {viewTimeline.length === 0 ? <p className="mdp-muted">Rien ce jour-là.</p> : null}
+                {viewTimeline.map((activity) => {
+                  const category = getCategory(activity.category);
+                  return (
+                    <button
+                      key={activity.id}
+                      className="mdp-timeline__row mdp-timeline__row--button"
+                      type="button"
+                      onClick={() => setSelection({ type: "activity", id: activity.id })}
+                    >
+                      <span className="mdp-timeline__time">{activity.allDay ? "Journée" : `${activity.start} – ${activity.end}`}</span>
+                      <span
+                        className={`mdp-timeline__body${activity.general ? " mdp-timeline__body--general" : ""}`}
+                        style={{ background: category.background, borderLeftColor: category.border }}
+                      >
+                        <strong>{activity.title}</strong>
+                        <span>{[activity.place, activity.owner && `Resp. ${activity.owner}`, activity.note].filter(Boolean).join(" · ") || category.label}</span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <>
+              <h3>Planning · {dayTitle}</h3>
+              <p className="mdp-muted">
+                Les colonnes rangent la grille (lieux, chantiers) ; cliquez un titre de colonne pour lui donner des groupes par défaut. Cliquez une
+                activité pour choisir pour qui elle est (« Tous les bénévoles » puis décocher), son responsable et son lieu.
+              </p>
+              <p className="mdp-muted">
+                « + Briefings par groupe » crée un briefing par équipe en une fois. « Voir comme » montre la journée d'une équipe ou d'un poste.
+              </p>
+              <p className="mdp-muted">
+                {programme.activities.length} activités · {programme.columns.length} colonnes · 8:00 à 20:00 par 15 min.
+              </p>
+              {hasLegacy ? (
+                <button className="mdp-btn" type="button" onClick={importLastYear}>
+                  Réimporter l'an dernier pour ce jour
+                </button>
+              ) : null}
+            </>
           )}
-        </div>
-      )}
+        </aside>
+      </div>
+
+      {series ? (
+        <BriefingSeriesDialog
+          catalogue={catalogue}
+          leads={leads}
+          programme={programme}
+          seriesId={series.seriesId}
+          timeOptions={timeOptions}
+          onClose={() => setSeries(null)}
+          onSave={saveSeries}
+        />
+      ) : null}
     </section>
   );
 }

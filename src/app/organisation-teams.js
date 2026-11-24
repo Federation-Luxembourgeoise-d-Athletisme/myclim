@@ -40,7 +40,6 @@ const DEFAULT_ORGANISATION_TEAMS = [
   { id: "preprogramme", name: "Pré-programme", aliases: ["pre program", "pre programme", "pre programme zone d echauffement"] },
   { id: "benevoles", name: "Coordination bénévoles", aliases: ["volunteers"] },
   { id: "durabilite", name: "Durabilité", aliases: ["sustainability"] },
-  { id: "technique", name: "Technique & installation", aliases: ["installation", "technical installation"] },
   { id: "apex", name: "Apex", aliases: ["apex"] },
   { id: "tv", name: "TV", aliases: ["tv"] },
   { id: "presentation", name: "Event presentation", aliases: ["event presentation"] },

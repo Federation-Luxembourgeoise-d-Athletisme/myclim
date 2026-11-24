@@ -3,7 +3,8 @@ import { useAuth } from "../context/auth-context";
 import { useSiteEditionYear } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
 import { useAllDayProgrammes } from "./meeting-day-programme-hooks";
-import { PLANNING_DAYS, getCategory, getOrganisationTimeline, getPlanningDayDate } from "./meeting-day-programme";
+import { PLANNING_DAYS, getActivityGroups, getCategory, getPlanningDayDate, getTimelineForGroups } from "./meeting-day-programme";
+import { assignmentIncludes, orgGroupId } from "./planning-groups";
 import { useMyOrganisationTeams } from "./organisation-hooks";
 import { useLanguage } from "./language-context";
 import { useTr } from "./use-tr";
@@ -49,8 +50,15 @@ export function MyPlanningPage() {
       PLANNING_DAYS.map((day) => {
         const entry = allDays[day.key];
         if (!entry?.exists || !entry.programme) return null;
-        const timeline = getOrganisationTimeline(entry.programme.activities, shownTeams);
-        return timeline.length ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline } : null;
+        // Activités assignées à ses équipes (directement ou par leur colonne) ;
+        // un jour n'apparaît que si une de ses équipes y a quelque chose à elle.
+        const timeline = getTimelineForGroups(entry.programme, shownTeams.map((team) => orgGroupId(team.id))).map((activity) => ({
+          ...activity,
+          teams: shownTeams
+            .filter((team) => assignmentIncludes(getActivityGroups(activity, entry.programme.columns), orgGroupId(team.id)))
+            .map((team) => team.name),
+        }));
+        return timeline.some((activity) => !activity.general) ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline } : null;
       }).filter(Boolean),
     [allDays, shownTeams, edition],
   );

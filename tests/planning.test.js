@@ -2,9 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
-  buildProgrammeColumns,
-  getOrganisationTimeline,
   getPlanningDayDate,
+  getTimelineForGroups,
   importLegacyDay,
   normalizeProgramme,
   sortActivitiesForList,
@@ -39,23 +38,25 @@ test("planning days are dated from the meeting Sunday", () => {
   assert.equal(getPlanningDayDate("", "friday"), null);
 });
 
-test("an old Sunday document keeps its volunteer columns and shows no organisation column", () => {
+test("an empty old day becomes a format 2 day without columns; mode per day", () => {
   const programme = normalizeProgramme({ activities: [] }, "sunday");
+  assert.equal(programme.version, 2);
   assert.equal(programme.mode, "grid");
-  const kinds = buildProgrammeColumns(volunteerTeams, programme, orgTeams).map((column) => column.kind);
-  assert.deepEqual(kinds, ["general", "team", "team"]);
+  assert.deepEqual(programme.columns, []);
   assert.equal(normalizeProgramme({}, "thu-before").mode, "list");
 });
 
-test("Saturday import maps Apex, TV and Officials to organisation teams and hides volunteer teams", () => {
+test("Saturday import: columns named like an organisation team get it, the others stay plain columns", () => {
   const programme = importLegacyDay("saturday", legacy, volunteerTeams, orgTeams, findOrganisationTeam);
-  const columns = buildProgrammeColumns(volunteerTeams, programme, orgTeams);
-  const names = columns.map((column) => column.name);
-  assert.ok(names.includes("Apex"));
-  assert.ok(names.includes("TV"));
-  assert.ok(names.includes("Juges & officiels"));
-  assert.ok(names.includes("Étudiants LUNEX"), "CLIM Week lines go to the LUNEX column");
-  assert.ok(!names.includes("Accueil & billetterie"));
+  const groupIds = programme.columns.flatMap((column) => column.groups?.ids || []);
+  assert.ok(groupIds.includes("o:apex"));
+  assert.ok(groupIds.includes("o:tv"));
+  assert.ok(groupIds.includes("o:lunex"), "CLIM Week lines go to the LUNEX group");
+  assert.ok(!groupIds.some((id) => id.startsWith("v:")));
+  // « Officials » n'est pas le nom d'une équipe : simple colonne, sans faux rattachement.
+  const officials = programme.columns.find((column) => column.name === "Officials");
+  assert.ok(officials);
+  assert.equal(officials.groups, null);
   assert.ok(programme.activities.some((activity) => activity.title === "Athlete Training Welcoming" && activity.people === "LUNEX (2)"));
 });
 
@@ -103,12 +104,11 @@ test("tasks: D-minus, late flag, month groups and last year's import", () => {
   assert.deepEqual(importLegacyTasks(legacy.tasks, { meetingDate: "", editionYear: 2027 }), []);
 });
 
-test("an organisation member sees their team's activities plus general ones, only on days with their team", () => {
+test("an organisation member sees the activities assigned to their team", () => {
   const saturday = importLegacyDay("saturday", legacy, volunteerTeams, orgTeams, findOrganisationTeam);
-  const timeline = getOrganisationTimeline(saturday.activities, [{ id: "lunex", name: "Étudiants LUNEX" }]);
-  assert.ok(timeline.some((activity) => activity.title === "Athlete Training Welcoming" && activity.teams[0] === "Étudiants LUNEX"));
-  assert.ok(timeline.every((activity) => activity.general || activity.teams.length));
-  assert.deepEqual(getOrganisationTimeline(saturday.activities, [{ id: "durabilite", name: "Durabilité" }]), []);
+  const timeline = getTimelineForGroups(saturday, ["o:lunex"]);
+  assert.ok(timeline.some((activity) => activity.title === "Athlete Training Welcoming"));
+  assert.deepEqual(getTimelineForGroups(saturday, ["o:durabilite"]), []);
 });
 
 test("membership by e-mail lists each member's teams once, with the lead flag", () => {
