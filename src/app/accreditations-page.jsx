@@ -1104,7 +1104,7 @@ function AccreditationsPage(props) {
     ]);
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   function updateBadgeStorageLocation(volunteerId, location) {
@@ -1491,7 +1491,7 @@ function AccreditationsPage(props) {
     );
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   async function generateNonNominativeBadgePdf() {
@@ -1645,7 +1645,7 @@ function AccreditationsPage(props) {
     ]);
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   const normalizedRoleSearch = roleSearch.trim().toLowerCase();
@@ -1872,7 +1872,7 @@ function AccreditationsPage(props) {
       tr(`${list.length} badge(s) Business Race imprimé(s).`, `${list.length} Business Race badge(s) printed.`),
     );
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   function updateBusinessRaceBadge(patch) {
@@ -1943,7 +1943,7 @@ function AccreditationsPage(props) {
       tr(`${list.length} badge(s) course nationale imprimé(s).`, `${list.length} national race badge(s) printed.`),
     );
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   // Réglages des badges sans nom et du badge course nationale (enregistrement partiel, fusionné).
@@ -4112,7 +4112,7 @@ function AccreditationsPage(props) {
                         {selectedPrintHistoryBatch.items.length ? (
                           selectedPrintHistoryBatch.items.map((entry) => (
                             <tr key={entry.id}>
-                              <td>{entry.name || "-"}</td>
+                              <td>{entry.name === "Non nominatif" ? tr(entry.name, "Without name") : entry.name || "-"}</td>
                               <td>{entry.roleLabel || "-"}</td>
                               <td>
                                 {Array.isArray(entry.zoneLabels)

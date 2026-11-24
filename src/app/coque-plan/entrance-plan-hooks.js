@@ -24,7 +24,7 @@ export function useEntrancePlan() {
           error: "",
         });
       },
-      (error) => setState((current) => ({ ...current, loading: false, error: error?.message || "Lecture du plan impossible." })),
+      (error) => setState((current) => ({ ...current, loading: false, error: error?.message || String(error || "?") })),
     );
     return unsubscribe;
   }, []);

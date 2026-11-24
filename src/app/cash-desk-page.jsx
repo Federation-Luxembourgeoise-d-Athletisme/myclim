@@ -15,6 +15,7 @@ import {
   evaluateCheckIn,
   filterDoorEntries,
   flattenCheckInEvents,
+  localizeDoorEntry,
   normalizeCashPostCode,
 } from "./cash-desk-helpers";
 import "./cash-desk.css";
@@ -475,6 +476,7 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
               {visibleResults.map((entry, index) => {
                 const isBusy = busyKey === entry.key;
                 const complete = entry.remainingPlaces === 0;
+                const shown = localizeDoorEntry(entry, language);
                 return (
                   <li
                     key={entry.key}
@@ -488,10 +490,10 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
                       </div>
                       <div className="desk-guest__meta">
                         {entry.fullName && entry.organization ? <span>{entry.organization}</span> : null}
-                        {entry.kind !== "vip" && entry.kind !== "national_race" && entry.listName ? <span>{entry.listName}</span> : null}
-                        {entry.companions.length ? <span>+ {entry.companions.join(", ")}</span> : null}
+                        {entry.kind !== "vip" && entry.kind !== "national_race" && shown.listName ? <span>{shown.listName}</span> : null}
+                        {shown.companions.length ? <span>+ {shown.companions.join(", ")}</span> : null}
                       </div>
-                      {entry.notes ? <p className="desk-guest__notes">{entry.notes}</p> : null}
+                      {shown.notes ? <p className="desk-guest__notes">{shown.notes}</p> : null}
                     </div>
                     <div className="desk-guest__status">
                       <span className="desk-places">

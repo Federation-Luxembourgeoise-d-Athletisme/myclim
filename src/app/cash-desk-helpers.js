@@ -30,6 +30,15 @@ const DOOR_ENTRY_KINDS = {
 
 const PARTNER_STANDARD_LIST_ID = "partner_standard";
 
+// Textes générés ici (listes automatiques, notes, accompagnant sans nom) : la
+// version française est celle enregistrée sur les check-ins ; l'anglais n'est
+// choisi qu'à l'affichage (localizeDoorEntry).
+const UNNAMED_COMPANION_LABEL = { fr: "Accompagnant (+1)", en: "Companion (+1)" };
+const AUTOMATIC_LIST_NAMES = {
+  national_races: { fr: "Courses nationales", en: "National races" },
+  [PARTNER_STANDARD_LIST_ID]: { fr: "Partenaires — places normales", en: "Partners — standard places" },
+};
+
 const VIP_SOURCE_LABELS = {
   vip_public: "VIP — formulaire",
   vip_admin: "VIP — ajout orga",
@@ -63,7 +72,7 @@ function buildCheckInKey(editionId, sourceType, sourceId) {
 function getVipCompanionLabel(record = {}) {
   const name = buildPersonName(record.guestFirstName, record.guestLastName);
   if (name) return name;
-  return record.hasCompanion ? "Accompagnant (+1)" : "";
+  return record.hasCompanion ? UNNAMED_COMPANION_LABEL.fr : "";
 }
 
 function getVipPlaces(record = {}) {
@@ -137,6 +146,7 @@ function buildDoorEntries({
         companions: [],
         places: 1,
         notes: `1 ticket accompagnateur de l'athlète${record.role === "pacer" ? " (lièvre)" : ""}. L'athlète entre avec son accréditation par l'entrée athlètes (warm-up).`,
+        notesEn: `1 ticket for the athlete's companion${record.role === "pacer" ? " (pacer)" : ""}. The athlete comes in with their accreditation through the athletes' entrance (warm-up).`,
       });
     });
 
@@ -234,6 +244,25 @@ function filterDoorEntries(entries = [], query = "") {
     );
     return terms.every((term) => haystack.includes(term));
   });
+}
+
+// Libellés d'une entrée dans la langue de l'écran (les données restent en français).
+function localizeDoorEntry(entry, language) {
+  if (!entry || language === "fr") return entry;
+  const automaticName = AUTOMATIC_LIST_NAMES[entry.listId];
+  return {
+    ...entry,
+    listName: automaticName ? automaticName.en : entry.listName,
+    notes: entry.notesEn || entry.notes,
+    companions: (entry.companions || []).map((name) => (name === UNNAMED_COMPANION_LABEL.fr ? UNNAMED_COMPANION_LABEL.en : name)),
+  };
+}
+
+// Traduit un nom de liste enregistré sur un check-in (journal, export).
+function localizeDoorListName(listName, language) {
+  if (language === "fr") return listName;
+  const match = Object.values(AUTOMATIC_LIST_NAMES).find((names) => names.fr === listName);
+  return match ? match.en : listName;
 }
 
 // Historique à plat de tous les passages (entrées et annulations), du plus
@@ -373,6 +402,8 @@ export {
   evaluateCheckIn,
   filterDoorEntries,
   flattenCheckInEvents,
+  localizeDoorEntry,
+  localizeDoorListName,
   normalizeCashPostCode,
   normalizeSearchValue,
   parseGuestImportRows,

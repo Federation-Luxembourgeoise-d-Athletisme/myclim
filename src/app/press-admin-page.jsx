@@ -11,15 +11,25 @@ import {
 } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { ACCREDITATION_PRINT_STATUS_OPTIONS } from "./accreditation-config";
+import { useTr } from "./use-tr";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
 const PRESS_REGISTRATION_STATUS_OPTIONS = ["pending_review", "accepted", "rejected"];
 
 const STATUS_LABELS = {
-  pending_review: "En attente",
-  accepted: "Acceptée",
-  rejected: "Refusée",
+  pending_review: { fr: "En attente", en: "Pending" },
+  accepted: { fr: "Acceptée", en: "Accepted" },
+  rejected: { fr: "Refusée", en: "Declined" },
+};
+
+// Les statuts d'impression sont enregistrés en français : traduits à l'affichage seulement.
+const PRINT_STATUS_LABELS_EN = {
+  "Non-imprimé": "Not printed",
+  "Dans la file": "In the queue",
+  Imprimé: "Printed",
+  Annulé: "Cancelled",
+  "Imprimé à détruire": "Printed, to destroy",
 };
 
 const STATUS_PILL_CLASS = {
@@ -29,9 +39,14 @@ const STATUS_PILL_CLASS = {
 };
 
 const REQUEST_TYPE_LABELS = {
-  press: "Presse",
-  photographer: "Photographe",
+  press: { fr: "Presse", en: "Press" },
+  photographer: { fr: "Photographe", en: "Photographer" },
 };
+
+function pickLabel(labels, key, tr) {
+  const label = labels[key];
+  return label ? tr(label.fr, label.en) : null;
+}
 
 const ZONE_LABELS_BY_TYPE = {
   press: "Mixed Zone",
@@ -117,10 +132,10 @@ const KNOWN_MEDIA_DOMAINS = {
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
-function formatDate(timestamp) {
+function formatDate(timestamp, locale = "fr-FR") {
   if (!timestamp) return "—";
   const date = timestamp.toDate ? timestamp.toDate() : new Date(timestamp);
-  return date.toLocaleDateString("fr-FR", {
+  return date.toLocaleDateString(locale, {
     day: "2-digit",
     month: "2-digit",
     year: "numeric",
@@ -163,6 +178,11 @@ function sleep(ms) {
 // ─── Onglet Demandes d'accréditation ─────────────────────────────────────────
 
 function RequestsTab({ Panel, loadMailQueueModule }) {
+  const tr = useTr();
+  const locale = tr("fr-FR", "en-GB");
+  const statusLabel = (status) => pickLabel(STATUS_LABELS, status, tr);
+  const typeLabel = (type) => pickLabel(REQUEST_TYPE_LABELS, type, tr);
+  const printStatusLabel = (value) => tr(value, PRINT_STATUS_LABELS_EN[value] || value);
   const [registrations, setRegistrations] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -187,10 +207,12 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
       },
       () => {
         setLoading(false);
-        setError("Impossible de charger les demandes presse.");
+        setError(tr("Impossible de charger les demandes presse.", "Unable to load the press requests."));
       },
     );
     return unsubscribe;
+    // tr ne sert qu'au message d'erreur.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   const filtered = registrations.filter((r) => {
@@ -245,14 +267,14 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
       }
       setActionStatus(
         mailSent
-          ? "Demande acceptée. Un email a été envoyé au demandeur."
-          : "Demande acceptée. L'email n'a pas pu être envoyé au demandeur.",
+          ? tr("Demande acceptée. Un email a été envoyé au demandeur.", "Request accepted. An email was sent to the applicant.")
+          : tr("Demande acceptée. L'email n'a pas pu être envoyé au demandeur.", "Request accepted. The email to the applicant could not be sent."),
       );
       setShowRejectForm(false);
       setRejectionComment("");
     } catch (err) {
       console.error("Press accept failed", err);
-      setActionStatus("Impossible d'accepter la demande pour le moment.");
+      setActionStatus(tr("Impossible d'accepter la demande pour le moment.", "Unable to accept the request right now."));
     } finally {
       setIsProcessing(false);
     }
@@ -288,14 +310,14 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
       }
       setActionStatus(
         mailSent
-          ? "Demande refusée. Un email a été envoyé au demandeur."
-          : "Demande refusée. L'email n'a pas pu être envoyé au demandeur.",
+          ? tr("Demande refusée. Un email a été envoyé au demandeur.", "Request declined. An email was sent to the applicant.")
+          : tr("Demande refusée. L'email n'a pas pu être envoyé au demandeur.", "Request declined. The email to the applicant could not be sent."),
       );
       setShowRejectForm(false);
       setRejectionComment("");
     } catch (err) {
       console.error("Press reject failed", err);
-      setActionStatus("Impossible de refuser la demande pour le moment.");
+      setActionStatus(tr("Impossible de refuser la demande pour le moment.", "Unable to decline the request right now."));
     } finally {
       setIsProcessing(false);
     }
@@ -307,10 +329,10 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
     setActionStatus("");
     try {
       await updateDoc(doc(db, "pressRegistrations", registration.id), { printStatus });
-      setActionStatus("Statut d'impression mis à jour.");
+      setActionStatus(tr("Statut d'impression mis à jour.", "Print status updated."));
     } catch (err) {
       console.error("Press print status update failed", err);
-      setActionStatus("Impossible de mettre à jour le statut d'impression.");
+      setActionStatus(tr("Impossible de mettre à jour le statut d'impression.", "Unable to update the print status."));
     } finally {
       setIsProcessing(false);
     }
@@ -318,68 +340,68 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
 
   return (
     <>
-      <Panel title="Vue d'ensemble">
+      <Panel title={tr("Vue d'ensemble", "Overview")}>
         <div className="accreditation-person-summary">
           <div className="team-summary-pill">
             <strong>{registrations.length}</strong>
-            <span>Demande(s) reçue(s)</span>
+            <span>{tr("Demande(s) reçue(s)", "Request(s) received")}</span>
           </div>
           <div className="team-summary-pill">
             <strong>{countByStatus.pending_review ?? 0}</strong>
-            <span>En attente</span>
+            <span>{tr("En attente", "Pending")}</span>
           </div>
           <div className="team-summary-pill">
             <strong>{countByStatus.accepted ?? 0}</strong>
-            <span>Acceptée(s)</span>
+            <span>{tr("Acceptée(s)", "Accepted")}</span>
           </div>
           <div className="team-summary-pill">
             <strong>{countByStatus.rejected ?? 0}</strong>
-            <span>Refusée(s)</span>
+            <span>{tr("Refusée(s)", "Declined")}</span>
           </div>
         </div>
       </Panel>
 
-      <Panel title="Liste des demandes" subtitle="Cliquez sur une demande pour afficher le détail et prendre une décision.">
-        {loading ? <p className="panel-note">Chargement des demandes...</p> : null}
+      <Panel title={tr("Liste des demandes", "Requests")} subtitle={tr("Cliquez sur une demande pour afficher le détail et prendre une décision.", "Click a request to see the details and make a decision.")}>
+        {loading ? <p className="panel-note">{tr("Chargement des demandes...", "Loading requests...")}</p> : null}
         {error ? <p className="panel-note">{error}</p> : null}
 
         <div className="admin-toolbar">
           <label className="field">
-            <span>Statut</span>
+            <span>{tr("Statut", "Status")}</span>
             <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)}>
-              <option value="all">Tous les statuts</option>
+              <option value="all">{tr("Tous les statuts", "All statuses")}</option>
               {PRESS_REGISTRATION_STATUS_OPTIONS.map((s) => (
-                <option key={s} value={s}>{STATUS_LABELS[s]}</option>
+                <option key={s} value={s}>{statusLabel(s)}</option>
               ))}
             </select>
           </label>
           <label className="field">
-            <span>Type</span>
+            <span>{tr("Type", "Type")}</span>
             <select value={typeFilter} onChange={(e) => setTypeFilter(e.target.value)}>
-              <option value="all">Tous les types</option>
-              <option value="press">Presse</option>
-              <option value="photographer">Photographe</option>
+              <option value="all">{tr("Tous les types", "All types")}</option>
+              <option value="press">{typeLabel("press")}</option>
+              <option value="photographer">{typeLabel("photographer")}</option>
             </select>
           </label>
         </div>
 
         {!loading && filtered.length === 0 ? (
           <div className="placeholder-card">
-            <p className="eyebrow">Aucune demande</p>
-            <h2>Aucun résultat pour ces filtres</h2>
-            <p>Modifiez les filtres ou attendez de nouvelles demandes via le formulaire public.</p>
+            <p className="eyebrow">{tr("Aucune demande", "No requests")}</p>
+            <h2>{tr("Aucun résultat pour ces filtres", "No results for these filters")}</h2>
+            <p>{tr("Modifiez les filtres ou attendez de nouvelles demandes via le formulaire public.", "Change the filters or wait for new requests from the public form.")}</p>
           </div>
         ) : (
           <div className="table-wrap">
             <table className="data-table data-table--admin">
               <thead>
                 <tr>
-                  <th>Nom</th>
-                  <th>Média</th>
-                  <th>Type</th>
-                  <th>Statut</th>
-                  <th>Date</th>
-                  <th>Action</th>
+                  <th>{tr("Nom", "Name")}</th>
+                  <th>{tr("Média", "Media")}</th>
+                  <th>{tr("Type", "Type")}</th>
+                  <th>{tr("Statut", "Status")}</th>
+                  <th>{tr("Date", "Date")}</th>
+                  <th>{tr("Action", "Action")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -387,13 +409,13 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
                   <tr key={r.id} className={r.id === effectiveSelectedId ? "data-table__row--selected" : ""}>
                     <td>{`${r.firstName || ""} ${r.lastName || ""}`.trim() || "—"}</td>
                     <td>{r.media || "—"}</td>
-                    <td>{REQUEST_TYPE_LABELS[r.requestType] ?? r.requestType ?? "—"}</td>
+                    <td>{typeLabel(r.requestType) ?? r.requestType ?? "—"}</td>
                     <td>
                       <span className={STATUS_PILL_CLASS[r.status] ?? "workflow-pill"}>
-                        {STATUS_LABELS[r.status] ?? r.status ?? "—"}
+                        {statusLabel(r.status) ?? r.status ?? "—"}
                       </span>
                     </td>
-                    <td>{formatDate(r.submittedAt)}</td>
+                    <td>{formatDate(r.submittedAt, locale)}</td>
                     <td>
                       <button
                         className="button button--secondary button--small"
@@ -405,7 +427,7 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
                           setActionStatus("");
                         }}
                       >
-                        Détail
+                        {tr("Détail", "Details")}
                       </button>
                     </td>
                   </tr>
@@ -418,7 +440,7 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
 
       {effectiveSelected ? (
         <Panel
-          title={`Détail — ${effectiveSelected.firstName || ""} ${effectiveSelected.lastName || ""}`.trim()}
+          title={`${tr("Détail", "Details")} — ${effectiveSelected.firstName || ""} ${effectiveSelected.lastName || ""}`.trim()}
           subtitle={effectiveSelected.media || ""}
         >
           {actionStatus ? <p className="panel-note panel-note--success">{actionStatus}</p> : null}
@@ -426,7 +448,7 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
           <div className="accreditation-inline-panel">
             <div className="field-grid">
               <div>
-                <p className="eyebrow">Identité</p>
+                <p className="eyebrow">{tr("Identité", "Identity")}</p>
                 <p><strong>{`${effectiveSelected.firstName || ""} ${effectiveSelected.lastName || ""}`.trim()}</strong></p>
                 <p>{effectiveSelected.role || "—"}</p>
                 <p>{effectiveSelected.media || "—"}</p>
@@ -440,41 +462,41 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
 
             <div className="field-grid">
               <div>
-                <p className="eyebrow">Type de demande</p>
-                <p><strong>{REQUEST_TYPE_LABELS[effectiveSelected.requestType] ?? effectiveSelected.requestType}</strong></p>
+                <p className="eyebrow">{tr("Type de demande", "Request type")}</p>
+                <p><strong>{typeLabel(effectiveSelected.requestType) ?? effectiveSelected.requestType}</strong></p>
                 <p className="panel-note" style={{ marginTop: 4 }}>
-                  Accès : {ZONE_LABELS_BY_TYPE[effectiveSelected.requestType] ?? "—"}
+                  {tr("Accès : ", "Access: ")}{ZONE_LABELS_BY_TYPE[effectiveSelected.requestType] ?? "—"}
                 </p>
                 <p className="panel-note" style={{ marginTop: 4 }}>
-                  Code médias EBU : {effectiveSelected.codeAccepted ? "accepté" : "non accepté (demande antérieure)"}
+                  {tr("Code médias EBU : ", "EBU media code: ")}{effectiveSelected.codeAccepted ? tr("accepté", "accepted") : tr("non accepté (demande antérieure)", "not accepted (earlier request)")}
                 </p>
               </div>
               <div>
-                <p className="eyebrow">Statut</p>
+                <p className="eyebrow">{tr("Statut", "Status")}</p>
                 <span className={STATUS_PILL_CLASS[effectiveSelected.status] ?? "workflow-pill"}>
-                  {STATUS_LABELS[effectiveSelected.status] ?? effectiveSelected.status}
+                  {statusLabel(effectiveSelected.status) ?? effectiveSelected.status}
                 </span>
                 {effectiveSelected.status === "accepted" ? (
-                  <p className="panel-note" style={{ marginTop: 8 }}>Impression : {effectiveSelected.printStatus || "Non-imprimé"}</p>
+                  <p className="panel-note" style={{ marginTop: 8 }}>{tr("Impression : ", "Printing: ")}{printStatusLabel(effectiveSelected.printStatus || "Non-imprimé")}</p>
                 ) : null}
                 {effectiveSelected.status === "rejected" && effectiveSelected.rejectionComment ? (
-                  <p className="panel-note" style={{ marginTop: 8 }}>Motif : {effectiveSelected.rejectionComment}</p>
+                  <p className="panel-note" style={{ marginTop: 8 }}>{tr("Motif : ", "Reason: ")}{effectiveSelected.rejectionComment}</p>
                 ) : null}
               </div>
             </div>
 
             {effectiveSelected.comment ? (
               <div>
-                <p className="eyebrow">Commentaire du demandeur</p>
+                <p className="eyebrow">{tr("Commentaire du demandeur", "Applicant's comment")}</p>
                 <p>{effectiveSelected.comment}</p>
               </div>
             ) : null}
 
             <div>
-              <p className="eyebrow">Soumis le</p>
-              <p>{formatDate(effectiveSelected.submittedAt)}</p>
+              <p className="eyebrow">{tr("Soumis le", "Submitted on")}</p>
+              <p>{formatDate(effectiveSelected.submittedAt, locale)}</p>
               {effectiveSelected.processedAt ? (
-                <p>Traité le : {formatDate(effectiveSelected.processedAt)}</p>
+                <p>{tr("Traité le : ", "Processed on: ")}{formatDate(effectiveSelected.processedAt, locale)}</p>
               ) : null}
             </div>
           </div>
@@ -482,10 +504,10 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
           {effectiveSelected.status === "pending_review" ? (
             <div className="table-actions table-actions--inline" style={{ marginTop: 16 }}>
               <button className="button button--primary" type="button" disabled={isProcessing} onClick={() => acceptRegistration(effectiveSelected)}>
-                Accepter la demande
+                {tr("Accepter la demande", "Accept request")}
               </button>
               <button className="button button--secondary" type="button" disabled={isProcessing} onClick={() => { setShowRejectForm((v) => !v); setRejectionComment(""); }}>
-                Refuser la demande
+                {tr("Refuser la demande", "Decline request")}
               </button>
             </div>
           ) : null}
@@ -493,12 +515,12 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
           {effectiveSelected.status === "pending_review" && showRejectForm ? (
             <div className="accreditation-inline-panel" style={{ marginTop: 12 }}>
               <label className="field">
-                <span>Motif du refus (optionnel — inclus dans l'email)</span>
-                <textarea rows="2" placeholder="Ex : zone photographes complète pour cette édition." value={rejectionComment} onChange={(e) => setRejectionComment(e.target.value)} />
+                <span>{tr("Motif du refus (optionnel — inclus dans l'email)", "Reason for declining (optional, included in the email)")}</span>
+                <textarea rows="2" placeholder={tr("Ex : zone photographes complète pour cette édition.", "E.g. the photographers' area is full for this edition.")} value={rejectionComment} onChange={(e) => setRejectionComment(e.target.value)} />
               </label>
               <div className="table-actions table-actions--inline" style={{ marginTop: 8 }}>
                 <button className="button button--secondary" type="button" disabled={isProcessing} onClick={() => rejectRegistration(effectiveSelected)}>
-                  Confirmer le refus
+                  {tr("Confirmer le refus", "Confirm decline")}
                 </button>
               </div>
             </div>
@@ -507,10 +529,10 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
           {effectiveSelected.status === "accepted" ? (
             <div style={{ marginTop: 16 }}>
               <label className="field">
-                <span>Statut d'impression du badge</span>
+                <span>{tr("Statut d'impression du badge", "Badge print status")}</span>
                 <select value={effectiveSelected.printStatus || "Non-imprimé"} disabled={isProcessing} onChange={(e) => updatePrintStatus(effectiveSelected, e.target.value)}>
                   {ACCREDITATION_PRINT_STATUS_OPTIONS.map((opt) => (
-                    <option key={opt} value={opt}>{opt}</option>
+                    <option key={opt} value={opt}>{printStatusLabel(opt)}</option>
                   ))}
                 </select>
               </label>
@@ -525,6 +547,7 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
 // ─── Onglet Liste de diffusion ────────────────────────────────────────────────
 
 function MailingListTab({ Panel, loadMailQueueModule }) {
+  const tr = useTr();
   const [contacts, setContacts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
@@ -579,7 +602,7 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
     const email = newEmail.trim().toLowerCase();
     if (!name || !email) return;
     if (existingEmails.has(email)) {
-      setAddStatus("Cet email est déjà dans la liste.");
+      setAddStatus(tr("Cet email est déjà dans la liste.", "This email is already on the list."));
       return;
     }
     setIsAdding(true);
@@ -597,10 +620,10 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
       setNewEmail("");
       setNewMedia("");
       setNewNote("");
-      setAddStatus(`${name} ajouté(e) à la liste.`);
+      setAddStatus(tr(`${name} ajouté(e) à la liste.`, `${name} added to the list.`));
     } catch (err) {
       console.error("Mailing list add failed", err);
-      setAddStatus("Impossible d'ajouter ce contact.");
+      setAddStatus(tr("Impossible d'ajouter ce contact.", "Unable to add this contact."));
     } finally {
       setIsAdding(false);
     }
@@ -615,7 +638,7 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
   }
 
   async function deleteContact(contact) {
-    if (!window.confirm(`Supprimer ${contact.name} (${contact.email}) de la liste ?`)) return;
+    if (!window.confirm(tr(`Supprimer ${contact.name} (${contact.email}) de la liste ?`, `Remove ${contact.name} (${contact.email}) from the list?`))) return;
     try {
       await deleteDoc(doc(db, "pressMailingList", contact.id));
     } catch (err) {
@@ -624,7 +647,10 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
   }
 
   async function importInitialList() {
-    if (!window.confirm(`Importer ${INITIAL_MAILING_LIST.length} contacts depuis la liste presse@fla.lu (05/11/2026) ? Les emails déjà présents seront ignorés.`)) return;
+    if (!window.confirm(tr(
+      `Importer ${INITIAL_MAILING_LIST.length} contacts depuis la liste presse@fla.lu (05/11/2026) ? Les emails déjà présents seront ignorés.`,
+      `Import ${INITIAL_MAILING_LIST.length} contacts from the presse@fla.lu list (05/11/2026)? Emails already on the list will be skipped.`,
+    ))) return;
     setIsImporting(true);
     setImportStatus("");
     try {
@@ -637,10 +663,13 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
         batch.set(ref, { name: c.name, email: c.email, media: c.media, note: "", active: true, addedAt: serverTimestamp() });
       });
       await batch.commit();
-      setImportStatus(`${toImport.length} contact(s) importé(s). ${INITIAL_MAILING_LIST.length - toImport.length} ignoré(s) (déjà présents).`);
+      setImportStatus(tr(
+        `${toImport.length} contact(s) importé(s). ${INITIAL_MAILING_LIST.length - toImport.length} ignoré(s) (déjà présents).`,
+        `${toImport.length} contact(s) imported. ${INITIAL_MAILING_LIST.length - toImport.length} skipped (already on the list).`,
+      ));
     } catch (err) {
       console.error("Seed import failed", err);
-      setImportStatus("L'import a échoué.");
+      setImportStatus(tr("L'import a échoué.", "The import failed."));
     } finally {
       setIsImporting(false);
     }
@@ -670,11 +699,11 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
         batch.set(ref, { name: c.name, email: c.email, media: c.media, note: "", active: true, addedAt: serverTimestamp() });
       });
       await batch.commit();
-      setImportStatus(`${csvPreview.toImport.length} contact(s) importé(s) depuis le fichier CSV.`);
+      setImportStatus(tr(`${csvPreview.toImport.length} contact(s) importé(s) depuis le fichier CSV.`, `${csvPreview.toImport.length} contact(s) imported from the CSV file.`));
       setCsvPreview(null);
     } catch (err) {
       console.error("CSV import failed", err);
-      setImportStatus("L'import CSV a échoué.");
+      setImportStatus(tr("L'import CSV a échoué.", "The CSV import failed."));
     } finally {
       setIsImporting(false);
     }
@@ -685,7 +714,7 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
     if (!loadMailQueueModule) return;
     const recipients = activeContacts;
     if (!recipients.length) return;
-    if (!window.confirm(`Envoyer cet email à ${recipients.length} contact(s) actif(s) ?`)) return;
+    if (!window.confirm(tr(`Envoyer cet email à ${recipients.length} contact(s) actif(s) ?`, `Send this email to ${recipients.length} active contact(s)?`))) return;
 
     setIsSending(true);
     setSendProgress({ done: 0, total: recipients.length, errors: 0 });
@@ -716,29 +745,29 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
     const sent = recipients.length - errors;
     setSendResult(
       errors === 0
-        ? `Email envoyé à ${sent} contact(s).`
-        : `${sent} email(s) envoyé(s), ${errors} échec(s).`,
+        ? tr(`Email envoyé à ${sent} contact(s).`, `Email sent to ${sent} contact(s).`)
+        : tr(`${sent} email(s) envoyé(s), ${errors} échec(s).`, `${sent} email(s) sent, ${errors} failed.`),
     );
     setIsSending(false);
   }
 
   return (
     <>
-      <Panel title="Liste de diffusion presse" subtitle="Contacts pour les annonces et communiqués de presse. Gérez la liste et envoyez des emails groupés.">
-        {loading ? <p className="panel-note">Chargement de la liste...</p> : null}
+      <Panel title={tr("Liste de diffusion presse", "Press mailing list")} subtitle={tr("Contacts pour les annonces et communiqués de presse. Gérez la liste et envoyez des emails groupés.", "Contacts for announcements and press releases. Manage the list and send group emails.")}>
+        {loading ? <p className="panel-note">{tr("Chargement de la liste...", "Loading the list...")}</p> : null}
 
         <div className="accreditation-person-summary">
           <div className="team-summary-pill">
             <strong>{contacts.length}</strong>
-            <span>Contact(s) au total</span>
+            <span>{tr("Contact(s) au total", "Contact(s) in total")}</span>
           </div>
           <div className="team-summary-pill">
             <strong>{activeContacts.length}</strong>
-            <span>Actif(s)</span>
+            <span>{tr("Actif(s)", "Active")}</span>
           </div>
           <div className="team-summary-pill">
             <strong>{contacts.length - activeContacts.length}</strong>
-            <span>Désactivé(s)</span>
+            <span>{tr("Désactivé(s)", "Disabled")}</span>
           </div>
         </div>
 
@@ -748,15 +777,15 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
             type="button"
             onClick={() => { setShowCompose((v) => !v); setSendResult(""); }}
           >
-            {showCompose ? "Fermer la rédaction" : "Rédiger un email"}
+            {showCompose ? tr("Fermer la rédaction", "Close editor") : tr("Rédiger un email", "Write an email")}
           </button>
           {contacts.length === 0 && !loading ? (
             <button className="button button--secondary" type="button" disabled={isImporting} onClick={importInitialList}>
-              {isImporting ? "Import en cours..." : "Importer la liste initiale (49 contacts)"}
+              {isImporting ? tr("Import en cours...", "Importing...") : tr("Importer la liste initiale (49 contacts)", "Import the initial list (49 contacts)")}
             </button>
           ) : null}
           <button className="button button--secondary" type="button" disabled={isImporting} onClick={() => fileInputRef.current?.click()}>
-            Importer un fichier CSV
+            {tr("Importer un fichier CSV", "Import a CSV file")}
           </button>
           <input ref={fileInputRef} type="file" accept=".csv" style={{ display: "none" }} onChange={handleCsvFile} />
         </div>
@@ -765,13 +794,18 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
 
         {csvPreview ? (
           <div className="accreditation-inline-panel" style={{ marginTop: 12 }}>
-            <p className="eyebrow">Aperçu import CSV</p>
-            <p>{csvPreview.all.length} contact(s) détecté(s) — {csvPreview.toImport.length} à importer, {csvPreview.all.length - csvPreview.toImport.length} ignoré(s) (déjà présents).</p>
+            <p className="eyebrow">{tr("Aperçu import CSV", "CSV import preview")}</p>
+            <p>
+              {tr(
+                `${csvPreview.all.length} contact(s) détecté(s) — ${csvPreview.toImport.length} à importer, ${csvPreview.all.length - csvPreview.toImport.length} ignoré(s) (déjà présents).`,
+                `${csvPreview.all.length} contact(s) found — ${csvPreview.toImport.length} to import, ${csvPreview.all.length - csvPreview.toImport.length} skipped (already on the list).`,
+              )}
+            </p>
             {csvPreview.toImport.length > 0 ? (
               <div className="table-wrap" style={{ maxHeight: 240, overflow: "auto", marginTop: 8 }}>
                 <table className="data-table">
                   <thead>
-                    <tr><th>Nom</th><th>Email</th><th>Média détecté</th></tr>
+                    <tr><th>{tr("Nom", "Name")}</th><th>{tr("Email", "Email")}</th><th>{tr("Média détecté", "Detected media")}</th></tr>
                   </thead>
                   <tbody>
                     {csvPreview.toImport.map((c, i) => (
@@ -784,33 +818,36 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
             <div className="table-actions table-actions--inline" style={{ marginTop: 8 }}>
               {csvPreview.toImport.length > 0 ? (
                 <button className="button button--primary" type="button" disabled={isImporting} onClick={confirmCsvImport}>
-                  {isImporting ? "Import en cours..." : `Confirmer l'import (${csvPreview.toImport.length})`}
+                  {isImporting ? tr("Import en cours...", "Importing...") : tr(`Confirmer l'import (${csvPreview.toImport.length})`, `Confirm import (${csvPreview.toImport.length})`)}
                 </button>
               ) : null}
-              <button className="button button--secondary" type="button" onClick={() => setCsvPreview(null)}>Annuler</button>
+              <button className="button button--secondary" type="button" onClick={() => setCsvPreview(null)}>{tr("Annuler", "Cancel")}</button>
             </div>
           </div>
         ) : null}
       </Panel>
 
       {showCompose ? (
-        <Panel title="Rédiger un email" subtitle={`Sera envoyé à ${activeContacts.length} contact(s) actif(s) de la liste de diffusion.`}>
+        <Panel title={tr("Rédiger un email", "Write an email")} subtitle={tr(`Sera envoyé à ${activeContacts.length} contact(s) actif(s) de la liste de diffusion.`, `Will be sent to ${activeContacts.length} active contact(s) on the mailing list.`)}>
           {sendResult ? <p className="panel-note panel-note--success">{sendResult}</p> : null}
 
           <label className="field">
-            <span>Objet *</span>
+            <span>{tr("Objet *", "Subject *")}</span>
             <input
               value={composeSubject}
-              placeholder="Ex : Ouverture du formulaire d'accréditation presse 2027"
+              placeholder={tr("Ex : Ouverture du formulaire d'accréditation presse 2027", "E.g. 2027 press accreditation form now open")}
               onChange={(e) => setComposeSubject(e.target.value)}
             />
           </label>
 
           <label className="field" style={{ marginTop: 12 }}>
-            <span>Corps du message *</span>
+            <span>{tr("Corps du message *", "Message *")}</span>
             <textarea
               rows="10"
-              placeholder={"Rédigez votre message ici...\n\nSauts de ligne double = nouveaux paragraphes dans l'email."}
+              placeholder={tr(
+                "Rédigez votre message ici...\n\nSauts de ligne double = nouveaux paragraphes dans l'email.",
+                "Write your message here...\n\nA blank line starts a new paragraph in the email.",
+              )}
               value={composeBody}
               onChange={(e) => setComposeBody(e.target.value)}
             />
@@ -818,8 +855,8 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
 
           {isSending ? (
             <p className="panel-note" style={{ marginTop: 12 }}>
-              Envoi en cours : {sendProgress.done} / {sendProgress.total}
-              {sendProgress.errors > 0 ? ` (${sendProgress.errors} échec(s))` : ""}
+              {tr("Envoi en cours : ", "Sending: ")}{sendProgress.done} / {sendProgress.total}
+              {sendProgress.errors > 0 ? ` (${sendProgress.errors} ${tr("échec(s)", "failed")})` : ""}
             </p>
           ) : null}
 
@@ -830,14 +867,16 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
               disabled={isSending || !composeSubject.trim() || !composeBody.trim() || activeContacts.length === 0}
               onClick={sendAnnouncement}
             >
-              {isSending ? `Envoi... ${sendProgress.done}/${sendProgress.total}` : `Envoyer à ${activeContacts.length} contact(s)`}
+              {isSending
+                ? `${tr("Envoi...", "Sending...")} ${sendProgress.done}/${sendProgress.total}`
+                : tr(`Envoyer à ${activeContacts.length} contact(s)`, `Send to ${activeContacts.length} contact(s)`)}
             </button>
           </div>
 
           {activeContacts.length > 0 ? (
             <details style={{ marginTop: 16 }}>
               <summary style={{ cursor: "pointer", fontSize: "0.9rem", color: "#5d6b82" }}>
-                Voir les {activeContacts.length} destinataires
+                {tr(`Voir les ${activeContacts.length} destinataires`, `Show the ${activeContacts.length} recipients`)}
               </summary>
               <div style={{ marginTop: 8, fontSize: "0.85rem", lineHeight: 1.8 }}>
                 {activeContacts.map((c) => (
@@ -851,23 +890,23 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
         </Panel>
       ) : null}
 
-      <Panel title="Ajouter un contact manuellement">
+      <Panel title={tr("Ajouter un contact manuellement", "Add a contact manually")}>
         <div className="field-grid">
           <label className="field">
-            <span>Nom *</span>
-            <input value={newName} placeholder="Ex : Marie Dupont" onChange={(e) => setNewName(e.target.value)} />
+            <span>{tr("Nom *", "Name *")}</span>
+            <input value={newName} placeholder={tr("Ex : Marie Dupont", "E.g. Marie Dupont")} onChange={(e) => setNewName(e.target.value)} />
           </label>
           <label className="field">
-            <span>Email *</span>
-            <input type="email" value={newEmail} placeholder="Ex : marie.dupont@wort.lu" onChange={(e) => setNewEmail(e.target.value)} />
+            <span>{tr("Email *", "Email *")}</span>
+            <input type="email" value={newEmail} placeholder={tr("Ex : marie.dupont@wort.lu", "E.g. marie.dupont@wort.lu")} onChange={(e) => setNewEmail(e.target.value)} />
           </label>
           <label className="field">
-            <span>Média / organisation</span>
-            <input value={newMedia} placeholder="Ex : Wort" onChange={(e) => setNewMedia(e.target.value)} />
+            <span>{tr("Média / organisation", "Media / organisation")}</span>
+            <input value={newMedia} placeholder={tr("Ex : Wort", "E.g. Wort")} onChange={(e) => setNewMedia(e.target.value)} />
           </label>
           <label className="field">
-            <span>Note interne</span>
-            <input value={newNote} placeholder="Ex : photographe officiel" onChange={(e) => setNewNote(e.target.value)} />
+            <span>{tr("Note interne", "Internal note")}</span>
+            <input value={newNote} placeholder={tr("Ex : photographe officiel", "E.g. official photographer")} onChange={(e) => setNewNote(e.target.value)} />
           </label>
         </div>
         {addStatus ? <p className="panel-note panel-note--success" style={{ marginTop: 8 }}>{addStatus}</p> : null}
@@ -878,36 +917,36 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
             disabled={isAdding || !newName.trim() || !newEmail.trim()}
             onClick={addContact}
           >
-            {isAdding ? "Ajout..." : "Ajouter à la liste"}
+            {isAdding ? tr("Ajout...", "Adding...") : tr("Ajouter à la liste", "Add to list")}
           </button>
         </div>
       </Panel>
 
-      <Panel title={`Contacts (${contacts.length})`} subtitle="Désactivez un contact pour l'exclure des envois sans le supprimer.">
+      <Panel title={`${tr("Contacts", "Contacts")} (${contacts.length})`} subtitle={tr("Désactivez un contact pour l'exclure des envois sans le supprimer.", "Disable a contact to leave it out of mailings without deleting it.")}>
         <div className="admin-toolbar">
           <label className="field">
-            <span>Rechercher</span>
-            <input placeholder="Nom, email, média..." value={search} onChange={(e) => setSearch(e.target.value)} />
+            <span>{tr("Rechercher", "Search")}</span>
+            <input placeholder={tr("Nom, email, média...", "Name, email, media...")} value={search} onChange={(e) => setSearch(e.target.value)} />
           </label>
         </div>
 
         {contacts.length === 0 && !loading ? (
           <div className="placeholder-card">
-            <p className="eyebrow">Liste vide</p>
-            <h2>Aucun contact dans la liste</h2>
-            <p>Importez la liste initiale ou ajoutez des contacts manuellement.</p>
+            <p className="eyebrow">{tr("Liste vide", "Empty list")}</p>
+            <h2>{tr("Aucun contact dans la liste", "No contacts on the list")}</h2>
+            <p>{tr("Importez la liste initiale ou ajoutez des contacts manuellement.", "Import the initial list or add contacts manually.")}</p>
           </div>
         ) : (
           <div className="table-wrap">
             <table className="data-table data-table--admin">
               <thead>
                 <tr>
-                  <th>Nom</th>
-                  <th>Email</th>
-                  <th>Média</th>
-                  <th>Note</th>
-                  <th>Statut</th>
-                  <th>Actions</th>
+                  <th>{tr("Nom", "Name")}</th>
+                  <th>{tr("Email", "Email")}</th>
+                  <th>{tr("Média", "Media")}</th>
+                  <th>{tr("Note", "Note")}</th>
+                  <th>{tr("Statut", "Status")}</th>
+                  <th>{tr("Actions", "Actions")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -919,7 +958,7 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
                     <td>{c.note || "—"}</td>
                     <td>
                       <span className={`status-pill ${c.active !== false ? "status-pill--ok" : ""}`}>
-                        {c.active !== false ? "Actif" : "Désactivé"}
+                        {c.active !== false ? tr("Actif", "Active") : tr("Désactivé", "Disabled")}
                       </span>
                     </td>
                     <td>
@@ -929,14 +968,14 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
                           type="button"
                           onClick={() => toggleActive(c)}
                         >
-                          {c.active !== false ? "Désactiver" : "Réactiver"}
+                          {c.active !== false ? tr("Désactiver", "Disable") : tr("Réactiver", "Re-enable")}
                         </button>
                         <button
                           className="button button--secondary button--small"
                           type="button"
                           onClick={() => deleteContact(c)}
                         >
-                          Supprimer
+                          {tr("Supprimer", "Delete")}
                         </button>
                       </div>
                     </td>
@@ -957,6 +996,7 @@ function MailingListTab({ Panel, loadMailQueueModule }) {
 // (/app/presse, /app/presse/diffusion) ; sans view, la page garde ses
 // propres onglets.
 function PressAdminPage({ Panel, loadMailQueueModule, view }) {
+  const tr = useTr();
   const [localTab, setActiveTab] = useState("requests");
   const activeTab = view || localTab;
 
@@ -964,14 +1004,14 @@ function PressAdminPage({ Panel, loadMailQueueModule, view }) {
     <div className="admin-stack">
       <section className="panel-head">
         <div>
-          <p className="eyebrow">Administration</p>
-          <h1>Presse</h1>
+          <p className="eyebrow">{tr("Administration", "Administration")}</p>
+          <h1>{tr("Presse", "Press")}</h1>
           <p>
             {view === "mailing"
-              ? "Liste de diffusion presse : journalistes et médias à qui envoyer les informations du meeting."
+              ? tr("Liste de diffusion presse : journalistes et médias à qui envoyer les informations du meeting.", "Press mailing list: journalists and media who receive the meeting news.")
               : view === "requests"
-                ? "Demandes d'accréditation des journalistes et photographes. Les badges presse s'impriment dans Accréditations."
-                : "Demandes d'accréditation et liste de diffusion presse pour le CMCM Luxembourg Indoor Meeting."}
+                ? tr("Demandes d'accréditation des journalistes et photographes. Les badges presse s'impriment dans Accréditations.", "Accreditation requests from journalists and photographers. Press badges are printed in Accreditations.")
+                : tr("Demandes d'accréditation et liste de diffusion presse pour le CMCM Luxembourg Indoor Meeting.", "Press accreditation requests and mailing list for the CMCM Luxembourg Indoor Meeting.")}
           </p>
         </div>
       </section>
@@ -983,14 +1023,14 @@ function PressAdminPage({ Panel, loadMailQueueModule, view }) {
             type="button"
             onClick={() => setActiveTab("requests")}
           >
-            Demandes d'accréditation
+            {tr("Demandes d'accréditation", "Accreditation requests")}
           </button>
           <button
             className={`admin-subtab ${activeTab === "mailing" ? "admin-subtab--active" : ""}`}
             type="button"
             onClick={() => setActiveTab("mailing")}
           >
-            Liste de diffusion
+            {tr("Liste de diffusion", "Mailing list")}
           </button>
         </div>
       )}

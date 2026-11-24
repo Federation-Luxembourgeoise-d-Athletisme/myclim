@@ -276,7 +276,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
           </button>
         </div>
       </div>
-      {plan.error ? <p className="panel-note">{plan.error}</p> : null}
+      {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
 
       <div className="cpe-layout">
         <aside className="cpe-panel">
