@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "../services/firebase";
-import { PLANNING_DAYS, normalizeProgramme } from "./meeting-day-programme";
+import { PLANNING_DAYS, normalizeCategories, normalizeProgramme } from "./meeting-day-programme";
 
 // Document du planning d'un jour : meetingDayProgrammes/{année}-{jour}
 // (le dimanche reste {année}-sunday, son identifiant d'origine).
@@ -56,4 +56,23 @@ function useAllDayProgrammes(year) {
   return byDay;
 }
 
-export { programmeDocRef, useAllDayProgrammes, useDayProgramme, useSundayProgramme };
+// Catégories (couleurs) du planning d'une édition : meetingDayProgrammes/{année}-categories
+// (même collection et mêmes règles que les jours). Sans document : la liste de départ.
+function categoriesDocRef(year) {
+  return doc(db, "meetingDayProgrammes", `${year}-categories`);
+}
+
+function usePlanningCategories(year) {
+  const [state, setState] = useState({ categories: normalizeCategories(null), key: "" });
+  useEffect(() => {
+    if (!year) return undefined;
+    return onSnapshot(
+      categoriesDocRef(year),
+      (snapshot) => setState({ categories: normalizeCategories(snapshot.exists() ? snapshot.data() : null), key: String(year) }),
+      () => setState({ categories: normalizeCategories(null), key: String(year) }),
+    );
+  }, [year]);
+  return state.key === String(year) ? state.categories : normalizeCategories(null);
+}
+
+export { categoriesDocRef, programmeDocRef, useAllDayProgrammes, useDayProgramme, usePlanningCategories, useSundayProgramme };

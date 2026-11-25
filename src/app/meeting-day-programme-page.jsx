@@ -4,7 +4,7 @@ import { db } from "../services/firebase";
 import { useTeamConfiguration } from "./config-hooks";
 import { useSiteEditionYear } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
-import { programmeDocRef, useAllDayProgrammes, useDayProgramme } from "./meeting-day-programme-hooks";
+import { categoriesDocRef, programmeDocRef, useAllDayProgrammes, useDayProgramme, usePlanningCategories } from "./meeting-day-programme-hooks";
 import { useOrganisationTeams } from "./organisation-hooks";
 import { findOrganisationTeam } from "./organisation-teams";
 import legacySunday2026 from "./sunday-2026-legacy.json";
@@ -12,7 +12,7 @@ import legacyPlanning2026 from "./planning-2026-legacy.json";
 import {
   COQUE_PLACES,
   PLANNING_DAYS,
-  PROGRAMME_CATEGORIES,
+  CATEGORY_PALETTE,
   PROGRAMME_END,
   PROGRAMME_START,
   PROGRAMME_STEP,
@@ -30,6 +30,7 @@ import {
   importLegacyDay,
   layoutLanes,
   moveActivityToDay,
+  normalizeCategories,
   normalizeProgramme,
   sortActivitiesForList,
   stackSeriesActivities,
@@ -193,6 +194,199 @@ function GroupPicker({ catalogue, value, onChange, allowNone = true }) {
   );
 }
 
+// Personnes proposées comme responsables : bénévoles affectés (chefs d'équipe
+// en tête) et membres des équipes de l'organisation, une fois chacune.
+function buildPeopleDirectory(teamAssignments = [], orgTeams = []) {
+  const byName = new Map();
+  const add = (firstName, lastName, detail, lead = false) => {
+    const name = [firstName, lastName].map((part) => String(part || "").trim()).filter(Boolean).join(" ");
+    if (!name) return;
+    const key = name.toLowerCase();
+    const entry = byName.get(key) || { name, details: [], lead: false };
+    if (detail && !entry.details.includes(detail)) entry.details.push(detail);
+    entry.lead = entry.lead || lead;
+    byName.set(key, entry);
+  };
+  teamAssignments.forEach((assignment) => {
+    const lead = assignment?.teamRole === "Chef d'équipe";
+    add(assignment?.firstName, assignment?.lastName, `${assignment?.assignedRole || ""}${lead ? " · chef d'équipe" : ""}`, lead);
+  });
+  orgTeams.forEach((team) => (team.members || []).forEach((member) => add(member.firstName, member.lastName, team.name)));
+  return [...byName.values()].sort((left, right) => Number(right.lead) - Number(left.lead) || left.name.localeCompare(right.name, "fr"));
+}
+
+// Champ « Responsable » : texte libre, avec une recherche par nom dans les
+// bénévoles et l'organisation (la liste de suggestions du navigateur ne
+// s'ouvrait pas dans l'app). preferred : noms proposés en premier.
+function PersonSearch({ value, onChange, people, preferred = [], placeholder = "Rechercher un nom…", disabled = false }) {
+  const [open, setOpen] = useState(false);
+  const wrapper = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => {
+      if (!wrapper.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const query = String(value || "").trim().toLowerCase();
+  const preferredSet = new Set(preferred.map((name) => name.toLowerCase()));
+  const matches = people
+    .filter((person) => !query || person.name.toLowerCase().includes(query) || person.details.some((detail) => detail.toLowerCase().includes(query)))
+    .sort((left, right) => Number(preferredSet.has(right.name.toLowerCase())) - Number(preferredSet.has(left.name.toLowerCase())))
+    .slice(0, 8);
+  const exact = people.some((person) => person.name.toLowerCase() === query);
+  return (
+    <div ref={wrapper} className="mdp-person">
+      <input
+        disabled={disabled}
+        placeholder={placeholder}
+        value={value}
+        onChange={(event) => {
+          onChange(event.target.value);
+          setOpen(true);
+        }}
+        onFocus={() => setOpen(true)}
+        onKeyDown={(event) => {
+          if (event.key === "Escape") setOpen(false);
+          if (event.key === "Enter" && matches[0] && !exact) {
+            event.preventDefault();
+            onChange(matches[0].name);
+            setOpen(false);
+          }
+        }}
+      />
+      {open && !disabled && matches.length && !exact ? (
+        <div className="mdp-person__menu">
+          {matches.map((person) => (
+            <button
+              key={person.name}
+              type="button"
+              onClick={() => {
+                onChange(person.name);
+                setOpen(false);
+              }}
+            >
+              <strong>{person.name}</strong>
+              {preferredSet.has(person.name.toLowerCase()) ? <em> · proposé</em> : null}
+              <small>{person.details.join(" · ")}</small>
+            </button>
+          ))}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+// Choix de la catégorie : des pastilles de couleur (on voit tout de suite
+// que la catégorie, c'est la couleur de l'activité).
+function CategoryChooser({ categories, value, onChange, onEdit }) {
+  return (
+    <div className="mdp-catpick">
+      {categories.map((category) => (
+        <button
+          key={category.value}
+          aria-pressed={category.value === value}
+          className={`mdp-catpick__item${category.value === value ? " is-on" : ""}`}
+          style={{ background: category.value === value ? category.background : undefined, borderColor: category.value === value ? category.border : undefined }}
+          type="button"
+          onClick={() => onChange(category.value)}
+        >
+          <i style={{ background: category.border }} />
+          {category.label}
+        </button>
+      ))}
+      <button className="mdp-linkbtn" type="button" onClick={onEdit}>
+        modifier les couleurs…
+      </button>
+    </div>
+  );
+}
+
+// Éditeur des catégories de l'édition : nom, couleur (palette), ajout,
+// suppression. Enregistré dans meetingDayProgrammes/{année}-categories.
+function CategoryEditor({ categories, usage, onSave, onClose }) {
+  const [paletteFor, setPaletteFor] = useState("");
+  const update = (next) => onSave(next.map(({ value, label, border }) => ({ value, label, color: border })));
+  return (
+    <>
+      <h3>Catégories · couleurs</h3>
+      <p className="mdp-muted">
+        La catégorie donne sa couleur à l'activité dans la grille et sert de filtre au-dessus. Les changements valent pour tous les jours de l'édition.
+      </p>
+      <div className="mdp-cateditor">
+        {categories.map((category, index) => (
+          <div key={category.value}>
+            <div className="mdp-cateditor__row">
+              <button
+                aria-label={`Couleur de ${category.label}`}
+                className="mdp-cateditor__swatch"
+                style={{ background: category.border }}
+                type="button"
+                onClick={() => setPaletteFor(paletteFor === category.value ? "" : category.value)}
+              />
+              <input
+                value={category.label}
+                onChange={(event) => update(categories.map((item, i) => (i === index ? { ...item, label: event.target.value || " " } : item)))}
+              />
+              <span className="mdp-muted">{usage[category.value] || 0}</span>
+              {category.value === "other" ? (
+                <span className="mdp-cateditor__lock" title="Toujours là : les activités d'une catégorie supprimée y passent">—</span>
+              ) : (
+                <button
+                  aria-label={`Supprimer ${category.label}`}
+                  className="mdp-btn mdp-btn--danger"
+                  type="button"
+                  onClick={() => {
+                    const used = usage[category.value] || 0;
+                    if (used && !window.confirm(`${used} activité(s) utilisent « ${category.label} » : elles passeront en « Autre ». Supprimer ?`)) return;
+                    update(categories.filter((_, i) => i !== index));
+                  }}
+                >
+                  ×
+                </button>
+              )}
+            </div>
+            {paletteFor === category.value ? (
+              <div className="mdp-cateditor__palette">
+                {CATEGORY_PALETTE.map((color) => (
+                  <button
+                    key={color}
+                    aria-label={`Choisir ${color}`}
+                    className={color === category.border ? "is-on" : ""}
+                    style={{ background: color }}
+                    type="button"
+                    onClick={() => {
+                      update(categories.map((item, i) => (i === index ? { ...item, border: color } : item)));
+                      setPaletteFor("");
+                    }}
+                  />
+                ))}
+              </div>
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div className="mdp-panel__actions">
+        <button
+          className="mdp-btn"
+          type="button"
+          onClick={() => {
+            const value = newId("cat");
+            update([...categories.filter((item) => item.value !== "other"), { value, label: "Nouvelle catégorie", border: CATEGORY_PALETTE[categories.length % CATEGORY_PALETTE.length] }, ...categories.filter((item) => item.value === "other")]);
+            setPaletteFor(value);
+          }}
+        >
+          + Ajouter une catégorie
+        </button>
+        <button className="mdp-btn mdp-panel__close" type="button" onClick={onClose}>
+          Fermer
+        </button>
+      </div>
+    </>
+  );
+}
+
 // « Voir comme » : menu maison avec recherche (la liste déroulante native, une
 // soixantaine d'entrées, ne s'ouvrait pas dans le navigateur intégré de l'app).
 function ViewAsMenu({ catalogue, value, onChange }) {
@@ -265,7 +459,7 @@ function ViewAsMenu({ catalogue, value, onChange }) {
 
 // Tableau « Briefings par groupe » : une ligne par équipe (début, durée,
 // lieu, responsable — par défaut le chef d'équipe d'Affectations).
-function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, timeOptions, onSave, onClose }) {
+function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, people, timeOptions, onSave, onClose }) {
   const [rows, setRows] = useState(() => {
     const existing = seriesId ? getSeriesRows(programme, seriesId) : [];
     return catalogue.families.flatMap((family) =>
@@ -311,7 +505,6 @@ function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, timeOptio
   }, [rows]);
 
   const count = rows.filter((row) => row.on).length;
-  const allLeads = [...new Set(Object.values(leads).flat())];
 
   return (
     <div className="mdp-modal" role="dialog" aria-modal="true" aria-label="Briefings par groupe" onClick={onClose}>
@@ -407,18 +600,14 @@ function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, timeOptio
                         <input disabled={!row.on} list="mdp-places" value={row.place} onChange={(event) => setRow(index, { place: event.target.value })} />
                       </td>
                       <td>
-                        <input
+                        <PersonSearch
                           disabled={!row.on}
-                          list={`mdp-leads-${index}`}
+                          people={people}
                           placeholder="Qui anime"
+                          preferred={leads[row.groupId] || []}
                           value={row.owner}
-                          onChange={(event) => setRow(index, { owner: event.target.value })}
+                          onChange={(owner) => setRow(index, { owner })}
                         />
-                        <datalist id={`mdp-leads-${index}`}>
-                          {[...new Set([...(leads[row.groupId] || []), ...allLeads])].map((name) => (
-                            <option key={name} value={name} />
-                          ))}
-                        </datalist>
                       </td>
                       <td className="mdp-series__issue">{row.on && issues[row.groupId] ? `⚠ ${issues[row.groupId].join(" · ")}` : ""}</td>
                     </tr>
@@ -450,8 +639,8 @@ function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, timeOptio
   );
 }
 
-function ActivityBlock({ activity, lane, laneCount, selected, dimmed, onSelect }) {
-  const category = getCategory(activity.category);
+function ActivityBlock({ activity, categories, lane, laneCount, selected, dimmed, onSelect }) {
+  const category = getCategory(activity.category, categories);
   const top = ((toMinutes(activity.start) - PROGRAMME_START) / PROGRAMME_STEP) * ROW_PX;
   const height = Math.max(((toMinutes(activity.end) - toMinutes(activity.start)) / PROGRAMME_STEP) * ROW_PX - 1, ROW_PX - 1);
   const width = 100 / laneCount;
@@ -545,6 +734,30 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
   const programme = draft || remoteProgramme;
   const catalogue = useMemo(() => buildGroupCatalogue(teams, orgTeams), [teams, orgTeams]);
   const leads = useMemo(() => teamLeadsByGroup(teams, teamAssignments), [teams, teamAssignments]);
+  const people = useMemo(() => buildPeopleDirectory(teamAssignments, orgTeams), [teamAssignments, orgTeams]);
+  // Catégories de l'édition (couleurs) ; brouillon local pendant la saisie.
+  const remoteCategories = usePlanningCategories(year);
+  const [categoriesDraft, setCategoriesDraft] = useState(null);
+  const categories = categoriesDraft || remoteCategories;
+  const categoriesTimer = useRef(null);
+  function saveCategories(list) {
+    const next = normalizeCategories(list);
+    setCategoriesDraft(next);
+    window.clearTimeout(categoriesTimer.current);
+    categoriesTimer.current = window.setTimeout(async () => {
+      try {
+        await setDoc(categoriesDocRef(year), {
+          categories: next.map(({ value, label, border }) => ({ value, label: label.trim() || "Sans nom", color: border })),
+          updatedAt: serverTimestamp(),
+        });
+        setCategoriesDraft(null);
+        setSaveState("Catégories enregistrées");
+      } catch (saveError) {
+        console.error("Impossible d'enregistrer les catégories.", saveError);
+        setSaveState("L'enregistrement des catégories a échoué.");
+      }
+    }, SAVE_DELAY_MS);
+  }
   const trackEntries = useMemo(() => (isMeetingDay ? getTrackEntries(edition?.timetable) : []), [edition, isMeetingDay]);
   const timeOptions = useMemo(() => getProgrammeTimeOptions(), []);
   const rows = (PROGRAMME_END - PROGRAMME_START) / PROGRAMME_STEP;
@@ -553,7 +766,10 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
   const dayDate = getPlanningDayDate(edition?.date, dayKey);
   const dayTitle = `${isMeetingDay ? "Dimanche" : day.label}${dayDate ? ` ${formatDayDate(dayDate)}` : ""}`;
 
-  useEffect(() => () => window.clearTimeout(saveTimer.current), []);
+  useEffect(() => () => {
+    window.clearTimeout(saveTimer.current);
+    window.clearTimeout(categoriesTimer.current);
+  }, []);
 
   // Enregistre au format 2 ; une colonne reprise de l'ancien planning reçoit
   // alors son nom (celui de son équipe) pour de bon.
@@ -727,7 +943,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
   }
 
   const isVisibleForView = (activity) => !viewAs || assignmentIncludes(getActivityGroups(activity, programme.columns), viewAs);
-  const visibleActivities = programme.activities.filter((activity) => !hiddenCategories.has(activity.category));
+  const visibleActivities = programme.activities.filter((activity) => !hiddenCategories.has(getCategory(activity.category, categories).value));
   const allDayActivities = visibleActivities.filter((activity) => activity.allDay);
   const listActivities = sortActivitiesForList(visibleActivities);
   const columnById = new Map(programme.columns.map((column) => [column.id, column]));
@@ -785,8 +1001,9 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
             setSelection(null);
           }}
         />
-        <div className="mdp-cats">
-          {PROGRAMME_CATEGORIES.map((category) => (
+        <div className="mdp-cats" aria-label="Couleurs des activités (cliquer pour masquer ou afficher)">
+          <span className="mdp-cats__label">Couleurs</span>
+          {categories.map((category) => (
             <button
               key={category.value}
               className={`mdp-cat${hiddenCategories.has(category.value) ? " mdp-cat--off" : ""}`}
@@ -805,6 +1022,9 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
               {category.label}
             </button>
           ))}
+          <button className="mdp-linkbtn" type="button" onClick={() => setSelection({ type: "categories" })}>
+            ✎ modifier
+          </button>
         </div>
         <span className="mdp-bar__save">{saveState}</span>
         <button className="mdp-btn" type="button" onClick={addColumn}>
@@ -868,7 +1088,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                           <button
                             key={activity.id}
                             className={`mdp-chip${activity.id === selectedActivity?.id ? " mdp-chip--on" : ""}${isVisibleForView(activity) ? "" : " mdp-block--dim"}`}
-                            style={{ borderLeftColor: getCategory(activity.category).border }}
+                            style={{ borderLeftColor: getCategory(activity.category, categories).border }}
                             title={[activity.title, activity.people, activity.note].filter(Boolean).join(" · ")}
                             type="button"
                             onClick={() => setSelection({ type: "activity", id: activity.id })}
@@ -933,6 +1153,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                     const shown = own ? { ...own, id: activity.id, stack: true } : activity;
                     return (
                       <ActivityBlock
+                        categories={categories}
                         key={activity.id}
                         activity={shown}
                         dimmed={activity.stack ? Boolean(viewAs) && !own : !isVisibleForView(activity)}
@@ -976,7 +1197,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                   >
                     <td className="mdp-list__time">{activity.allDay ? "Journée" : `${activity.start}–${activity.end}`}</td>
                     <td className="mdp-list__title">
-                      <i style={{ background: getCategory(activity.category).border }} />
+                      <i style={{ background: getCategory(activity.category, categories).border }} />
                       {activity.title}
                       {activity.people ? <small className="mdp-muted"> · {activity.people}</small> : null}
                     </td>
@@ -999,7 +1220,17 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
         )}
 
         <aside className="mdp-panel">
-          {selectedColumn ? (
+          {selection?.type === "categories" ? (
+            <CategoryEditor
+              categories={categories}
+              usage={programme.activities.reduce((counts, activity) => {
+                const value = getCategory(activity.category, categories).value;
+                return { ...counts, [value]: (counts[value] || 0) + 1 };
+              }, {})}
+              onClose={() => setSelection(null)}
+              onSave={saveCategories}
+            />
+          ) : selectedColumn ? (
             <>
               <h3>Colonne</h3>
               <p className="mdp-muted">Un rangement de la grille (lieu, chantier), pas une équipe. Ses groupes par défaut valent pour les activités qui n'ont pas les leurs.</p>
@@ -1132,31 +1363,23 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                   </label>
                 </div>
               ) : null}
-              <div className="mdp-field-row">
-                <label className="mdp-field">
-                  <span>Catégorie</span>
-                  <select value={selectedActivity.category} onChange={(event) => updateActivity(selectedActivity.id, { category: event.target.value })}>
-                    {PROGRAMME_CATEGORIES.map((category) => (
-                      <option key={category.value} value={category.value}>
-                        {category.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="mdp-field">
-                  <span>Responsable</span>
-                  <input
-                    list="mdp-owner-list"
-                    placeholder="Qui anime / gère"
-                    value={selectedActivity.owner}
-                    onChange={(event) => updateActivity(selectedActivity.id, { owner: event.target.value })}
-                  />
-                  <datalist id="mdp-owner-list">
-                    {[...new Set(Object.values(leads).flat())].map((name) => (
-                      <option key={name} value={name} />
-                    ))}
-                  </datalist>
-                </label>
+              <div className="mdp-field">
+                <span>Couleur (catégorie)</span>
+                <CategoryChooser
+                  categories={categories}
+                  value={getCategory(selectedActivity.category, categories).value}
+                  onChange={(category) => updateActivity(selectedActivity.id, { category })}
+                  onEdit={() => setSelection({ type: "categories" })}
+                />
+              </div>
+              <div className="mdp-field">
+                <span>Responsable</span>
+                <PersonSearch
+                  people={people}
+                  placeholder="Rechercher un nom, ou écrire librement"
+                  value={selectedActivity.owner}
+                  onChange={(owner) => updateActivity(selectedActivity.id, { owner })}
+                />
               </div>
               <div className="mdp-field-row">
                 <label className="mdp-field">
@@ -1286,7 +1509,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
               <div className="mdp-timeline">
                 {viewTimeline.length === 0 ? <p className="mdp-muted">Rien ce jour-là.</p> : null}
                 {viewTimeline.map((activity) => {
-                  const category = getCategory(activity.category);
+                  const category = getCategory(activity.category, categories);
                   return (
                     <button
                       key={activity.id}
@@ -1334,6 +1557,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
         <BriefingSeriesDialog
           catalogue={catalogue}
           leads={leads}
+          people={people}
           programme={programme}
           seriesId={series.seriesId}
           timeOptions={timeOptions}

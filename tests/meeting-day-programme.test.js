@@ -211,3 +211,17 @@ test('moveActivityToDay moves the activity and copies its column when missing', 
   assert.deepEqual(moved.target.activities.map((a) => [a.id, a.column]), [['t', 'col-extra-x1']]);
   assert.deepEqual(moved.target.columns.map((c) => c.name), ['Technique & installation']);
 });
+
+test('categories: own names and colours, "Autre" always kept, unknown or deleted ones shown as Autre', async () => {
+  const { getCategory, lightBackground, normalizeCategories, PROGRAMME_CATEGORIES } = await import('../src/app/meeting-day-programme.js');
+  assert.equal(normalizeCategories(null), PROGRAMME_CATEGORIES);
+  const categories = normalizeCategories({ categories: [{ value: 'cat-1', label: 'Accueil public', color: '#2e9a5a' }, { value: 'bad', label: '' }] });
+  assert.deepEqual(categories.map((c) => c.value), ['cat-1', 'other']);
+  assert.equal(categories[0].border, '#2e9a5a');
+  assert.equal(categories[0].background, lightBackground('#2e9a5a'));
+  assert.equal(getCategory('cat-1', categories).label, 'Accueil public');
+  assert.equal(getCategory('briefing', categories).value, 'other');
+  // Une activité garde sa catégorie personnalisée à l'enregistrement.
+  const programme = normalizeProgramme({ version: 2, columns: [{ id: 'c' }], activities: [{ id: 'a', title: 'x', start: '09:00', end: '09:30', column: 'c', category: 'cat-1' }] });
+  assert.equal(programme.activities[0].category, 'cat-1');
+});

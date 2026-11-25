@@ -57,6 +57,10 @@ function getPlanningDayDate(meetingDate, dayKey) {
   return date;
 }
 
+// Catégories = couleurs des activités (et filtre de la grille). Margot
+// (25/11/2026) : modifiables (nom, couleur, ajout, suppression), une liste
+// par édition dans meetingDayProgrammes/{année}-categories ; ces 7 sont la
+// liste de départ. « other » existe toujours (repli d'une catégorie supprimée).
 const PROGRAMME_CATEGORIES = [
   { value: "briefing", label: "Briefing", background: "#e3edfb", border: "#3c6fd1" },
   { value: "accred", label: "Accréditation & t-shirts", background: "#efe6fb", border: "#8a56d6" },
@@ -66,6 +70,39 @@ const PROGRAMME_CATEGORIES = [
   { value: "meal", label: "Repas", background: "#eaf6f6", border: "#2f9a9a" },
   { value: "other", label: "Autre", background: "#eef1f5", border: "#8391a3" },
 ];
+
+// Couleurs proposées dans l'éditeur de catégories (pas de sélecteur de
+// couleur du système : il ne s'ouvre pas toujours dans le navigateur de l'app).
+const CATEGORY_PALETTE = [
+  "#3c6fd1", "#1a4aa1", "#8a56d6", "#c2448f", "#c8314a", "#e30613",
+  "#d99a1e", "#b8860b", "#2e9a5a", "#2f9a9a", "#0ea5e9", "#5b6b7c", "#8391a3", "#13213a",
+];
+
+// Fond clair d'une activité : la couleur mélangée à 85 % de blanc.
+function lightBackground(hex) {
+  const match = String(hex || "").match(/^#?([0-9a-f]{6})$/i);
+  if (!match) return "#eef1f5";
+  const value = parseInt(match[1], 16);
+  const mix = (channel) => Math.round(channel + (255 - channel) * 0.85);
+  const r = mix((value >> 16) & 255);
+  const g = mix((value >> 8) & 255);
+  const b = mix(value & 255);
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function normalizeCategories(raw) {
+  const list = Array.isArray(raw?.categories) ? raw.categories : Array.isArray(raw) ? raw : null;
+  if (!list) return PROGRAMME_CATEGORIES;
+  const seen = new Set();
+  const categories = list
+    .filter((category) => category?.value && String(category.label || "").trim() && !seen.has(String(category.value)) && seen.add(String(category.value)))
+    .map((category) => {
+      const border = /^#[0-9a-f]{6}$/i.test(String(category.color || category.border || "")) ? String(category.color || category.border) : "#8391a3";
+      return { value: String(category.value), label: String(category.label).trim(), border, background: lightBackground(border) };
+    });
+  if (!categories.some((category) => category.value === "other")) categories.push(PROGRAMME_CATEGORIES.at(-1));
+  return categories;
+}
 
 // Lieux de la Coque (plans du lieu) ; le champ accepte aussi du texte libre.
 const COQUE_PLACES = [
@@ -112,8 +149,18 @@ function getProgrammeTimeOptions() {
   return options;
 }
 
-function getCategory(value) {
-  return PROGRAMME_CATEGORIES.find((category) => category.value === value) || PROGRAMME_CATEGORIES.at(-1);
+// categories : la liste de l'édition (normalizeCategories) ; une catégorie
+// inconnue ou supprimée s'affiche comme « Autre ».
+function getCategory(value, categories = PROGRAMME_CATEGORIES) {
+  return (
+    categories.find((category) => category.value === value) ||
+    categories.find((category) => category.value === "other") ||
+    PROGRAMME_CATEGORIES.at(-1)
+  );
+}
+
+function cleanCategoryValue(value) {
+  return String(value || "").trim() || "other";
 }
 
 function cleanNames(values) {
@@ -154,7 +201,7 @@ function normalizeLegacyProgramme(data = {}, dayKey = "sunday") {
         title: String(activity.title || ""),
         start: toTimeLabel(toMinutes(activity.start)),
         end: toTimeLabel(toMinutes(activity.end)),
-        category: getCategory(activity.category).value,
+        category: cleanCategoryValue(activity.category),
         place: String(activity.place || ""),
         owner: String(activity.owner || ""),
         note: String(activity.note || ""),
@@ -260,7 +307,7 @@ function finalizeProgramme(data, dayKey) {
       title: String(activity.title || ""),
       start: toTimeLabel(toMinutes(activity.start)),
       end: toTimeLabel(toMinutes(activity.end)),
-      category: getCategory(activity.category).value,
+      category: cleanCategoryValue(activity.category),
       place: String(activity.place || ""),
       owner: String(activity.owner || ""),
       note: String(activity.note || ""),
@@ -623,6 +670,9 @@ export {
   PROGRAMME_START,
   PROGRAMME_STEP,
   PROGRAMME_VERSION,
+  CATEGORY_PALETTE,
+  lightBackground,
+  normalizeCategories,
   applyBriefingSeries,
   buildWeekActivities,
   getActivityConflicts,

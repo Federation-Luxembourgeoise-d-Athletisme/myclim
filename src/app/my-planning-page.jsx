@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { useAuth } from "../context/auth-context";
 import { useSiteEditionYear } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
-import { useAllDayProgrammes } from "./meeting-day-programme-hooks";
+import { useAllDayProgrammes, usePlanningCategories } from "./meeting-day-programme-hooks";
 import { PLANNING_DAYS, getActivityGroups, getCategory, getPlanningDayDate, getTimelineForGroups } from "./meeting-day-programme";
 import { assignmentIncludes, orgGroupId } from "./planning-groups";
 import { useMyOrganisationTeams } from "./organisation-hooks";
@@ -42,6 +42,7 @@ export function MyPlanningPage() {
   const year = siteEditionYear || editions[0]?.year || null;
   const edition = editions.find((item) => Number(item.year || item.id) === Number(year)) || null;
   const allDays = useAllDayProgrammes(year);
+  const categories = usePlanningCategories(year);
   const [teamFilter, setTeamFilter] = useState("");
 
   const shownTeams = useMemo(() => myTeams.filter((team) => !teamFilter || team.id === teamFilter), [myTeams, teamFilter]);
@@ -121,7 +122,7 @@ export function MyPlanningPage() {
           <h3>{formatDay(day, date, language)}</h3>
           <div className="mdp-timeline">
             {timeline.map((activity) => {
-              const category = getCategory(activity.category);
+              const category = getCategory(activity.category, categories);
               return (
                 <div key={activity.id} className="mdp-timeline__row">
                   <span className="mdp-timeline__time">{activity.allDay ? tr("Journée", "All day") : `${activity.start} – ${activity.end}`}</span>

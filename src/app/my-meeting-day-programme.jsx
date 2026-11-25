@@ -3,7 +3,7 @@ import { useTeamConfiguration } from "./config-hooks";
 import { useSiteEditionYear } from "./edition";
 import { useLanguage } from "./language-context";
 import { useMeetingEditions } from "./meeting-history-hooks";
-import { useAllDayProgrammes } from "./meeting-day-programme-hooks";
+import { useAllDayProgrammes, usePlanningCategories } from "./meeting-day-programme-hooks";
 import { PLANNING_DAYS, getCategory, getTimelineForGroups } from "./meeting-day-programme";
 import { volunteerGroupIds } from "./planning-groups";
 
@@ -31,6 +31,7 @@ export function MyMeetingDayProgramme({ assignments = [] }) {
   const year = siteEditionYear || editions[0]?.year || null;
   const { roles } = useTeamConfiguration();
   const allDays = useAllDayProgrammes(year);
+  const categories = usePlanningCategories(year);
 
   const days = useMemo(() => {
     if (!assignments.length) return [];
@@ -58,7 +59,7 @@ export function MyMeetingDayProgramme({ assignments = [] }) {
           <div className="mdp-timeline">
             {timeline.length === 0 ? <p className="mdp-muted">{t("myProgrammeEmpty")}</p> : null}
             {timeline.map((activity) => {
-              const category = getCategory(activity.category);
+              const category = getCategory(activity.category, categories);
               return (
                 <div key={activity.id} className="mdp-timeline__row">
                   <span className="mdp-timeline__time">
