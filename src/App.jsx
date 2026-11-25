@@ -109,6 +109,7 @@ const MeetingWinnersPageScreen = lazyNamed(() => import("./app/meeting-history-p
 const StatisticsLayout = lazyNamed(() => import("./app/statistics-layout"), "StatisticsLayout");
 const StatisticsOverviewPage = lazyNamed(() => import("./app/statistics-overview-page"), "StatisticsOverviewPage");
 const StatisticsLevelsPage = lazyNamed(() => import("./app/statistics-levels-page"), "StatisticsLevelsPage");
+const StatisticsToplistsPage = lazyNamed(() => import("./app/statistics-toplists-page"), "StatisticsToplistsPage");
 const SpeakerSheetsPage = lazyNamed(() => import("./app/statistics-levels-page"), "SpeakerSheetsPage");
 const AnimationLayout = lazyNamed(() => import("./app/animation-pages"), "AnimationLayout");
 const AnimationEditionPage = lazyNamed(() => import("./app/animation-pages"), "AnimationEditionPage");
@@ -801,6 +802,7 @@ export default function App() {
                   <Route path="hall-of-winners" element={<MeetingWinnersPage />} />
                   <Route path="base-athletes" element={<AthleteRegistryPage maintenance="hide" />} />
                   <Route path="niveaux" element={<StatisticsLevelsPage />} />
+                  <Route path="toplists" element={<StatisticsToplistsPage />} />
                   <Route path="speakers" element={<Navigate replace to="/app/animation/fiches" />} />
                 </Route>
               </Route>
