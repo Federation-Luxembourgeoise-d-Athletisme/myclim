@@ -1,16 +1,23 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTr } from "./use-tr";
 import "./toplists.css";
+import { useAthletes } from "./athlete-portal-hooks";
+import { getEditionLabel, useActiveEdition } from "./edition";
 import { TOPLIST_EVENTS, TOPLIST_ZONES, eventKey, toplistApiUrl } from "./wa-toplist-config";
+import { annotateToplist, buildRosterIndex, enteredNotListed } from "./wa-toplist-roster";
 
 /**
  * Statistiques › Toplists : top N d'une liste mondiale World Athletics
  * (épreuve, sexe, catégorie, saison, zone, salle uniquement) + export Excel,
  * pour une épreuve ou pour toutes les épreuves en salle d'un coup.
+ * « Athlètes du meeting » : on lit les 200 premiers de la liste et on ne garde
+ * que les inscrits de l'édition active (wa-toplist-roster.js) ; en « Toute la
+ * liste », les inscrits sont signalés dans le classement.
  * Données : /api/wa/toplist (netlify/functions/wa-toplist.mjs).
  */
 
 const LIMITS = [10, 20, 30, 50, 100];
+const MEETING_DEPTH = 200;
 const AGES = [
   { value: "senior", label: "Seniors", labelEn: "Senior" },
   { value: "u20", label: "U20", labelEn: "U20" },
@@ -34,11 +41,15 @@ function sheetName(text) {
   return text.replace(/[\\/?*[\]:]/g, " ").slice(0, 31);
 }
 
+function meetingEvents(row) {
+  return [...new Set((row.meeting || []).map((entry) => entry.eventLabel).filter(Boolean))].join(", ");
+}
+
 async function downloadWorkbook(lists, fileName, tr) {
   const ExcelJSModule = await import("exceljs");
   const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
   const workbook = new ExcelJS.Workbook();
-  lists.forEach(({ title, rows }) => {
+  lists.forEach(({ title, rows, notListed = [] }) => {
     const sheet = workbook.addWorksheet(sheetName(title));
     sheet.columns = [
       { header: tr("Rang", "Rank"), key: "rank", width: 6 },
@@ -48,6 +59,7 @@ async function downloadWorkbook(lists, fileName, tr) {
       { header: tr("Nom", "Last name"), key: "lastName", width: 20 },
       { header: tr("Pays", "Country"), key: "country", width: 7 },
       { header: tr("Naissance", "Born"), key: "birthDate", width: 11 },
+      { header: tr("Inscrit au meeting", "Entered at the meeting"), key: "meeting", width: 18 },
       { header: tr("Place", "Place"), key: "place", width: 7 },
       { header: tr("Lieu", "Venue"), key: "venue", width: 44 },
       { header: "Date", key: "date", width: 11 },
@@ -56,7 +68,22 @@ async function downloadWorkbook(lists, fileName, tr) {
       { header: tr("Profil WA", "WA profile"), key: "waUrl", width: 40 },
     ];
     sheet.getRow(1).font = { bold: true };
-    rows.forEach((row) => sheet.addRow({ ...row, birthDate: formatDate(row.birthDate) || row.birthYear || "", date: formatDate(row.date) }));
+    rows.forEach((row) => {
+      const added = sheet.addRow({ ...row, birthDate: formatDate(row.birthDate) || row.birthYear || "", date: formatDate(row.date), meeting: meetingEvents(row) });
+      if (row.meeting?.length) added.fill = { type: "pattern", pattern: "solid", fgColor: { argb: "FFE5F5EC" } };
+    });
+    if (notListed.length) {
+      sheet.addRow({});
+      sheet.addRow({ rank: tr(`Inscrits sans perf dans le top ${MEETING_DEPTH}`, `Entered, no mark in the top ${MEETING_DEPTH}`) }).font = { italic: true };
+      notListed.forEach((entry) => sheet.addRow({
+        firstName: entry.athlete.firstName,
+        lastName: entry.athlete.lastName,
+        country: entry.athlete.nationality,
+        birthDate: entry.athlete.birthYear || "",
+        meeting: entry.eventLabel,
+        waid: entry.waid || "",
+      }));
+    }
     sheet.views = [{ state: "frozen", ySplit: 1 }];
   });
   const buffer = await workbook.xlsx.writeBuffer();
@@ -82,20 +109,32 @@ function StatisticsToplistsPage() {
   const [zone, setZone] = useState("world");
   const [indoorOnly, setIndoorOnly] = useState(true);
   const [limit, setLimit] = useState(30);
+  const [scope, setScope] = useState("all");
   const [state, setState] = useState({ loading: true, error: "", data: null });
   const [bulk, setBulk] = useState({ running: false, done: 0, total: 0, error: "" });
 
+  const { activeEditionId, loading: editionLoading } = useActiveEdition();
+  // Inscrits de l'édition active par défaut ; « Exemple 2026 » (id test) sert à comparer.
+  const [pickedRosterEdition, setRosterEdition] = useState("");
+  const rosterEdition = pickedRosterEdition || activeEditionId;
+  const rosterEditions = [...new Set([activeEditionId, "test"])];
+  const { athletes, loading: athletesLoading } = useAthletes(!editionLoading, rosterEdition);
+  const roster = useMemo(() => buildRosterIndex(athletes), [athletes]);
+
+  const meetingOnly = scope === "meeting";
+  const fetchLimit = meetingOnly ? MEETING_DEPTH : limit;
   const event = TOPLIST_EVENTS.find((e) => eventKey(e) === eventId) || TOPLIST_EVENTS[0];
   const eventLabel = (e) => tr(e.label, e.labelEn || e.label);
   const zoneDef = TOPLIST_ZONES.find((z) => z.value === zone) || TOPLIST_ZONES[0];
   const sexLabel = (s) => (s === "men" ? tr("Hommes", "Men") : tr("Femmes", "Women"));
   const ageLabel = age === "senior" ? "" : ` ${age.toUpperCase()}`;
-  const filters = { event, sex, age, season, zone, indoorOnly, limit };
+  const filters = { event, sex, age, season, zone, indoorOnly, limit: fetchLimit };
+  const editionLabel = getEditionLabel(rosterEdition).replace(/^édition /, "");
 
   useEffect(() => {
     const controller = new AbortController();
     setState((s) => ({ ...s, loading: true, error: "" }));
-    loadToplist({ event, sex, age, season, zone, indoorOnly, limit }, controller.signal)
+    loadToplist({ event, sex, age, season, zone, indoorOnly, limit: fetchLimit }, controller.signal)
       .then((data) => setState({ loading: false, error: "", data }))
       .catch((err) => {
         if (controller.signal.aborted) return;
@@ -104,15 +143,30 @@ function StatisticsToplistsPage() {
     return () => controller.abort();
     // event est dérivé de eventId.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [eventId, sex, age, season, zone, indoorOnly, limit]);
+  }, [eventId, sex, age, season, zone, indoorOnly, fetchLimit]);
 
-  const rows = state.data?.rows || [];
+  // Toute la liste : les inscrits sont signalés ; Athlètes du meeting : on ne garde qu'eux.
+  function shape(data, forEvent, forSex) {
+    const annotated = annotateToplist(data?.rows || [], roster);
+    if (!meetingOnly) return { rows: annotated, notListed: [] };
+    return {
+      rows: annotated.filter((row) => row.meeting.length),
+      notListed: enteredNotListed(annotated, roster, forEvent.canonical, forSex === "men" ? "M" : "W"),
+    };
+  }
+
+  const { rows, notListed } = useMemo(
+    () => shape(state.data, event, sex),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state.data, roster, meetingOnly, eventId, sex],
+  );
   const hasWind = rows.some((r) => r.wind);
+  const enteredInList = meetingOnly ? rows.length : rows.filter((r) => r.meeting.length).length;
   const title = `${eventLabel(event)} ${sexLabel(sex)}${ageLabel}`;
-  const fileSuffix = `${season}-${zone}${indoorOnly ? "-salle" : ""}-top${limit}`;
+  const fileSuffix = `${season}-${zone}${indoorOnly ? "-salle" : ""}-${meetingOnly ? "meeting" : `top${limit}`}`;
 
   async function exportCurrent() {
-    await downloadWorkbook([{ title, rows }], `toplist-${event.discipline}-${sex}-${fileSuffix}.xlsx`, tr);
+    await downloadWorkbook([{ title, rows, notListed }], `toplist-${event.discipline}-${sex}-${fileSuffix}.xlsx`, tr);
   }
 
   async function exportAll() {
@@ -124,7 +178,9 @@ function StatisticsToplistsPage() {
       const label = `${eventLabel(job.e)} ${job.s === "men" ? "H" : "F"}`;
       try {
         const data = await loadToplist({ ...filters, event: job.e, sex: job.s });
-        lists.push({ title: label, rows: data.rows });
+        const shaped = shape(data, job.e, job.s);
+        // En mode meeting, une épreuve sans inscrit ni perf n'a pas de feuille.
+        if (!meetingOnly || shaped.rows.length || shaped.notListed.length) lists.push({ title: label, ...shaped });
       } catch {
         failed.push(label);
       }
@@ -137,6 +193,14 @@ function StatisticsToplistsPage() {
   return (
     <div className="toplists">
       <div className="toplists__bar">
+        <div className="toplists__scope" role="group" aria-label={tr("Athlètes affichés", "Athletes shown")}>
+          <button type="button" className={scope === "all" ? "is-active" : ""} onClick={() => setScope("all")}>
+            {tr("Toute la liste", "Whole list")}
+          </button>
+          <button type="button" className={scope === "meeting" ? "is-active" : ""} onClick={() => setScope("meeting")}>
+            {tr("Athlètes du meeting", "Meeting athletes")}
+          </button>
+        </div>
         <select value={eventId} onChange={(e) => setEventId(e.target.value)} aria-label={tr("Épreuve", "Event")}>
           {TOPLIST_EVENTS.map((e) => <option key={eventKey(e)} value={eventKey(e)}>{eventLabel(e)}</option>)}
         </select>
@@ -153,15 +217,23 @@ function StatisticsToplistsPage() {
         <select value={zone} onChange={(e) => setZone(e.target.value)} aria-label={tr("Zone", "Area")}>
           {TOPLIST_ZONES.map((z) => <option key={z.value} value={z.value}>{tr(z.label, z.labelEn)}</option>)}
         </select>
-        <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} aria-label={tr("Nombre", "Count")}>
-          {LIMITS.map((n) => <option key={n} value={n}>Top {n}</option>)}
+        <select value={rosterEdition} onChange={(e) => setRosterEdition(e.target.value)} aria-label={tr("Inscrits de l'édition", "Entries of edition")} title={tr("Inscrits de l'édition", "Entries of edition")}>
+          {rosterEditions.map((id) => {
+            const label = getEditionLabel(id).replace(/^édition /, "");
+            return <option key={id} value={id}>{tr(`Inscrits ${label}`, `${label} entries`)}</option>;
+          })}
         </select>
+        {meetingOnly ? null : (
+          <select value={limit} onChange={(e) => setLimit(Number(e.target.value))} aria-label={tr("Nombre", "Count")}>
+            {LIMITS.map((n) => <option key={n} value={n}>Top {n}</option>)}
+          </select>
+        )}
         <label className="toplists__check">
           <input type="checkbox" checked={indoorOnly} onChange={(e) => setIndoorOnly(e.target.checked)} />
           {tr("Salle uniquement", "Indoor only")}
         </label>
         <span className="toplists__spacer" />
-        <button type="button" className="button button--secondary button--small" disabled={!rows.length || state.loading} onClick={exportCurrent}>
+        <button type="button" className="button button--secondary button--small" disabled={(!rows.length && !notListed.length) || state.loading} onClick={exportCurrent}>
           {tr("Excel", "Excel")}
         </button>
         <button
@@ -178,12 +250,29 @@ function StatisticsToplistsPage() {
 
       <section className="stats-box">
         <div className="stats-box__head">
-          <h2>{title} · {season} · {tr(zoneDef.label, zoneDef.labelEn)}{indoorOnly ? tr(" · salle", " · indoor") : ""}</h2>
+          <h2>
+            {title} · {season} · {tr(zoneDef.label, zoneDef.labelEn)}{indoorOnly ? tr(" · salle", " · indoor") : ""}
+            {meetingOnly ? tr(` · inscrits ${editionLabel}`, ` · ${editionLabel} entries`) : ""}
+          </h2>
           {state.data?.source ? <a href={state.data.source} target="_blank" rel="noreferrer">{tr("Voir sur World Athletics ↗", "View on World Athletics ↗")}</a> : null}
         </div>
+        {!state.loading && !state.error && !athletesLoading ? (
+          <p className="stats-muted stats-small toplists__summary">
+            {meetingOnly
+              ? tr(
+                `${rows.length} inscrit(s) ${editionLabel} dans les ${MEETING_DEPTH} premiers de cette liste.`,
+                `${rows.length} ${editionLabel} entr${rows.length === 1 ? "y" : "ies"} in the first ${MEETING_DEPTH} of this list.`,
+              )
+              : tr(
+                `${enteredInList} inscrit(s) ${editionLabel} dans ce top ${limit}, surlignés en vert.`,
+                `${enteredInList} ${editionLabel} entr${enteredInList === 1 ? "y" : "ies"} in this top ${limit}, highlighted in green.`,
+              )}
+            {!roster.entries.length ? tr(` Aucun athlète inscrit pour l'édition ${editionLabel}.`, ` No athletes entered for ${editionLabel}.`) : ""}
+          </p>
+        ) : null}
         {state.loading ? <p className="stats-muted">{tr("Lecture de la toplist World Athletics…", "Reading the World Athletics toplist…")}</p> : null}
         {state.error ? <p className="notice-card notice-card--warn">{tr("Toplist indisponible : ", "Toplist unavailable: ")}{state.error}</p> : null}
-        {!state.loading && !state.error && !rows.length ? (
+        {!state.loading && !state.error && !rows.length && !meetingOnly ? (
           <p className="stats-muted">{tr("Aucune performance pour ces filtres (saison pas encore commencée ?).", "No marks for these filters (season not started yet?).")}</p>
         ) : null}
         {!state.loading && rows.length ? (
@@ -197,6 +286,7 @@ function StatisticsToplistsPage() {
                   <th>{tr("Athlète", "Athlete")}</th>
                   <th>{tr("Pays", "Nat")}</th>
                   <th>{tr("Né(e)", "Born")}</th>
+                  <th>{tr("Meeting", "Meeting")}</th>
                   <th>{tr("Pl.", "Pos")}</th>
                   <th>{tr("Lieu", "Venue")}</th>
                   <th>Date</th>
@@ -205,7 +295,7 @@ function StatisticsToplistsPage() {
               </thead>
               <tbody>
                 {rows.map((row, index) => (
-                  <tr key={`${row.waid || row.competitor}-${index}`}>
+                  <tr key={`${row.waid || row.competitor}-${index}`} className={!meetingOnly && row.meeting.length ? "toplists__row--entered" : ""}>
                     <td className="toplists__num">{row.rank}</td>
                     <td className="toplists__mark">{row.mark}</td>
                     {hasWind ? <td className="toplists__num">{row.wind}</td> : null}
@@ -214,6 +304,7 @@ function StatisticsToplistsPage() {
                     </td>
                     <td>{row.country}</td>
                     <td className="toplists__num">{row.birthYear || ""}</td>
+                    <td>{row.meeting.length ? <span className="toplists__chip">{meetingEvents(row) || tr("inscrit", "entered")}</span> : null}</td>
                     <td>{row.place}</td>
                     <td className="toplists__venue" title={row.venue}>{row.venue}</td>
                     <td className="toplists__num sheet-nowrap">{formatDate(row.date)}</td>
@@ -224,10 +315,24 @@ function StatisticsToplistsPage() {
             </table>
           </div>
         ) : null}
+        {meetingOnly && !state.loading && notListed.length ? (
+          <div className="toplists__missing">
+            <strong>{tr(`Inscrits en ${title} sans perf dans le top ${MEETING_DEPTH}`, `${title} entries with no mark in the top ${MEETING_DEPTH}`)}</strong>
+            <ul>
+              {notListed.map((entry) => (
+                <li key={entry.athlete.id}>
+                  {entry.athlete.firstName} <strong>{String(entry.athlete.lastName || "").toUpperCase()}</strong>
+                  {entry.athlete.nationality ? ` · ${entry.athlete.nationality}` : ""}
+                  {entry.waid ? "" : <span className="stats-muted">{tr(" · pas de WAID", " · no WAID")}</span>}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <p className="stats-muted stats-small toplists__note">
           {tr(
-            "Source : toplists publiques de worldathletics.org, une perf par athlète. « Salle uniquement » garde les perfs marquées (i) et renumérote le classement.",
-            "Source: public worldathletics.org toplists, one mark per athlete. “Indoor only” keeps marks flagged (i) and re-ranks them.",
+            "Source : toplists publiques de worldathletics.org, une perf par athlète. « Salle uniquement » garde les perfs marquées (i) et renumérote le classement. Les inscrits sont reconnus par leur WAID, sinon par prénom + nom + pays.",
+            "Source: public worldathletics.org toplists, one mark per athlete. “Indoor only” keeps marks flagged (i) and re-ranks them. Entries are matched by WAID, otherwise by first name + last name + country.",
           )}
         </p>
       </section>

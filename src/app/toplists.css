@@ -37,3 +37,23 @@
   .toplists__bar select { flex: 1 1 calc(50% - 6px); }
   .toplists__spacer { display: none; }
 }
+
+/* Toute la liste / Athlètes du meeting */
+.toplists__scope { display: inline-flex; border: 1px solid #c9d4de; border-radius: 6px; overflow: hidden; }
+.toplists__scope button {
+  border: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 3px 10px;
+  cursor: pointer;
+  color: #17324a;
+}
+.toplists__scope button + button { border-left: 1px solid #c9d4de; }
+.toplists__scope button.is-active { background: #17324a; color: #fff; }
+.toplists__row--entered td { background: #e5f5ec; }
+.toplists__chip { display: inline-block; padding: 0 6px; border-radius: 5px; background: #0f7a4a; color: #fff; font-size: 0.76rem; white-space: nowrap; }
+.toplists__summary { margin: 0 0 6px; }
+.toplists__missing { margin-top: 10px; font-size: 0.84rem; }
+.toplists__missing ul { margin: 4px 0 0; padding-left: 18px; columns: 2; }
+@media (max-width: 640px) { .toplists__missing ul { columns: 1; } }
