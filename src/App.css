@@ -12543,3 +12543,14 @@ button.xc-card:hover { border-color: #9fb3c8; }
 .mdp-series__name { font-weight: 600; white-space: nowrap; }
 .mdp-series__off td { opacity: 0.45; }
 .mdp-series__issue { max-width: 220px; font-size: 11px; color: #b0182b; }
+.mdp-viewas { position: relative; }
+.mdp-viewas__button { height: 28px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid #cfd9e6; border-radius: 6px; background: #fff; padding: 0 8px; font: inherit; font-size: 12px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #13213a; cursor: pointer; }
+.mdp-viewas__button.is-on { border-color: #1a4aa1; background: #eef4fb; color: #1a4aa1; font-weight: 700; }
+.mdp-viewas__menu { position: absolute; top: calc(100% + 4px); left: 0; z-index: 40; width: 300px; background: #fff; border: 1px solid #dfe6ee; border-radius: 8px; box-shadow: 0 12px 30px rgba(19, 33, 58, 0.18); padding: 6px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.mdp-viewas__menu input { width: 100%; height: 28px; font-size: 12px; margin-bottom: 4px; }
+.mdp-viewas__list { max-height: 340px; overflow: auto; }
+.mdp-viewas__list button { display: block; width: 100%; border: 0; background: none; padding: 4px 8px; border-radius: 4px; font: inherit; font-size: 12.5px; text-align: left; color: #13213a; cursor: pointer; }
+.mdp-viewas__list button:hover { background: #eef4fb; }
+.mdp-viewas__list button.is-on { background: #1a4aa1; color: #fff; }
+.mdp-viewas__sub { padding-left: 24px !important; color: #40566a !important; font-size: 12px !important; }
+.mdp-viewas__family { margin: 6px 8px 2px; font-size: 10px; font-weight: 800; letter-spacing: 0.08em; text-transform: uppercase; color: #8391a3; }

@@ -193,6 +193,76 @@ function GroupPicker({ catalogue, value, onChange, allowNone = true }) {
   );
 }
 
+// « Voir comme » : menu maison avec recherche (la liste déroulante native, une
+// soixantaine d'entrées, ne s'ouvrait pas dans le navigateur intégré de l'app).
+function ViewAsMenu({ catalogue, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const wrapper = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const close = (event) => {
+      if (!wrapper.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", close);
+    return () => document.removeEventListener("pointerdown", close);
+  }, [open]);
+  const query = search.trim().toLowerCase();
+  const pick = (groupId) => {
+    onChange(groupId);
+    setOpen(false);
+    setSearch("");
+  };
+  return (
+    <div ref={wrapper} className="mdp-viewas">
+      <span>Voir comme</span>
+      <button aria-expanded={open} className={`mdp-viewas__button${value ? " is-on" : ""}`} type="button" onClick={() => setOpen((current) => !current)}>
+        {value ? groupLabel(value, catalogue) : "— tout (vue organisation) —"} ▾
+      </button>
+      {value ? (
+        <button aria-label="Revenir à la vue organisation" className="mdp-linkbtn" type="button" onClick={() => pick("")}>
+          ×
+        </button>
+      ) : null}
+      {open ? (
+        <div className="mdp-viewas__menu">
+          <input autoFocus placeholder="Rechercher une équipe ou un poste…" value={search} onChange={(event) => setSearch(event.target.value)} />
+          <div className="mdp-viewas__list">
+            <button type="button" onClick={() => pick("")}>
+              — tout (vue organisation) —
+            </button>
+            {catalogue.families.map((family) => {
+              const groups = family.groups.filter(
+                (group) => !query || group.name.toLowerCase().includes(query) || group.subs.some((sub) => sub.name.toLowerCase().includes(query)),
+              );
+              if (!groups.length) return null;
+              return (
+                <div key={family.id}>
+                  <p className="mdp-viewas__family">{family.label.fr}</p>
+                  {groups.map((group) => (
+                    <div key={group.id}>
+                      <button className={value === group.id ? "is-on" : ""} type="button" onClick={() => pick(group.id)}>
+                        {group.name}
+                      </button>
+                      {group.subs
+                        .filter((sub) => !query || group.name.toLowerCase().includes(query) || sub.name.toLowerCase().includes(query))
+                        .map((sub) => (
+                          <button key={sub.id} className={`mdp-viewas__sub${value === sub.id ? " is-on" : ""}`} type="button" onClick={() => pick(sub.id)}>
+                            {sub.name}
+                          </button>
+                        ))}
+                    </div>
+                  ))}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 // Tableau « Briefings par groupe » : une ligne par équipe (début, durée,
 // lieu, responsable — par défaut le chef d'équipe d'Affectations).
 function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, timeOptions, onSave, onClose }) {
@@ -707,32 +777,14 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
             Liste
           </button>
         </div>
-        <label className="mdp-viewas">
-          Voir comme
-          <select
-            value={viewAs}
-            onChange={(event) => {
-              setViewAs(event.target.value);
-              setSelection(null);
-            }}
-          >
-            <option value="">— tout (vue organisation) —</option>
-            {catalogue.families.map((family) => (
-              <optgroup key={family.id} label={family.label.fr}>
-                {family.groups.flatMap((group) => [
-                  <option key={group.id} value={group.id}>
-                    {group.name}
-                  </option>,
-                  ...group.subs.map((sub) => (
-                    <option key={sub.id} value={sub.id}>
-                      {`  ${group.name} › ${sub.name}`}
-                    </option>
-                  )),
-                ])}
-              </optgroup>
-            ))}
-          </select>
-        </label>
+        <ViewAsMenu
+          catalogue={catalogue}
+          value={viewAs}
+          onChange={(groupId) => {
+            setViewAs(groupId);
+            setSelection(null);
+          }}
+        />
         <div className="mdp-cats">
           {PROGRAMME_CATEGORIES.map((category) => (
             <button
