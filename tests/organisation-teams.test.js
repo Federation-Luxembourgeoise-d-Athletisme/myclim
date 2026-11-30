@@ -65,3 +65,35 @@ test('pasted member list: role column and T-shirt size in the name', async () =>
     ['Tomek', 'Jastrzebowski', '', 'Photographe Officiel'],
   ]);
 });
+
+test('organisation badge holders: one badge per person, label, category and zones', async () => {
+  const { normalizeOrganisationTeams, listOrganisationBadgeHolders, listOrganisationVolunteerLeads, hasBadgeChangedSincePrint } = await import('../src/app/organisation-teams.js');
+  const teams = normalizeOrganisationTeams({ teams: [
+    { id: 'staff', name: 'Staff FLA', badgeZoneIds: ['z1', 'z2', 'z3'], members: [
+      { id: 'a', firstName: 'Anne', lastName: 'Reiser', email: 'anne@fla.lu' },
+      { id: 'p', firstName: 'Philippe', lastName: 'Laporte', role: 'Head of Transportation', removeZoneIds: ['z3'], volunteerLeadRoleIds: ['role-transport'] },
+    ] },
+    { id: 'lunex', name: 'Étudiants LUNEX', badgeLabel: 'LUNEX Student', badgeZoneIds: ['z2'], members: [{ id: 'd', firstName: 'Denis', lastName: 'Buma', email: 'denis@x.lu', lead: true }] },
+    { id: 'tv', name: 'TV Production', badgeCategory: 'technical', badgeZoneIds: ['z4'], members: [{ id: 'd2', firstName: 'Denis', lastName: 'Buma', email: 'DENIS@x.lu', addZoneIds: ['z5'] }] },
+    { id: 'cab', name: 'CAB – Buvette', badgeCategory: 'catering', members: [{ id: 'c', firstName: 'Ann', lastName: 'Bertemes' }] },
+    { id: 'off', name: 'Sans badge', badgeCategory: 'none', members: [{ id: 'x', firstName: 'No', lastName: 'Badge' }] },
+  ] });
+  assert.equal(teams[0].badgeCategory, 'organisation');
+  const holders = listOrganisationBadgeHolders(teams, ['z1', 'z2', 'z3', 'z4', 'z5']);
+  const byName = Object.fromEntries(holders.map((h) => [`${h.firstName} ${h.lastName}`, h]));
+  assert.equal(holders.length, 4);
+  assert.equal(byName['No Badge'], undefined);
+  assert.equal(byName['Anne Reiser'].label, 'Staff FLA');
+  assert.deepEqual(byName['Philippe Laporte'].zoneIds, ['z1', 'z2']);
+  assert.equal(byName['Philippe Laporte'].label, 'Head of Transportation');
+  const denis = byName['Denis Buma'];
+  assert.deepEqual(denis.teamIds, ['lunex', 'tv']);
+  assert.equal(denis.category, 'organisation');
+  assert.equal(denis.label, 'LUNEX Student');
+  assert.deepEqual(denis.zoneIds, ['z2', 'z4', 'z5']);
+  assert.equal(byName['Ann Bertemes'].category, 'catering');
+  assert.deepEqual(byName['Ann Bertemes'].zoneIds, []);
+  assert.deepEqual(Object.keys(listOrganisationVolunteerLeads(teams)), ['role-transport']);
+  assert.equal(hasBadgeChangedSincePrint(denis, { roleLabel: 'LUNEX Student', zoneIds: ['z5', 'z4', 'z2'] }), false);
+  assert.equal(hasBadgeChangedSincePrint(denis, { roleLabel: 'LUNEX Student', zoneIds: ['z2'] }), true);
+});

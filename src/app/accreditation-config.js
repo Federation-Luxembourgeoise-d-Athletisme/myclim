@@ -51,6 +51,8 @@ const BADGE_CATEGORIES = [
   { key: "photographer", label: "Photographer", color: "#9157e6" },
   { key: "volunteer", label: "Volunteer", color: "#27a9e1" },
   { key: "technical", label: "Technical", color: "#4a5056" },
+  // Buvette et autres prestataires de restauration (Margot, 18/11/2026).
+  { key: "catering", label: "Catering", color: "#a8641c" },
 ];
 const DEFAULT_ROLE_BADGE_CATEGORY = "volunteer";
 
