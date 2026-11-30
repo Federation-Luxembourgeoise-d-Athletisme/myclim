@@ -1,0 +1,38 @@
+/* Lettres d'invitation (visa) : écran compact, champs serrés, tableau dense. */
+.vl { display: grid; gap: 12px; }
+.vl-form { background: var(--surface, #fff); border: 1px solid var(--border, #e3e5ea); border-radius: 8px; padding: 12px 14px; display: grid; gap: 10px; }
+.vl-form__head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; font-size: 14px; }
+.vl-form__head .vl-link { margin-left: auto; }
+.vl-grid { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; }
+.vl-field { display: grid; gap: 3px; flex: 1 1 150px; min-width: 120px; }
+.vl-field--xs { flex: 0 0 110px; min-width: 110px; }
+.vl-field--sm { flex: 0 1 140px; }
+.vl-field--wide { flex: 2 1 320px; }
+.vl-field span { font-size: 11px; font-weight: 600; color: var(--muted, #667085); text-transform: uppercase; letter-spacing: .02em; }
+.vl-field input, .vl-field select, .vl-search { height: 30px; padding: 0 8px; font: inherit; font-size: 13px; border: 1px solid var(--border, #d0d5dd); border-radius: 5px; background: var(--input-bg, #fff); color: inherit; }
+.vl-check { display: flex; align-items: center; gap: 6px; height: 30px; font-size: 13px; white-space: nowrap; }
+.vl-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.vl-btn { height: 30px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; border: 1px solid var(--border, #d0d5dd); border-radius: 5px; background: var(--surface, #fff); color: inherit; cursor: pointer; }
+.vl-btn--primary { background: #c8102e; border-color: #c8102e; color: #fff; }
+.vl-btn:disabled { opacity: .5; cursor: default; }
+.vl-link { border: 0; background: none; padding: 0; font: inherit; font-size: 13px; color: var(--link, #0b6bcb); cursor: pointer; }
+.vl-link--danger { color: #c8102e; }
+.vl-muted { color: var(--muted, #667085); font-size: 12px; }
+.vl-ok { color: #157f3b; font-size: 13px; }
+.vl-error { color: #c8102e; font-size: 13px; }
+.vl-settings { background: var(--surface-alt, #f8f9fb); }
+.vl-sheet { background: var(--surface, #fff); border: 1px solid var(--border, #e3e5ea); border-radius: 8px; overflow: hidden; }
+.vl-toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border, #e3e5ea); flex-wrap: wrap; }
+.vl-search { width: 220px; max-width: 100%; }
+.vl-spacer { flex: 1; }
+.vl-tablewrap { overflow-x: auto; }
+.vl-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.vl-table th { text-align: left; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em; color: var(--muted, #667085); padding: 6px 10px; border-bottom: 1px solid var(--border, #e3e5ea); white-space: nowrap; }
+.vl-table td { padding: 6px 10px; border-bottom: 1px solid var(--border-soft, #f0f1f4); vertical-align: middle; }
+.vl-table tr:last-child td { border-bottom: 0; }
+.vl-cb { width: 28px; }
+.vl-name { font-weight: 600; }
+.vl-nowrap { white-space: nowrap; }
+.vl-rowactions { white-space: nowrap; text-align: right; }
+.vl-rowactions .vl-link + .vl-link { margin-left: 12px; }
+.vl-row--active td { background: rgba(200, 16, 46, .06); }

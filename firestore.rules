@@ -933,6 +933,17 @@ service cloud.firestore {
       return status in ["draft", "preset", "rejected"];
     }
 
+    // ── Lettres d'invitation (visa) ─────────────────────────────────────────
+    // Noms, dates de naissance et numéros de passeport des athlètes : admin et
+    // meeting director seulement (exclues de la règle générale plus bas).
+    match /visaInvitations/{letterId} {
+      allow read, write: if isAdmin() || isMeetingDirector();
+    }
+
+    match /visaInvitationSettings/{settingsId} {
+      allow read, write: if isAdmin() || isMeetingDirector();
+    }
+
     match /expenseClaims/{claimId} {
       allow read: if canManageBudget() || isOwnClaim(resource.data);
       allow create: if canManageBudget() ||
@@ -992,9 +1003,9 @@ service cloud.firestore {
     // d'activer un compte avec les rôles qu'elles portent.
     match /{collection}/{rest=**} {
       allow read: if isAdminOrManager() &&
-        !(collection in ["server_secrets", "cashPostSecrets", "cashAccessAttempts", "invitations"]);
+        !(collection in ["server_secrets", "cashPostSecrets", "cashAccessAttempts", "invitations", "visaInvitations"]);
       allow write: if isAdminOrManager() &&
-        !(collection in ["server_secrets", "cashPostSecrets", "cashAccessAttempts", "users", "invitations"]);
+        !(collection in ["server_secrets", "cashPostSecrets", "cashAccessAttempts", "users", "invitations", "visaInvitations"]);
     }
   }
 }

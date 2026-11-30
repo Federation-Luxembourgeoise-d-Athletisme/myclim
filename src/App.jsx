@@ -129,6 +129,7 @@ const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roa
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
 const CashDeskAdminPageScreen = lazyNamed(() => import("./app/cash-desk-admin-page"), "CashDeskAdminPage");
+const VisaLettersPage = lazyNamed(() => import("./app/visa-letters-page"), "VisaLettersPage");
 const BusinessRaceAdminPage = lazyNamed(() => import("./app/business-race-admin-page"), "BusinessRaceAdminPage");
 const CelebrityRacePage = lazyNamed(() => import("./app/celebrity-race-page"), "CelebrityRacePage");
 
@@ -777,6 +778,12 @@ export default function App() {
                 </Route>
                 <Route element={<RequireRouteAccess allowedRoles={["admin", "meeting_director"]} />}>
                   <Route path="import" element={<AthleteImportPage />} />
+                </Route>
+              </Route>
+              {/* Lettres d'invitation (visa) : données passeport → admin et meeting director seulement. */}
+              <Route element={<RequireRouteAccess allowedRoles={["admin", "meeting_director"]} />}>
+                <Route path="lettres-invitation" element={<TabbedPage eyebrowKey="navSectionAthletes" titleKey="navVisaLetters" title="Lettres d'invitation" tabs={[]} />}>
+                  <Route index element={<VisaLettersPage />} />
                 </Route>
               </Route>
               <Route element={<RequireRouteAccess allowedRoles={["admin", "chef_transport_athletes"]} />}>
