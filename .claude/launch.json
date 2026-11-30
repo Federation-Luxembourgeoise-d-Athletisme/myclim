@@ -162,6 +162,45 @@
         "VITE_USE_FIREBASE_EMULATORS": "true"
       },
       "port": 5186
+    },
+    {
+      "name": "myclim-i18n",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npx.cmd",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5187",
+        "--strictPort"
+      ],
+      "cwd": ".claude/worktrees/i18n",
+      "port": 5187
+    },
+    {
+      "name": "myclim-planning-maquette",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npx.cmd",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5188",
+        "--strictPort"
+      ],
+      "cwd": ".claude/worktrees/planning",
+      "port": 5188
+    },
+    {
+      "name": "myclim-planning-emulators",
+      "runtimeExecutable": "C:\\Program Files\\nodejs\\npx.cmd",
+      "runtimeArgs": [
+        "vite",
+        "--port",
+        "5189",
+        "--strictPort"
+      ],
+      "env": {
+        "VITE_USE_FIREBASE_EMULATORS": "true"
+      },
+      "cwd": ".claude/worktrees/planning",
+      "port": 5189
     }
   ]
 }
