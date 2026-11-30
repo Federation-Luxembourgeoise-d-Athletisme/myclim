@@ -1,0 +1,59 @@
+/* Statistiques › Toplists (statistics-toplists-page.jsx) — compact toolbar + dense table. */
+.toplists__bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.toplists__bar select {
+  width: auto;
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 3px 6px;
+  border-radius: 6px;
+  border: 1px solid #c9d4de;
+  background: #fff;
+}
+.toplists__check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 0.84rem;
+  white-space: nowrap;
+}
+.toplists__check input { width: auto; margin: 0; }
+.toplists__spacer { flex: 1; }
+.toplists__table td,
+.toplists__table th { font-size: 0.84rem; padding: 4px 8px; }
+.toplists__num { text-align: right; font-variant-numeric: tabular-nums; }
+.toplists__mark { font-weight: 700; font-variant-numeric: tabular-nums; }
+.toplists__venue { max-width: 320px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.toplists__table a { color: inherit; text-decoration: none; }
+.toplists__table a:hover { text-decoration: underline; }
+.toplists__note { margin: 8px 0 0; }
+
+@media (max-width: 640px) {
+  .toplists__bar select { flex: 1 1 calc(50% - 6px); }
+  .toplists__spacer { display: none; }
+}
+
+/* Toute la liste / Athlètes du meeting */
+.toplists__scope { display: inline-flex; border: 1px solid #c9d4de; border-radius: 6px; overflow: hidden; }
+.toplists__scope button {
+  border: 0;
+  background: #fff;
+  font: inherit;
+  font-size: 0.84rem;
+  padding: 3px 10px;
+  cursor: pointer;
+  color: #17324a;
+}
+.toplists__scope button + button { border-left: 1px solid #c9d4de; }
+.toplists__scope button.is-active { background: #17324a; color: #fff; }
+.toplists__row--entered td { background: #e5f5ec; }
+.toplists__chip { display: inline-block; padding: 0 6px; border-radius: 5px; background: #0f7a4a; color: #fff; font-size: 0.76rem; white-space: nowrap; }
+.toplists__summary { margin: 0 0 6px; }
+.toplists__missing { margin-top: 10px; font-size: 0.84rem; }
+.toplists__missing ul { margin: 4px 0 0; padding-left: 18px; columns: 2; }
+@media (max-width: 640px) { .toplists__missing ul { columns: 1; } }

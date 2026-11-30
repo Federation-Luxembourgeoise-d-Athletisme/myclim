@@ -5,6 +5,12 @@
 
 # World Athletics proxy — keeps the same URL shape the frontend calls, backed
 # by a Netlify Function (see netlify/functions/wa-athlete.mjs)
+# Toplists (top N of a WA season list): netlify/functions/wa-toplist.mjs
+[[redirects]]
+  from = "/api/wa/toplist"
+  to   = "/.netlify/functions/wa-toplist"
+  status = 200
+
 [[redirects]]
   from = "/api/wa/search"
   to   = "/.netlify/functions/wa-athlete"

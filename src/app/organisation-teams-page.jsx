@@ -20,7 +20,13 @@ import {
   normalizeKey,
   normalizeMember,
   parsePastedMembers,
+  listOrganisationBadgeHolders,
+  organisationPersonKey,
 } from "./organisation-teams";
+import { useAccreditationConfiguration, useTeamConfiguration } from "./config-hooks";
+import { sortAccreditationZones } from "./accreditation-helpers";
+import { MemberBadgePanel, TeamBadgeBar } from "./organisation-badges-ui";
+import { getHolderStatus, useVolunteerDuplicates, volunteerSummary } from "./organisation-badges";
 
 // Équipes & affectations › Équipes organisation : le staff, la communication,
 // les étudiants LUNEX, Apex, la TV… (décision de Margot du 09/11/2026 :
@@ -89,6 +95,29 @@ export function OrganisationTeamsPage() {
 
   const teams = useMemo(() => draft || remoteTeams, [draft, remoteTeams]);
   const selected = teams.find((team) => team.id === selectedId) || teams[0] || null;
+  // Badges (maquette design/accreditation/maquette-equipes-orga-badges.html) :
+  // zones et statuts d'impression lus dans Accréditations.
+  const { roles: volunteerRoles } = useTeamConfiguration();
+  const { zones: accreditationZones, volunteerOverrides } = useAccreditationConfiguration(volunteerRoles);
+  const badgeZones = useMemo(() => sortAccreditationZones(accreditationZones || []), [accreditationZones]);
+  const holdersByKey = useMemo(
+    () => new Map(listOrganisationBadgeHolders(teams, badgeZones.map((zone) => zone.id)).map((holder) => [holder.key, holder])),
+    [teams, badgeZones],
+  );
+  const { duplicates, keepAsOrganisation } = useVolunteerDuplicates(teams);
+  const [selectedMemberId, setSelectedMemberId] = useState("");
+  const selectedMember = selected?.members.find((member) => member.id === selectedMemberId) || selected?.members[0] || null;
+  const holderOf = (member) => holdersByKey.get(organisationPersonKey(member)) || null;
+  const teamDuplicates = (selected?.members || [])
+    .map((member) => ({ member, user: duplicates.get(organisationPersonKey(member)) }))
+    .filter((item) => item.user);
+
+  function keepAsVolunteer(member) {
+    const key = organisationPersonKey(member);
+    const teamNames = teams.filter((team) => team.members.some((item) => organisationPersonKey(item) === key)).map((team) => team.name);
+    if (!window.confirm(`Garder ${memberDisplayName(member)} en bénévole ? Elle / il sera retiré·e de : ${teamNames.join(", ")}. Son badge viendra de son rôle bénévole.`)) return;
+    update((current) => current.map((team) => ({ ...team, members: team.members.filter((item) => organisationPersonKey(item) !== key) })));
+  }
   const accounts = useMemberAccounts((selected?.members || []).map((member) => member.email), { canReadInvitations: isAdmin, refreshKey });
   // Sans choix : accès Organisation si un e-mail est saisi, LUNEX Student dans
   // l'équipe des étudiants LUNEX, sinon pas de compte.
@@ -411,6 +440,23 @@ export function OrganisationTeamsPage() {
             </button>
           </div>
 
+          <TeamBadgeBar team={selected} zones={badgeZones} onChange={(patch) => updateTeam(selected.id, patch)} />
+
+          {teamDuplicates.map(({ member, user }) => (
+            <div key={member.id} className="orgb-alert">
+              <span>
+                <strong>{memberDisplayName(member)} est aussi bénévole</strong> ({volunteerSummary(user)}). Une personne est bénévole ou
+                organisation, pas les deux : choisissez d'où vient son badge.
+              </span>
+              <button className="ath-btn ath-btn--primary" type="button" onClick={() => keepAsOrganisation(user)}>
+                Garder en organisation
+              </button>
+              <button className="ath-btn" type="button" onClick={() => keepAsVolunteer(member)}>
+                Garder en bénévole
+              </button>
+            </div>
+          ))}
+
           <div className="orgt-members-wrap">
           <table className="data-table data-table--sheet orgt-members">
             <colgroup>
@@ -421,6 +467,7 @@ export function OrganisationTeamsPage() {
               <col className="orgt-col-email" />
               <col className="orgt-col-phone" />
               <col className="orgt-col-access" />
+              <col className="orgt-col-badge" />
               <col className="orgt-col-lead" />
               <col className="orgt-col-remove" />
             </colgroup>
@@ -428,11 +475,12 @@ export function OrganisationTeamsPage() {
               <tr>
                 <th>Prénom</th>
                 <th>Nom</th>
-                <th>Rôle</th>
+                <th>Libellé badge</th>
                 <th>Taille</th>
                 <th>E-mail (compte MyCLIM)</th>
                 <th>Téléphone</th>
                 <th>Accès · compte</th>
+                <th>Badge</th>
                 <th className="orgt-center">Chef</th>
                 <th aria-label="Actions" />
               </tr>
@@ -440,13 +488,17 @@ export function OrganisationTeamsPage() {
             <tbody>
               {selected.members.length === 0 ? (
                 <tr>
-                  <td className="orgt-muted" colSpan={9}>
+                  <td className="orgt-muted" colSpan={10}>
                     Aucun membre. Ajoutez-les ci-dessous ; l'e-mail est facultatif.
                   </td>
                 </tr>
               ) : null}
               {selected.members.map((member) => (
-                <tr key={member.id}>
+                <tr
+                  key={member.id}
+                  className={member.id === selectedMember?.id ? "orgt-member--active" : ""}
+                  onClick={() => setSelectedMemberId(member.id)}
+                >
                   <td>
                     <input className="orgt-input" value={member.firstName} onChange={(event) => updateMember(member.id, { firstName: event.target.value })} />
                   </td>
@@ -454,7 +506,13 @@ export function OrganisationTeamsPage() {
                     <input className="orgt-input" value={member.lastName} onChange={(event) => updateMember(member.id, { lastName: event.target.value })} />
                   </td>
                   <td>
-                    <input className="orgt-input" placeholder="—" value={member.role} onChange={(event) => updateMember(member.id, { role: event.target.value })} />
+                    <input
+                      className="orgt-input"
+                      placeholder={holderOf(member)?.defaultLabel || "—"}
+                      title="Libellé imprimé sous le nom ; vide = libellé de l'équipe"
+                      value={member.role}
+                      onChange={(event) => updateMember(member.id, { role: event.target.value })}
+                    />
                   </td>
                   <td>
                     <select aria-label="Taille de t-shirt" className="orgt-input" value={member.size} onChange={(event) => updateMember(member.id, { size: event.target.value })}>
@@ -500,6 +558,12 @@ export function OrganisationTeamsPage() {
                     </div>
                     </div>
                   </td>
+                  <td>
+                    {(() => {
+                      const status = getHolderStatus(holderOf(member), volunteerOverrides);
+                      return status ? <span className={status.className}>{status.label}</span> : <span className="orgt-muted">—</span>;
+                    })()}
+                  </td>
                   <td className="orgt-center">
                     <input
                       aria-label="Chef d'équipe"
@@ -524,6 +588,16 @@ export function OrganisationTeamsPage() {
             </tbody>
           </table>
           </div>
+
+          <MemberBadgePanel
+            holder={selectedMember ? holderOf(selectedMember) : null}
+            member={selectedMember}
+            status={selectedMember ? getHolderStatus(holderOf(selectedMember), volunteerOverrides) : null}
+            team={selected}
+            volunteerRoles={volunteerRoles}
+            zones={badgeZones}
+            onChangeMember={(patch) => updateMember(selectedMember.id, patch)}
+          />
 
           {inviteResult ? (
             <div className={`orgt-invite${inviteResult.error || !inviteResult.mailSent ? " orgt-invite--warn" : ""}`}>

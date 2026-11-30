@@ -109,6 +109,7 @@ const MeetingWinnersPageScreen = lazyNamed(() => import("./app/meeting-history-p
 const StatisticsLayout = lazyNamed(() => import("./app/statistics-layout"), "StatisticsLayout");
 const StatisticsOverviewPage = lazyNamed(() => import("./app/statistics-overview-page"), "StatisticsOverviewPage");
 const StatisticsLevelsPage = lazyNamed(() => import("./app/statistics-levels-page"), "StatisticsLevelsPage");
+const StatisticsToplistsPage = lazyNamed(() => import("./app/statistics-toplists-page"), "StatisticsToplistsPage");
 const SpeakerSheetsPage = lazyNamed(() => import("./app/statistics-levels-page"), "SpeakerSheetsPage");
 const AnimationLayout = lazyNamed(() => import("./app/animation-pages"), "AnimationLayout");
 const AnimationEditionPage = lazyNamed(() => import("./app/animation-pages"), "AnimationEditionPage");
@@ -128,6 +129,7 @@ const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roa
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
 const CashDeskAdminPageScreen = lazyNamed(() => import("./app/cash-desk-admin-page"), "CashDeskAdminPage");
+const VisaLettersPage = lazyNamed(() => import("./app/visa-letters-page"), "VisaLettersPage");
 const BusinessRaceAdminPage = lazyNamed(() => import("./app/business-race-admin-page"), "BusinessRaceAdminPage");
 const CelebrityRacePage = lazyNamed(() => import("./app/celebrity-race-page"), "CelebrityRacePage");
 
@@ -778,6 +780,12 @@ export default function App() {
                   <Route path="import" element={<AthleteImportPage />} />
                 </Route>
               </Route>
+              {/* Lettres d'invitation (visa) : données passeport → admin et meeting director seulement. */}
+              <Route element={<RequireRouteAccess allowedRoles={["admin", "meeting_director"]} />}>
+                <Route path="lettres-invitation" element={<TabbedPage eyebrowKey="navSectionAthletes" titleKey="navVisaLetters" title="Lettres d'invitation" tabs={[]} />}>
+                  <Route index element={<VisaLettersPage />} />
+                </Route>
+              </Route>
               <Route element={<RequireRouteAccess allowedRoles={["admin", "chef_transport_athletes"]} />}>
                 <Route path="transport" element={<AthleteTransportChiefPage />} />
               </Route>
@@ -801,6 +809,7 @@ export default function App() {
                   <Route path="hall-of-winners" element={<MeetingWinnersPage />} />
                   <Route path="base-athletes" element={<AthleteRegistryPage maintenance="hide" />} />
                   <Route path="niveaux" element={<StatisticsLevelsPage />} />
+                  <Route path="toplists" element={<StatisticsToplistsPage />} />
                   <Route path="speakers" element={<Navigate replace to="/app/animation/fiches" />} />
                 </Route>
               </Route>
