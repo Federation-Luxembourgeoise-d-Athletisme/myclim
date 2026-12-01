@@ -170,3 +170,20 @@ test('a team sees the training lines it is ticked in, otherwise the lines for al
   assert.deepEqual(getTeamTrainings(settings, 'acme', 2).map((t) => t.id), ['t2', 't3']);
   assert.deepEqual(getTeamTrainings(settings, 'zeta', 1).map((t) => t.id), ['t3']);
 });
+
+test('winner card presenter: one VIP guest per portal', async () => {
+  const { buildWinnerCardPatches, getWinnerCardPresenter } = await import('../src/app/business-race-helpers.js');
+  const entries = [
+    { id: 'a', placeType: 'vip' },
+    { id: 'b', placeType: 'vip', winnerCardPresenter: true },
+    { id: 'c', placeType: 'standard' },
+  ];
+  assert.equal(getWinnerCardPresenter(entries).id, 'b');
+  assert.equal(getWinnerCardPresenter([{ id: 'x', placeType: 'standard', winnerCardPresenter: true }]), null);
+  assert.deepEqual(buildWinnerCardPatches(entries, 'a'), [
+    { id: 'a', winnerCardPresenter: true },
+    { id: 'b', winnerCardPresenter: false },
+  ]);
+  assert.deepEqual(buildWinnerCardPatches(entries, ''), [{ id: 'b', winnerCardPresenter: false }]);
+  assert.deepEqual(buildWinnerCardPatches(entries, 'c'), [{ id: 'b', winnerCardPresenter: false }]);
+});
