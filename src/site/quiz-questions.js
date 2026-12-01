@@ -86,7 +86,7 @@ export const QUIZ_THEMES = [
       { q: "Où se déroule le CMCM Luxembourg Indoor Meeting ?", options: ["Au Stade de Luxembourg", "Au Stade Josy Barthel", "À la Coque, au Kirchberg", "À la Rockhal"], answer: 2 },
       { q: "Quel organisme organise le CMCM Luxembourg Indoor Meeting ?", options: ["Le COSL", "La FIFA", "La Fédération Luxembourgeoise d'Athlétisme", "La Fédération Luxembourgeoise de Football"], answer: 2 },
       { q: "Quel label international possède le meeting ?", options: ["World Athletics Gold", "World Athletics Bronze", "World Athletics Silver", "World Athletics Platinum"], answer: 2, note: "Label Silver du World Athletics Indoor Tour depuis 2025 (Bronze de 2021 à 2024)." },
-      { q: "Combien d'athlètes ont participé à l'édition 2026 ?", options: ["50", "100", "158", "300"], answer: 2 },
+      { q: "Combien d'athlètes ont participé à l'édition 2026 ?", options: ["50", "100", "142", "300"], answer: 2 },
       { q: "Combien de pays étaient représentés à l'édition 2026 ?", options: ["15 pays", "25 pays", "41 pays", "60 pays"], answer: 2 },
     ],
   },
