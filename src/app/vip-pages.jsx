@@ -1791,11 +1791,15 @@ function VipPartnerPortalPage() {
                   <p>{businessCopy.winnerCardHint}</p>
                   <p className="br-winner-card__status">
                     {winnerCardPresenter
-                      ? businessCopy.winnerCardChosen.replace("{name}", fullName(winnerCardPresenter.firstName, winnerCardPresenter.lastName) || "—")
+                      ? businessCopy.winnerCardChosen.replace(
+                          "{name}",
+                          [fullName(winnerCardPresenter.firstName, winnerCardPresenter.lastName) || "—", winnerCardPresenter.jobTitle].filter(Boolean).join(", "),
+                        )
                       : hasVipGuest
                         ? businessCopy.winnerCardNone
                         : businessCopy.winnerCardNoVip}
                   </p>
+                  {winnerCardPresenter && !winnerCardPresenter.jobTitle ? <p className="br-winner-card__warn">{businessCopy.winnerCardRoleMissing}</p> : null}
                 </div>
               ) : null}
               {loading ? (
@@ -1862,10 +1866,26 @@ function VipPartnerPortalPage() {
                               {entry.notes ? <span className="vip-portal-sub vip-portal-sub--note" title={entry.notes}>“{entry.notes}”</span> : null}
                               {isBusinessRace && canPresentWinnerCard(entry) ? (
                                 entry.winnerCardPresenter === true ? (
-                                  <span className="br-winner-tag">
-                                    🏆 {businessCopy.winnerCardTag}
-                                    <button type="button" className="vip-portal-link" onClick={() => chooseWinnerCard("")}>{businessCopy.winnerCardClear}</button>
-                                  </span>
+                                  <>
+                                    <span className="br-winner-tag">
+                                      🏆 {businessCopy.winnerCardTag}
+                                      <button type="button" className="vip-portal-link" onClick={() => chooseWinnerCard("")}>{businessCopy.winnerCardClear}</button>
+                                    </span>
+                                    <label className="br-winner-role">
+                                      <span>{businessCopy.winnerCardRole}</span>
+                                      <input
+                                        key={entry.jobTitle || ""}
+                                        defaultValue={entry.jobTitle || ""}
+                                        placeholder={businessCopy.winnerCardRolePlaceholder}
+                                        className={entry.jobTitle ? "" : "is-missing"}
+                                        onBlur={(event) => {
+                                          const value = event.target.value.trim();
+                                          if (value !== (entry.jobTitle || "")) handleEntryUpdate(entry.id, { jobTitle: value });
+                                        }}
+                                        onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                                      />
+                                    </label>
+                                  </>
                                 ) : (
                                   <button
                                     type="button"

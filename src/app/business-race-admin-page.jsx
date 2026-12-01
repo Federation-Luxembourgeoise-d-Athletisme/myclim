@@ -971,7 +971,7 @@ function BusinessRaceAdminPage() {
                             {row.caps.hasVip ? <span className="br-mod br-mod--vip" title={tr("Aussi partenaire VIP : un seul portail, places cumulées", "Also a VIP partner: one portal, places added up")}>★ VIP</span> : null}
                           </button>
                           <span className={`br-sub br-wc${row.winnerCard ? "" : " is-missing"}`} title={tr("Remettra la Winner Card si l'équipe gagne", "Will hand over the Winner Card if the team wins")}>
-                            🏆 {row.winnerCard ? buildVipFullName(row.winnerCard) : tr("Winner Card : à choisir", "Winner Card: not chosen")}
+                            🏆 {row.winnerCard ? [buildVipFullName(row.winnerCard), row.winnerCard.jobTitle].filter(Boolean).join(", ") : tr("Winner Card : à choisir", "Winner Card: not chosen")}
                           </span>
                           <span className="br-sub">
                             {row.contact ? [buildVipFullName(row.contact), row.contact.email].filter(Boolean).join(" · ") : tr("Pas de contact", "No contact")}
@@ -1042,7 +1042,7 @@ function BusinessRaceAdminPage() {
                                   )}
                                 </p>
                                 <p className="br-muted">
-                                  🏆 Winner Card : {row.winnerCard ? [buildVipFullName(row.winnerCard), row.winnerCard.email, row.winnerCard.phone].filter(Boolean).join(" · ") : tr("pas encore choisie (un invité VIP)", "not chosen yet (a VIP guest)")}
+                                  🏆 Winner Card : {row.winnerCard ? [buildVipFullName(row.winnerCard), row.winnerCard.jobTitle || tr("fonction à compléter", "role missing"), row.winnerCard.email, row.winnerCard.phone].filter(Boolean).join(" · ") : tr("pas encore choisie (un invité VIP)", "not chosen yet (a VIP guest)")}
                                 </p>
                                 <Link className="br-link" to="/app/vip">{tr("Voir dans VIP →", "See in VIP →")}</Link>
                                 {row.caps.hasVip ? (

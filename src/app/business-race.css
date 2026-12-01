@@ -5,7 +5,8 @@
 .br-billing,
 .br-winner-card,
 .br-winner-tag,
-.br-winner-pick {
+.br-winner-pick,
+.br-winner-role {
   --br-ink: #17324a;
   --br-muted: #627788;
   --br-line: #e3e9ef;
@@ -1698,4 +1699,31 @@
 
 .br-admin .br-wc.is-missing {
   color: var(--br-warn);
+}
+
+.br-winner-card .br-winner-card__warn {
+  color: var(--br-warn);
+}
+
+.br-winner-role {
+  display: grid;
+  gap: 2px;
+  max-width: 260px;
+  margin-top: 6px;
+  font-size: 0.72rem;
+  color: var(--br-muted);
+}
+
+.br-winner-role input {
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--br-line);
+  border-radius: 6px;
+  font-size: 0.8rem;
+  color: var(--br-ink);
+}
+
+.br-winner-role input.is-missing {
+  border-color: #e8b96a;
+  background: var(--br-warn-soft);
 }
