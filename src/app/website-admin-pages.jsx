@@ -1084,6 +1084,13 @@ export function WebsiteDashboardPage({ Panel }) {
       cta: "Configurer la page",
     },
     {
+      to: "/app/quiz",
+      icon: "🎯",
+      title: "Quiz",
+      desc: "Parties jouées sur /quiz, scores, questions les plus ratées",
+      cta: "Voir les résultats",
+    },
+    {
       to: "/app/actualites",
       icon: "📰",
       title: "News",
