@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { QUIZ_THEMES } from "./quiz-questions";
+import { fetchQuizRanking, quizPercent, saveQuizResult } from "./quiz-results";
 
 // Quiz public /quiz (en français) : choix d'un thème (ou tout mélangé),
-// une question à la fois, correction immédiate, score à la fin.
+// une question à la fois, correction immédiate, score à la fin, situé par
+// rapport aux autres participants (parties enregistrées : quiz-results.js).
 
 const LETTERS = ["A", "B", "C", "D"];
 
@@ -32,6 +34,19 @@ function scoreMessage(ratio) {
   if (ratio >= 0.8) return "Bravo, digne d'une finale !";
   if (ratio >= 0.5) return "Belle course, encore un petit effort.";
   return "Échauffement terminé : on retente ?";
+}
+
+function RankingLine({ ranking }) {
+  if (ranking === undefined) return <p className="site-quiz-result__rank is-loading">Comparaison avec les autres participants…</p>;
+  if (!ranking) return null;
+  if (!ranking.others) return <p className="site-quiz-result__rank">Vous êtes le tout premier participant sur ce thème !</p>;
+  const share = Math.round((ranking.beaten / ranking.others) * 100);
+  return (
+    <p className="site-quiz-result__rank">
+      Vous avez fait aussi bien ou mieux que <strong>{share} %</strong> des participants
+      <small> ({ranking.others} {ranking.others > 1 ? "parties jouées" : "partie jouée"} avant vous)</small>
+    </p>
+  );
 }
 
 function ThemePicker({ onStart }) {
@@ -111,9 +126,26 @@ export function SiteQuiz() {
   const [index, setIndex] = useState(0);
   const [chosen, setChosen] = useState(null);
   const [score, setScore] = useState(0);
+  const [answers, setAnswers] = useState([]);
+  const [ranking, setRanking] = useState(undefined);
 
   const round = useMemo(() => (themeId ? buildRound(themeId) : []), [themeId, roundKey]);
   const finished = themeId && index >= round.length;
+
+  // Fin de partie : on se compare aux parties déjà enregistrées, puis on
+  // enregistre la sienne (dans cet ordre, pour ne pas se compter soi-même).
+  useEffect(() => {
+    if (!finished) return undefined;
+    let cancelled = false;
+    const total = round.length;
+    fetchQuizRanking(themeId, quizPercent(score, total)).then((result) => {
+      if (!cancelled) setRanking(result);
+      saveQuizResult({ themeId, score, total, answers });
+    });
+    return () => { cancelled = true; };
+    // Une seule fois par partie terminée.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [finished, roundKey]);
 
   function start(id) {
     setThemeId(id);
@@ -121,12 +153,16 @@ export function SiteQuiz() {
     setIndex(0);
     setChosen(null);
     setScore(0);
+    setAnswers([]);
+    setRanking(undefined);
   }
 
   function answer(optionIndex) {
     if (chosen !== null) return;
     setChosen(optionIndex);
-    if (round[index].options[optionIndex].correct) setScore((value) => value + 1);
+    const ok = round[index].options[optionIndex].correct;
+    if (ok) setScore((value) => value + 1);
+    setAnswers((list) => [...list, { q: round[index].q, ok }]);
   }
 
   function next() {
@@ -166,6 +202,7 @@ export function SiteQuiz() {
               <span className="site-eyebrow">Résultat</span>
               <div className="site-quiz-result__score">{score}<small> / {round.length}</small></div>
               <p>{scoreMessage(score / round.length)}</p>
+              <RankingLine ranking={ranking} />
               <div className="site-quiz-result__actions">
                 <button className="site-btn site-btn--primary" type="button" onClick={() => start(themeId)}>Rejouer</button>
                 <button className="site-btn site-btn--secondary" type="button" onClick={() => setThemeId(null)}>Changer de thème</button>

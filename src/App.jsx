@@ -120,6 +120,7 @@ const WebsitePressPageScreen = lazyNamed(() => import("./app/website-admin-pages
 const WebsiteEditionPageScreen = lazyNamed(() => import("./app/website-admin-pages"), "WebsiteEditionPage");
 const WebsiteEmagazinePageScreen = lazyNamed(() => import("./app/website-emagazine-page"), "WebsiteEmagazinePage");
 const WebsiteLinksPageScreen = lazyNamed(() => import("./app/website-links-page"), "WebsiteLinksPage");
+const WebsiteQuizPageScreen = lazyNamed(() => import("./app/website-quiz-page"), "WebsiteQuizPage");
 const SiteLinks = lazyNamed(() => import("./site/site-links"), "SiteLinks");
 const InvitationAdminPageScreen = lazyNamed(() => import("./app/invitation-admin-page"), "InvitationAdminPage");
 const InvitePage = lazyNamed(() => import("./app/invite-page"), "InvitePage");
@@ -525,6 +526,10 @@ function WebsiteLinksPage() {
   return <WebsiteLinksPageScreen Panel={Panel} />;
 }
 
+function WebsiteQuizPage() {
+  return <WebsiteQuizPageScreen Panel={Panel} />;
+}
+
 function WebsiteEmagazinePage() {
   return <WebsiteEmagazinePageScreen Panel={Panel} />;
 }
@@ -819,6 +824,7 @@ export default function App() {
                 <Route path="actualites" element={<WebsiteNewsPage />} />
                 <Route path="e-magazine" element={<WebsiteEmagazinePage />} />
                 <Route path="page-liens" element={<WebsiteLinksPage />} />
+                <Route path="quiz" element={<WebsiteQuizPage />} />
               </Route>
             </Route>
           </Route>

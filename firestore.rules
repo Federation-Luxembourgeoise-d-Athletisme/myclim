@@ -402,6 +402,27 @@ service cloud.firestore {
       return request.resource.data.updatedAt == request.time;
     }
 
+    // ── Quiz public /quiz (src/site/quiz-results.js) ─────────────────────────
+    // Parties anonymes (thème, score, réponses justes/fausses, date) : pas de
+    // donnée personnelle, donc lisibles par tous pour le « mieux que X % ».
+    // Création seule et bornée ; suppression : admin/gestionnaire.
+    match /quizResults/{resultId} {
+      allow read: if true;
+      allow create: if request.resource.data.keys().hasOnly(["theme", "themeKey", "score", "total", "percent", "answers", "createdAt"]) &&
+        request.resource.data.theme in ["all", "luxembourg", "monde", "bases", "meeting"] &&
+        request.resource.data.total is int && request.resource.data.total > 0 && request.resource.data.total <= 60 &&
+        request.resource.data.score is int && request.resource.data.score >= 0 &&
+        request.resource.data.score <= request.resource.data.total &&
+        request.resource.data.percent is int && request.resource.data.percent >= 0 && request.resource.data.percent <= 100 &&
+        request.resource.data.themeKey is string &&
+        request.resource.data.themeKey.matches('^[a-z]+:[0-9]{3}$') &&
+        request.resource.data.themeKey.split(':')[0] == request.resource.data.theme &&
+        request.resource.data.answers is list && request.resource.data.answers.size() <= 60 &&
+        request.resource.data.createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdminOrManager();
+    }
+
     match /emagazineStats/{year} {
       allow read: if isWebsiteManager();
       allow create: if year.matches('^[0-9]{4}$') && statWriteIsTimestamped() &&
