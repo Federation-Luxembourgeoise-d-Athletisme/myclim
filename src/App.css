@@ -9474,7 +9474,7 @@ tr.row--warning > td {
 .orgt-hint { margin: 0; padding: 6px 12px 10px; font-size: 11.5px; color: #6b7a89; }
 /* Tableau des membres : largeurs fixes, défilement dans son cadre (18/11/2026). */
 .orgt-members-wrap { overflow-x: auto; }
-.orgt-members { table-layout: fixed; min-width: 900px !important; }
+.orgt-members { table-layout: fixed; min-width: 990px !important; }
 .orgt-members td { vertical-align: top; }
 .orgt-col-first { width: 13%; } .orgt-col-last { width: 14%; } .orgt-col-role { width: 17%; } .orgt-col-size { width: 62px; }
 .orgt-col-email { width: 23%; } .orgt-col-phone { width: 12%; } .orgt-col-access { width: 250px; } .orgt-col-lead { width: 44px; } .orgt-col-remove { width: 32px; }
@@ -9484,6 +9484,58 @@ tr.row--warning > td {
 .orgt-members .orgt-account .ath-link { margin-left: 4px; font-size: 11.5px; }
 .orgt-members .orgt-status { padding: 0 6px; font-size: 11px; }
 .orgt-members .orgt-status--no-access { display: none; }
+.orgt-col-badge { width: 96px; }
+.orgt-members tbody tr { cursor: pointer; }
+.orgt-members tbody tr.orgt-member--active td { background: #eef4fd; }
+
+/* Badges de l'organisation (maquette équipes orga · badges, 18/11/2026). */
+.orgb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; border-bottom: 1px solid #e8edf2; background: #fbfcfe; font-size: 12.5px; }
+.orgb-bar__title { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #17324a; }
+.orgb-cat { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid #d9e0e7; border-radius: 999px; background: #fff; }
+.orgb-cat select { height: 24px; border: 0; background: none; font-size: 12.5px; font-weight: 600; }
+.orgb-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
+.orgb-bar__label, .orgb-bar__zones { display: inline-flex; align-items: center; gap: 6px; color: #627788; }
+.orgb-bar__label input { width: 170px; height: 26px; padding: 0 7px; border: 1px solid #d9e0e7; border-radius: 6px; font-size: 12.5px; }
+.orgb-zones { display: inline-flex; gap: 3px; }
+.orgb-zones button { width: 24px; height: 24px; padding: 0; border: 1px dashed #cdd7e1; border-radius: 6px; background: #fff; font: 700 11px/1 system-ui, sans-serif; color: #b2bfca; cursor: pointer; }
+.orgb-zones button.is-on { border: 0; color: #fff; }
+.orgb-muted { color: #8796a5; font-size: 12px; }
+.orgb-alert { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 8px 12px 0; padding: 7px 10px; border: 1px solid #f0c987; border-radius: 8px; background: #fff4e0; color: #6b4300; font-size: 12.5px; }
+.orgb-alert > span { flex: 1 1 280px; }
+.orgb-pill { display: inline-block; padding: 0 8px; border: 1px solid #d7e0e8; border-radius: 999px; background: #fff; font-size: 11px; font-weight: 700; line-height: 19px; white-space: nowrap; color: #17324a; }
+.orgb-pill--done { border-color: transparent; background: #e5f5ec; color: #1f7a4d; }
+.orgb-pill--warn { border-color: #f0c987; background: #fff4e0; color: #b26a00; }
+.orgb-panel { padding: 10px 12px; border-top: 1px solid #e8edf2; }
+.orgb-panel h4 { margin: 0; font-size: 14px; }
+.orgb-panel__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 8px; }
+.orgb-panel__grid { display: grid; grid-template-columns: minmax(260px, 340px) minmax(0, 1fr); gap: 14px; align-items: start; }
+.orgb-panel__settings { display: grid; gap: 10px; min-width: 0; }
+.orgb-field { display: grid; gap: 4px; font-size: 12.5px; }
+.orgb-field > span { font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #627788; }
+.orgb-field small { margin-left: 6px; font-weight: 500; letter-spacing: 0; text-transform: none; color: #8796a5; }
+.orgb-field input { height: 28px; padding: 0 8px; border: 1px solid #d9e0e7; border-radius: 6px; font-size: 13px; }
+.orgb-zonegrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 4px; }
+.orgb-zbtn { display: flex; align-items: center; gap: 6px; padding: 3px 6px; border: 1px solid #e3e9ef; border-radius: 7px; background: #fff; font-size: 12px; text-align: left; cursor: pointer; }
+.orgb-zbtn i { width: 18px; height: 18px; flex: none; border-radius: 5px; background: #eef2f5; color: #b8c4ce; font: 700 10.5px/18px system-ui, sans-serif; font-style: normal; text-align: center; }
+.orgb-zbtn.is-on i { color: #fff; }
+.orgb-zbtn small { margin-left: auto; font-size: 10px; color: #95a5b3; }
+.orgb-zbtn.is-plus small { color: #1a4aa1; font-weight: 700; }
+.orgb-zbtn.is-minus span { color: #95a5b3; text-decoration: line-through; }
+.orgb-zbtn.is-minus small { color: #b26a00; font-weight: 700; }
+.orgb-chips { display: flex; flex-wrap: wrap; gap: 4px; }
+.orgb-chip { height: 24px; padding: 0 9px; border: 1px solid #cfe3ee; border-radius: 999px; background: #fff; color: #11688f; font-size: 12px; cursor: pointer; }
+.orgb-chip.is-on { border-color: #8ccbe6; background: #e6f4fb; font-weight: 600; }
+.orgb-preview { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.orgb-mini { display: grid; grid-template-columns: 22px 1fr; height: 170px; overflow: hidden; border: 1px solid #e3e9ef; border-radius: 3px; background: #fff; box-shadow: 0 6px 18px rgba(23, 50, 74, .08); }
+.orgb-mini__band { writing-mode: vertical-rl; transform: rotate(180deg); color: #fff; font: 800 10px/22px system-ui, sans-serif; letter-spacing: .14em; text-align: center; text-transform: uppercase; }
+.orgb-mini__body { display: grid; align-content: space-between; min-width: 0; padding: 16px 9px 8px; }
+.orgb-mini__body--zones { align-content: start; gap: 4px; padding-top: 10px; }
+.orgb-mini__name { font: 800 13px/1.1 system-ui, sans-serif; overflow-wrap: anywhere; }
+.orgb-mini__role { margin-top: 4px; font-size: 10.5px; font-weight: 700; }
+.orgb-mini__event { font-size: 8px; letter-spacing: .05em; text-transform: uppercase; color: #95a5b3; }
+.orgb-mini__zone { display: flex; align-items: center; gap: 5px; font-size: 10px; }
+.orgb-mini__zone i { width: 15px; height: 15px; border-radius: 4px; color: #fff; font: 700 9px/15px system-ui, sans-serif; font-style: normal; text-align: center; }
+@media (max-width: 900px) { .orgb-panel__grid { grid-template-columns: 1fr; } }
 @media (max-width: 1279px) { .orgt { grid-template-columns: 1fr; } .orgt-list .orgt-table tbody { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); } .orgt-list .orgt-table thead { display: none; } .orgt-list .orgt-table tr { display: grid; grid-template-columns: 1fr auto; gap: 0 8px; padding: 6px 10px; border-bottom: 1px solid #eef2f6; } .orgt-list .orgt-table tr.orgt-row--active { background: #e9f1fb; } .orgt-list .orgt-table td { padding: 0 !important; border: 0 !important; background: none !important; } .orgt-list .orgt-table td:nth-child(3) { grid-column: 1 / -1; font-size: 11.5px; } .orgt-list .orgt-table td:nth-child(3).orgt-muted { display: none; } }
 .orgt-paste { display: grid; gap: 6px; padding: 6px 10px 8px; background: #fafbfd; border-top: 1px solid #e8edf2; }
 .orgt-paste textarea { width: 100%; box-sizing: border-box; padding: 6px 8px; font: 12.5px/1.45 ui-monospace, Consolas, monospace; border: 1px solid #d9e0e7; border-radius: 6px; resize: vertical; }

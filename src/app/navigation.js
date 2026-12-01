@@ -12,6 +12,7 @@ const APP_ROUTES = {
   entries: "/app/athletes",
   transport: "/app/transport",
   roadbook: "/app/roadbook",
+  visaLetters: "/app/lettres-invitation",
   physio: "/app/kine",
   results: "/app/resultats",
   animation: "/app/animation",
@@ -36,6 +37,7 @@ const APP_ROUTES = {
   news: "/app/actualites",
   emagazine: "/app/e-magazine",
   links: "/app/page-liens",
+  quiz: "/app/quiz",
   users: "/app/utilisateurs",
   settings: "/app/reglages",
   notifications: "/app/notifications",
@@ -72,6 +74,7 @@ const LEGACY_APP_REDIRECTS = {
   "website/news": APP_ROUTES.news,
   "website/emagazine": APP_ROUTES.emagazine,
   "website/links": APP_ROUTES.links,
+  "website/quiz": APP_ROUTES.quiz,
   "athlete-portal": APP_ROUTES.entries,
   "athlete-portal/athletes": APP_ROUTES.entries,
   "athlete-portal/import": "/app/athletes/import",
@@ -148,6 +151,7 @@ const LINKS = {
   entries: () => makeLink(APP_ROUTES.entries, "navEntries", "Engagés", "users"),
   transport: () => makeLink(APP_ROUTES.transport, "navAthleteTransport", "Transport", "pin"),
   roadbook: () => makeLink(APP_ROUTES.roadbook, "navRoadbook", "Roadbook", "folder"),
+  visaLetters: () => makeLink(APP_ROUTES.visaLetters, "navVisaLetters", "Lettres d'invitation", "folder"),
   physio: () => makeLink(APP_ROUTES.physio, "navPhysio", "Kiné", "users"),
   results: () => makeLink(APP_ROUTES.results, "navResultsRecords", "Statistiques", "trophy"),
   animation: () => makeLink(APP_ROUTES.animation, "navAnimation", "Animation", "spark"),
@@ -175,6 +179,7 @@ const LINKS = {
   news: () => makeLink(APP_ROUTES.news, "navWebsiteNews", "Actualités", "spark"),
   emagazine: () => makeLink(APP_ROUTES.emagazine, "navWebsiteEmagazine", "E-magazine", "folder"),
   links: () => makeLink(APP_ROUTES.links, "navWebsiteLinks", "Page liens (QR)", "grid"),
+  quiz: () => makeLink(APP_ROUTES.quiz, "navWebsiteQuiz", "Quiz", "grid"),
   users: () => makeLink(APP_ROUTES.users, "navUsersRoles", "Utilisateurs & rôles", "shield"),
   settings: () => makeLink(APP_ROUTES.settings, "navSettings", "Réglages", "shield"),
   myAssignments: () => makeLink(APP_ROUTES.myAssignments, "navMyAssignments", "Mes affectations", "pin"),
@@ -256,12 +261,12 @@ function buildNavigationFromRoles(roles, options = {}) {
       section("mySpace", [options.hasOrganisationTeams && "myPlanning", "myExpenseClaims"]),
       section("steering", ["edition", "retroplanning", "planning", "budget", "expenseClaims", "documents"]),
       section("volunteers", ["applications", "teams"]),
-      section("athletes", ["entries", "transport", "roadbook", "physio", "results"]),
+      section("athletes", ["entries", "transport", "roadbook", "visaLetters", "physio", "results"]),
       section("animation", ["animation"]),
       section("preprogram", ["u14", "nationalRaces", "businessRace", "celebrityRace"]),
       section("accessDay", ["accreditations", "vip", "cashDesk", "attendance", "emergencyExports"]),
       section("communication", ["calendar", "tasks", "partners", "press"]),
-      section("website", ["news", "emagazine", "links"]),
+      section("website", ["news", "emagazine", "links", "quiz"]),
       section("administration", ["users", "settings"]),
     ].filter(Boolean);
   }
@@ -277,6 +282,7 @@ function buildNavigationFromRoles(roles, options = {}) {
         "entries",
         has("chef_transport_athletes") && "transport",
         "roadbook",
+        has("meeting_director") && "visaLetters",
         "physio",
         canSeeStatistics && "results",
       ]),
@@ -284,7 +290,7 @@ function buildNavigationFromRoles(roles, options = {}) {
       section("preprogram", ["u14", has("commission_athletes") && "nationalRaces", "businessRace", "celebrityRace"]),
       section("accessDay", ["accreditations", "vip", "cashDesk", "attendance", "emergencyExports"]),
       section("communication", ["calendar", "tasks", "partners", "press"]),
-      section("website", has("gestionnaire_site") ? ["news", "emagazine", "links"] : []),
+      section("website", has("gestionnaire_site") ? ["news", "emagazine", "links", "quiz"] : []),
     ].filter(Boolean);
   }
 
@@ -297,6 +303,8 @@ function buildNavigationFromRoles(roles, options = {}) {
     section("athletes", [
       canAccessEntries && "entries",
       has("chef_transport_athletes") && "transport",
+      // Lettres d'invitation (visa) : le meeting director les génère lui-même.
+      has("meeting_director") && "visaLetters",
       has("kine") && "physio",
       canSeeStatistics && "results",
     ]),

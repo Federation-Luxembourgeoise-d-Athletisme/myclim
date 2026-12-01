@@ -50,6 +50,101 @@ function cleanText(value) {
   return String(value || "").trim();
 }
 
+function cleanList(values) {
+  return [...new Set((Array.isArray(values) ? values : []).map(cleanText).filter(Boolean))];
+}
+
+// Badges des équipes organisation. « none » : pas de badge (les membres ne
+// sortent pas dans Accréditations).
+const DEFAULT_TEAM_BADGE_CATEGORY = "organisation";
+const NO_BADGE_CATEGORY = "none";
+
+// Une personne peut être dans plusieurs équipes (une ligne par équipe) : un
+// seul badge, retrouvé par son e-mail, sinon par prénom + nom.
+function organisationPersonKey(member = {}) {
+  const email = cleanText(member.email).toLowerCase();
+  return email ? `org:${email}` : `org:${normalizeKey(`${member.firstName} ${member.lastName}`)}`;
+}
+
+function teamBadgeLabel(team = {}) {
+  return cleanText(team.badgeLabel) || cleanText(team.name);
+}
+
+// Toutes les personnes de l'organisation qui ont un badge, une fois chacune.
+// Couleur : Organisation dès qu'une de ses équipes l'est, sinon celle de sa
+// première équipe avec badge. Libellé : le sien (colonne « Libellé badge »),
+// sinon celui de l'équipe où elle est cheffe, sinon de sa première équipe.
+// Zones : celles de toutes ses équipes, plus ses ajouts, moins ses retraits.
+function listOrganisationBadgeHolders(teams = [], zoneOrder = []) {
+  const byKey = new Map();
+  teams.forEach((team) => {
+    if (!team.badgeCategory || team.badgeCategory === NO_BADGE_CATEGORY) return;
+    (team.members || []).forEach((member) => {
+      const key = organisationPersonKey(member);
+      if (!key.replace("org:", "")) return;
+      const entry = byKey.get(key) || { key, firstName: member.firstName, lastName: member.lastName, email: "", entries: [] };
+      if (!entry.email && member.email) entry.email = member.email;
+      entry.entries.push({ team, member });
+      byKey.set(key, entry);
+    });
+  });
+  const rank = (zoneId) => {
+    const index = zoneOrder.indexOf(zoneId);
+    return index === -1 ? zoneOrder.length : index;
+  };
+  return [...byKey.values()].map((entry) => {
+    const teamsOfPerson = entry.entries.map(({ team }) => team);
+    const members = entry.entries.map(({ member }) => member);
+    const category = teamsOfPerson.some((team) => team.badgeCategory === "organisation") ? "organisation" : teamsOfPerson[0].badgeCategory;
+    const ownLabel = members.map((member) => member.role).find(Boolean);
+    const leadTeam = entry.entries.find(({ member }) => member.lead)?.team;
+    const defaultLabel = teamBadgeLabel(leadTeam || teamsOfPerson[0]);
+    const added = new Set(members.flatMap((member) => member.addZoneIds || []));
+    const removed = new Set(members.flatMap((member) => member.removeZoneIds || []));
+    const teamZones = new Set(teamsOfPerson.flatMap((team) => team.badgeZoneIds || []));
+    const zoneIds = [...new Set([...teamZones, ...added])].filter((zoneId) => !removed.has(zoneId)).sort((a, b) => rank(a) - rank(b));
+    return {
+      key: entry.key,
+      firstName: entry.firstName,
+      lastName: entry.lastName,
+      email: entry.email,
+      teamIds: teamsOfPerson.map((team) => team.id),
+      teamNames: teamsOfPerson.map((team) => team.name),
+      category,
+      label: ownLabel || defaultLabel,
+      defaultLabel,
+      hasOwnLabel: Boolean(ownLabel),
+      zoneIds,
+      teamZoneIds: [...teamZones],
+      volunteerLeadRoleIds: [...new Set(members.flatMap((member) => member.volunteerLeadRoleIds || []))],
+    };
+  });
+}
+
+// Chefs d'équipes bénévoles venus de l'organisation, par rôle bénévole.
+function listOrganisationVolunteerLeads(teams = []) {
+  const byRole = {};
+  const seen = new Set();
+  teams.forEach((team) =>
+    (team.members || []).forEach((member) => {
+      (member.volunteerLeadRoleIds || []).forEach((roleId) => {
+        const key = `${roleId}|${organisationPersonKey(member)}`;
+        if (seen.has(key)) return;
+        seen.add(key);
+        (byRole[roleId] ||= []).push({ teamId: team.id, teamName: team.name, memberId: member.id, firstName: member.firstName, lastName: member.lastName, email: member.email });
+      });
+    }),
+  );
+  return byRole;
+}
+
+// Badge déjà imprimé dont le libellé ou les zones ont changé depuis : à réimprimer.
+function hasBadgeChangedSincePrint(holder = {}, printedSnapshot = {}) {
+  const printedZones = [...(printedSnapshot.zoneIds || [])].sort().join("|");
+  const currentZones = [...(holder.zoneIds || [])].sort().join("|");
+  return cleanText(printedSnapshot.roleLabel) !== cleanText(holder.label) || printedZones !== currentZones;
+}
+
 const ORGANISATION_ACCESS = [
   { value: "none", label: "Pas de compte", role: "" },
   { value: "organisation", label: "Organisation", role: "organisation", help: "Son planning, ses échéances et ses décomptes" },
@@ -110,6 +205,12 @@ function normalizeMember(member = {}) {
     role: cleanText(member.role),
     size: cleanText(member.size).toUpperCase(),
     lead: Boolean(member.lead),
+    // Badge (Margot, 18/11/2026, maquette design/accreditation/maquette-equipes-orga-badges.html) :
+    // zones en plus / en moins pour cette personne seulement, et équipes
+    // bénévoles dont elle est cheffe sans être bénévole (ids des rôles bénévoles).
+    addZoneIds: cleanList(member.addZoneIds),
+    removeZoneIds: cleanList(member.removeZoneIds),
+    volunteerLeadRoleIds: cleanList(member.volunteerLeadRoleIds),
     // Sans choix explicite : un membre avec e-mail a un accès Organisation.
     access: ORGANISATION_ACCESS.some((option) => option.value === member.access) ? member.access : email ? "organisation" : "none",
   };
@@ -124,6 +225,11 @@ function normalizeOrganisationTeams(data = {}) {
       name: cleanText(team.name),
       description: cleanText(team.description),
       modules: normalizeModules(team.modules),
+      // Badge de l'équipe : catégorie (bande de couleur, « none » = pas de
+      // badge), libellé par défaut (vide = nom de l'équipe) et zones.
+      badgeCategory: cleanText(team.badgeCategory) || DEFAULT_TEAM_BADGE_CATEGORY,
+      badgeLabel: cleanText(team.badgeLabel),
+      badgeZoneIds: cleanList(team.badgeZoneIds),
       members: (Array.isArray(team.members) ? team.members : []).map(normalizeMember),
     }));
 }
@@ -134,6 +240,9 @@ function buildDefaultOrganisationTeams() {
     name,
     description: "",
     modules: id === "speakers" ? ["animation"] : [],
+    badgeCategory: DEFAULT_TEAM_BADGE_CATEGORY,
+    badgeLabel: "",
+    badgeZoneIds: [],
     members: [],
   }));
 }
@@ -250,6 +359,13 @@ function parsePastedMembers(text = "", existingMembers = []) {
 }
 
 export {
+  DEFAULT_TEAM_BADGE_CATEGORY,
+  NO_BADGE_CATEGORY,
+  hasBadgeChangedSincePrint,
+  listOrganisationBadgeHolders,
+  listOrganisationVolunteerLeads,
+  organisationPersonKey,
+  teamBadgeLabel,
   parsePastedMembers,
   ORGANISATION_ACCESS,
   ORGANISATION_MODULES,
