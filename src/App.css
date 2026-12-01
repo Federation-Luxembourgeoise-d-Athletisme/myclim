@@ -12627,3 +12627,17 @@ button.xc-card:hover { border-color: #9fb3c8; }
 .mdp-cateditor__palette { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0 6px 28px; }
 .mdp-cateditor__palette button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #cfd9e6; cursor: pointer; }
 .mdp-cateditor__palette button.is-on { box-shadow: 0 0 0 2px #13213a; }
+
+/* ── Planning : zoom et plein écran — 2026-12-01 ───── */
+.mdp-grid, .mdp-list { zoom: var(--mdp-zoom, 1); }
+.mdp-zoom { display: inline-flex; border: 1px solid #cfd9e6; border-radius: 6px; overflow: hidden; }
+.mdp-zoom button { border: 0; background: #fff; padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 600; color: #1a4aa1; cursor: pointer; min-width: 26px; font-variant-numeric: tabular-nums; }
+.mdp-zoom button + button { border-left: 1px solid #e3e8ef; }
+.mdp-zoom button:hover:not(:disabled) { background: #eef4fb; }
+.mdp-zoom button:disabled { color: #b9c6d4; cursor: default; }
+.mdp-btn:disabled { opacity: .5; cursor: default; }
+body.mdp-body--full { overflow: hidden; }
+.mdp-planning--full { position: fixed; inset: 0; z-index: 2000; background: #f4f6f9; padding: 10px 12px; overflow: auto; align-content: start; }
+.mdp-planning--full .mdp-gridwrap { max-height: calc(100vh - 150px); }
+.mdp-planning--full .mdp-listwrap { max-height: calc(100vh - 150px); }
+@media print { .mdp-zoom { display: none; } .mdp-planning--full { position: static; padding: 0; } .mdp-grid, .mdp-list { zoom: 1; } }
