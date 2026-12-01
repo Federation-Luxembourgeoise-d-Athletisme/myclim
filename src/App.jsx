@@ -23,6 +23,7 @@ import { SiteEvent } from "./site/site-event";
 import { SiteEmagazine, SiteEmagazineFrame } from "./site/site-emagazine";
 import { SiteStatistics } from "./site/site-statistics";
 import { SitePress } from "./site/site-press";
+import { SiteQuiz } from "./site/site-quiz";
 import { SitePartners } from "./site/site-partners";
 import { SiteSponsorship } from "./site/site-sponsorship";
 import { SiteNewsListPage, SiteNewsArticlePage } from "./site/site-news";
@@ -638,6 +639,7 @@ export default function App() {
             <Route path="/e-magazine" element={<SiteEmagazine />} />
             <Route path="/statistics" element={<SiteStatistics />} />
             <Route path="/press" element={<SitePress />} />
+            <Route path="/quiz" element={<SiteQuiz />} />
             <Route path="/partners" element={<SitePartners />} />
             <Route path="/become-a-partner" element={<SiteSponsorship />} />
             <Route path="/news" element={<SiteNewsListPage />} />
