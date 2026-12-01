@@ -2,14 +2,20 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 
 import {
-  buildProgrammeColumns,
+  applyBriefingSeries,
+  getActivityConflicts,
+  getActivityGroups,
   getColumnActivities,
+  getSeriesRows,
+  getTimelineForGroups,
   getTrackEntries,
-  getVolunteerColumns,
-  getVolunteerTimeline,
+  importLegacyDay,
   importLegacySunday,
+  isLegacyProgramme,
   layoutLanes,
+  moveActivityToDay,
   normalizeProgramme,
+  stackSeriesActivities,
 } from '../src/app/meeting-day-programme.js';
 
 const teams = [
@@ -17,49 +23,104 @@ const teams = [
   { id: 'hurdles', roleName: 'Hurdles', subRoles: [] },
 ];
 
-test('columns: general, teams (split into sub-roles when asked), then free columns', () => {
-  const programme = normalizeProgramme({
-    splitTeamIds: ['accueil'],
-    subRoleColumns: { accueil: ['Runner inside', 'billets'] },
-    extraColumns: [{ id: 'apex', name: 'Apex' }],
-  });
-  const keys = buildProgrammeColumns(teams, programme).map((column) => column.key);
-  assert.deepEqual(keys, ['general', 'sub:accueil:Billets', 'sub:accueil:Runner inside', 'team:hurdles', 'extra:apex']);
-  assert.deepEqual(buildProgrammeColumns(teams, normalizeProgramme({})).map((c) => c.key), ['general', 'team:accueil', 'team:hurdles']);
-});
+// Jour enregistré avant le 24/11/2026 : colonnes = équipes.
+const legacyDay = {
+  splitTeamIds: ['accueil'],
+  visibleOrgTeamIds: ['tv'],
+  extraColumns: [{ id: 'x1', name: 'Technique & installation' }],
+  activities: [
+    { id: 'g', title: 'Arrivée', start: '08:30', end: '09:00', columns: ['general'] },
+    { id: 'b', title: 'Briefing billets', start: '09:30', end: '10:00', columns: ['sub:accueil:Billets'] },
+    { id: 'm', title: 'MEAL', start: '12:00', end: '13:00', columns: ['org:tv', 'team:hurdles'] },
+    { id: 't', title: 'Test Intercoms', start: '15:00', end: '15:30', columns: ['extra:x1'] },
+  ],
+};
 
-test('an activity on a whole team shows in each of its sub-role columns', () => {
-  const programme = normalizeProgramme({
-    splitTeamIds: ['accueil'],
-    activities: [
-      { id: 'a', title: 'Mise en place', start: '13:00', end: '13:30', columns: ['team:accueil'] },
-      { id: 'b', title: 'Briefing billets', start: '09:30', end: '10:30', columns: ['sub:accueil:Billets'] },
+test('an old day is converted: one column per old column, with the groups it stood for', () => {
+  assert.ok(isLegacyProgramme(legacyDay));
+  const programme = normalizeProgramme(legacyDay, 'saturday');
+  assert.equal(programme.version, 2);
+  assert.deepEqual(
+    programme.columns.map((column) => [column.id, column.name, column.groups]),
+    [
+      ['col-general', 'Général', { all: ['vol', 'org'], ids: [], except: [] }],
+      ['col-sub-accueil-Billets', '', { all: [], ids: ['v:accueil/Billets'], except: [] }],
+      ['col-team-hurdles', '', { all: [], ids: ['v:hurdles'], except: [] }],
+      ['col-org-tv', '', { all: [], ids: ['o:tv'], except: [] }],
+      ['col-extra-x1', 'Technique & installation', null],
     ],
-  });
-  const [, billets] = buildProgrammeColumns(teams, programme);
-  assert.deepEqual(getColumnActivities(programme.activities, billets).map((a) => a.id), ['b', 'a']);
+  );
+  const meal = programme.activities.find((activity) => activity.id === 'm');
+  assert.equal(meal.column, 'col-org-tv');
+  assert.deepEqual(meal.groups, { all: [], ids: ['o:tv', 'v:hurdles'], except: [] });
+  assert.equal(programme.activities.find((activity) => activity.id === 'b').groups, null);
+  // Format 2 relu tel quel.
+  assert.deepEqual(normalizeProgramme(programme, 'saturday'), programme);
 });
 
-test('volunteers see the general column plus their team, or their own sub-role', () => {
-  const programme = normalizeProgramme({ splitTeamIds: ['accueil'], subRoleColumns: { accueil: ['Runner inside'] } });
-  const columns = buildProgrammeColumns(teams, programme);
-  const ticket = getVolunteerColumns(columns, ['Accueil & billetterie'], { 'Accueil & billetterie': 'billets' });
-  assert.deepEqual(ticket.map((c) => c.key), ['general', 'sub:accueil:Billets']);
-  const plain = getVolunteerColumns(columns, ['Accueil & billetterie'], { 'Accueil & billetterie': 'Bénévole' });
-  assert.deepEqual(plain.map((c) => c.key), ['general', 'sub:accueil:Billets', 'sub:accueil:Runner inside']);
-  assert.deepEqual(getVolunteerColumns(columns, ['hurdles']).map((c) => c.key), ['general', 'team:hurdles']);
+test('an activity takes its own groups, otherwise those of its column', () => {
+  const programme = normalizeProgramme(legacyDay, 'saturday');
+  const billets = programme.activities.find((activity) => activity.id === 'b');
+  assert.deepEqual(getActivityGroups(billets, programme.columns), { all: [], ids: ['v:accueil/Billets'], except: [] });
+  const test1 = programme.activities.find((activity) => activity.id === 't');
+  assert.equal(getActivityGroups(test1, programme.columns), null);
 });
 
-test('volunteer timeline is sorted, without duplicates, general activities flagged', () => {
-  const programme = normalizeProgramme({
-    activities: [
-      { id: 'g', title: 'Arrivée', start: '08:30', end: '09:00', columns: ['general'] },
-      { id: 'h', title: 'Briefing Hurdles', start: '12:00', end: '12:30', columns: ['team:hurdles', 'team:accueil'] },
+test('timeline of a post: everyone, its whole team, its own post; general flagged', () => {
+  const programme = normalizeProgramme(legacyDay, 'saturday');
+  assert.deepEqual(
+    getTimelineForGroups(programme, ['v:accueil', 'v:accueil/Billets']).map((a) => [a.id, a.general]),
+    [['g', true], ['b', false]],
+  );
+  assert.deepEqual(getTimelineForGroups(programme, ['o:tv']).map((a) => a.id), ['g', 'm']);
+  // Une colonne sans groupe n'est vue par personne.
+  assert.ok(!getTimelineForGroups(programme, ['v:hurdles']).some((a) => a.id === 't'));
+});
+
+test('group briefings: one activity per ticked group, replaced when the series is saved again', () => {
+  let programme = normalizeProgramme({ version: 2, columns: [{ id: 'c-brief', name: 'Briefings' }], activities: [] });
+  let n = 0;
+  const makeId = () => `id${++n}`;
+  const rows = [
+    { groupId: 'v:accueil', name: 'Accueil & billetterie', on: true, start: '09:15', duration: 15, place: 'Billetterie', owner: 'Ana' },
+    { groupId: 'v:hurdles', name: 'Hurdles', on: true, start: '09:15', duration: 20, place: 'Piste (R-1)', owner: 'Ben' },
+    { groupId: 'o:tv', name: 'TV', on: false, start: '09:15', duration: 15, place: '', owner: '' },
+  ];
+  programme = applyBriefingSeries(programme, { seriesId: 's1', columnId: 'c-brief', rows, makeId });
+  assert.deepEqual(
+    programme.activities.map((a) => [a.title, a.start, a.end, a.owner, a.groups.ids[0]]),
+    [
+      ['Briefing Accueil & billetterie', '09:15', '09:30', 'Ana', 'v:accueil'],
+      ['Briefing Hurdles', '09:15', '09:35', 'Ben', 'v:hurdles'],
     ],
-  });
-  const columns = buildProgrammeColumns(teams, programme);
-  const timeline = getVolunteerTimeline(programme.activities, getVolunteerColumns(columns, ['Hurdles', 'Accueil & billetterie']));
-  assert.deepEqual(timeline.map((a) => [a.id, a.general]), [['g', true], ['h', false]]);
+  );
+  assert.deepEqual(getSeriesRows(programme, 's1').map((row) => [row.groupId, row.duration]), [['v:accueil', 15], ['v:hurdles', 20]]);
+  programme = applyBriefingSeries(programme, { seriesId: 's1', columnId: 'c-brief', rows: [{ ...rows[0], start: '10:00' }], makeId });
+  assert.deepEqual(programme.activities.map((a) => a.start), ['10:00']);
+  assert.deepEqual(getTimelineForGroups(programme, ['v:hurdles']), []);
+});
+
+test('series briefings at the same time are stacked into one block', () => {
+  const activities = [
+    { id: 'a', seriesId: 's', start: '09:15', end: '09:30', column: 'c', category: 'briefing' },
+    { id: 'b', seriesId: 's', start: '09:15', end: '09:45', column: 'c', category: 'briefing' },
+    { id: 'c', seriesId: 's', start: '10:00', end: '10:15', column: 'c', category: 'briefing' },
+    { id: 'd', seriesId: '', start: '09:15', end: '09:30', column: 'c', category: 'other' },
+  ];
+  const result = stackSeriesActivities(activities);
+  const stack = result.find((item) => item.stack);
+  assert.deepEqual(stack.members.map((m) => m.id), ['a', 'b']);
+  assert.equal(stack.end, '09:45');
+  assert.deepEqual(result.filter((item) => !item.stack).map((item) => item.id), ['c', 'd']);
+});
+
+test('conflicts: same owner at the same time, same place for two briefings', () => {
+  const base = { allDay: false, note: '', people: '' };
+  const a = { ...base, id: 'a', start: '09:00', end: '09:30', owner: 'Margot', place: 'Amphithéâtre', category: 'briefing' };
+  const b = { ...base, id: 'b', start: '09:15', end: '09:45', owner: 'margot ', place: 'Hall', category: 'briefing' };
+  const c = { ...base, id: 'c', start: '09:15', end: '09:45', owner: 'Ana', place: 'Amphithéâtre', category: 'briefing' };
+  const d = { ...base, id: 'd', start: '09:30', end: '10:00', owner: 'Margot', place: 'Amphithéâtre', category: 'briefing' };
+  assert.deepEqual(getActivityConflicts(a, [a, b, c, d]).map((i) => [i.kind, i.other.id]), [['owner', 'b'], ['place', 'c']]);
 });
 
 test('overlapping activities get separate lanes', () => {
@@ -72,6 +133,15 @@ test('overlapping activities get separate lanes', () => {
   assert.deepEqual([laneById.get('a'), laneById.get('b'), laneById.get('c')], [0, 1, 0]);
 });
 
+test('column activities are sorted by start', () => {
+  const activities = [
+    { id: 'b', column: 'c1', start: '10:00', title: 'B' },
+    { id: 'a', column: 'c1', start: '09:00', title: 'A' },
+    { id: 'x', column: 'c2', start: '08:00', title: 'X' },
+  ];
+  assert.deepEqual(getColumnActivities(activities, { id: 'c1' }).map((a) => a.id), ['a', 'b']);
+});
+
 test('track entries come from the edition timetable, headers skipped', () => {
   const entries = getTrackEntries([
     { type: 'header', label: 'PRE-PROGRAM' },
@@ -81,7 +151,7 @@ test('track entries come from the edition timetable, headers skipped', () => {
   assert.deepEqual(entries, [{ time: '13:30', label: 'U12 60m' }, { time: '16:10', label: 'W 60m Heat 1' }]);
 });
 
-test('last year import maps teams, entrance sub-roles, free columns and general', () => {
+test('last year Sunday import maps teams, entrance posts, free columns and everyone', () => {
   const legacy = {
     columns: [
       { id: 'c1', name: 'Briefings' },
@@ -96,16 +166,30 @@ test('last year import maps teams, entrance sub-roles, free columns and general'
       { title: 'Briefing Hurdles', start: '12:00', end: '12:30', cols: ['c4', 'c5'] },
     ],
   };
-  const programme = importLegacySunday(legacy, teams);
-  assert.deepEqual(programme.splitTeamIds, ['accueil']);
-  assert.deepEqual(programme.subRoleColumns.accueil, ['Billets', 'Runner inside']);
-  assert.deepEqual(programme.extraColumns.map((c) => c.name), ['Briefings', 'Blocks']);
-  assert.deepEqual(programme.activities.map((a) => a.columns), [
-    ['general'],
-    ['sub:accueil:Billets'],
-    ['team:hurdles', 'extra:legacy-4'],
-  ]);
+  const programme = normalizeProgramme(importLegacySunday(legacy, teams), 'sunday');
+  const name = (id) => programme.columns.find((c) => c.id === id)?.name;
+  assert.deepEqual(programme.activities.map((a) => a.column), ['col-general', 'col-sub-accueil-Billets', 'col-team-hurdles']);
   assert.equal(programme.activities[1].category, 'briefing');
+  assert.equal(name('col-extra-legacy-0'), 'Briefings');
+  // Posée sur Hurdles + Blocks (colonne libre, sans groupe) : reste pour Hurdles.
+  assert.deepEqual(programme.activities[2].groups, { all: [], ids: ['v:hurdles'], except: [] });
+});
+
+test('Saturday import: a column named like a team is assigned to it, the rest stays a plain column', () => {
+  const legacy = {
+    saturday: {
+      columns: [{ id: 'k1', name: 'Technical & Installation' }, { id: 'k2', name: 'TV' }],
+      activities: [
+        { title: 'Set Up Intercoms APEX', start: '10:00', end: '11:00', cols: ['k1'] },
+        { title: 'Briefing TV', start: '13:00', end: '14:00', cols: ['k2'] },
+      ],
+    },
+  };
+  const programme = importLegacyDay('saturday', legacy, teams, [{ id: 'tv', name: 'TV' }]);
+  assert.deepEqual(programme.columns.map((c) => [c.name, c.groups]), [
+    ['', { all: [], ids: ['o:tv'], except: [] }],
+    ['Technical & Installation', null],
+  ]);
 });
 
 test('getPlanningDayDate accepts the Firestore Timestamp saved by Site web › Édition', async () => {
@@ -119,75 +203,25 @@ test('getPlanningDayDate accepts the Firestore Timestamp saved by Site web › �
   assert.equal(friday.getDate(), 15);
 });
 
-test('suggestColumnMatch links a free column to the closest team, or nothing', async () => {
-  const { getColumnMatchTargets, suggestColumnMatch, normalizeProgramme } = await import('../src/app/meeting-day-programme.js');
-  const teams = [
-    { id: 't1', roleName: 'Porte-paniers' },
-    { id: 't2', roleName: 'Haies & blocs', subRoles: ['Hurdles', 'Blocks'] },
-    { id: 't3', roleName: 'Transport athlètes' },
-  ];
-  const orgTeams = [{ id: 'o1', name: 'Officials' }];
-  const targets = getColumnMatchTargets(teams, normalizeProgramme(), orgTeams);
-  assert.equal(suggestColumnMatch('Porte panier', targets), 'team:t1');
-  assert.equal(suggestColumnMatch('Hurdles', targets), 'sub:t2:Hurdles');
-  assert.equal(suggestColumnMatch('Transport', targets), 'team:t3');
-  assert.equal(suggestColumnMatch('Officials', targets), 'org:o1');
-  assert.equal(suggestColumnMatch('Patator', targets), '');
+test('moveActivityToDay moves the activity and copies its column when missing', () => {
+  const source = normalizeProgramme(legacyDay, 'saturday');
+  const target = normalizeProgramme({ version: 2, columns: [], activities: [] }, 'sunday');
+  const moved = moveActivityToDay(source, target, 't');
+  assert.ok(!moved.source.activities.some((a) => a.id === 't'));
+  assert.deepEqual(moved.target.activities.map((a) => [a.id, a.column]), [['t', 'col-extra-x1']]);
+  assert.deepEqual(moved.target.columns.map((c) => c.name), ['Technique & installation']);
 });
 
-test('mergeExtraColumn moves the activities and shows the target column', async () => {
-  const { mergeExtraColumn, normalizeProgramme } = await import('../src/app/meeting-day-programme.js');
-  const programme = normalizeProgramme({
-    hiddenTeamIds: ['t2'],
-    extraColumns: [{ id: 'x1', name: 'Hurdles' }, { id: 'x2', name: 'Patator' }],
-    activities: [
-      { id: 'a1', title: 'Mise en place', start: '09:00', end: '10:00', columns: ['extra:x1', 'team:t1'] },
-      { id: 'a2', title: 'Briefing', start: '10:00', end: '10:30', columns: ['extra:x1', 'sub:t2:Hurdles'] },
-      { id: 'a3', title: 'Patator', start: '11:00', end: '12:00', columns: ['extra:x2'] },
-    ],
-  });
-  const next = mergeExtraColumn(programme, 'x1', 'sub:t2:Hurdles');
-  assert.deepEqual(next.extraColumns.map((column) => column.id), ['x2']);
-  assert.deepEqual(next.activities.find((a) => a.id === 'a1').columns.sort(), ['sub:t2:Hurdles', 'team:t1']);
-  assert.deepEqual(next.activities.find((a) => a.id === 'a2').columns, ['sub:t2:Hurdles']);
-  assert.deepEqual(next.activities.find((a) => a.id === 'a3').columns, ['extra:x2']);
-  assert.ok(!next.hiddenTeamIds.includes('t2'));
-  assert.ok(next.splitTeamIds.includes('t2'));
-  const org = mergeExtraColumn(programme, 'x2', 'org:o1');
-  assert.ok(org.visibleOrgTeamIds.includes('o1'));
-});
-
-test('getColumnSuggestion prefers the sub-role sharing most words, and flags weak guesses', async () => {
-  const { getColumnMatchTargets, getColumnSuggestion, normalizeProgramme } = await import('../src/app/meeting-day-programme.js');
-  const teams = [
-    { id: 'tr', roleName: 'Transport', subRoles: ['runner'] },
-    { id: 'en', roleName: 'Entrance', subRoles: ['runner', 'desk'] },
-    { id: 'yr', roleName: 'Young reporter' },
-  ];
-  const targets = getColumnMatchTargets(teams, normalizeProgramme(), []);
-  assert.deepEqual(getColumnSuggestion('Entrance – Runner inside', targets), { key: 'sub:en:runner', strong: true });
-  assert.deepEqual(getColumnSuggestion('Entrance – Billets', targets), { key: 'team:en', strong: false });
-  assert.deepEqual(getColumnSuggestion('Young Volunteer', targets), { key: 'team:yr', strong: false });
-});
-
-test('moveActivityToDay moves the activity with its free column and shows its teams', async () => {
-  const { moveActivityToDay, normalizeProgramme } = await import('../src/app/meeting-day-programme.js');
-  const source = normalizeProgramme({
-    subRoleColumns: { t2: ['Billets'] },
-    extraColumns: [{ id: 'x1', name: 'Briefings' }],
-    activities: [
-      { id: 'a1', title: 'Briefing', start: '09:00', end: '09:30', columns: ['extra:x1', 'sub:t2:Billets', 'org:o1'] },
-      { id: 'a2', title: 'Repas', start: '12:00', end: '13:00', columns: ['general'] },
-    ],
-  }, 'sunday');
-  const target = normalizeProgramme({ hiddenTeamIds: ['t2'] }, 'saturday');
-  const moved = moveActivityToDay(source, target, 'a1');
-  assert.deepEqual(moved.source.activities.map((a) => a.id), ['a2']);
-  assert.deepEqual(moved.target.activities.map((a) => a.id), ['a1']);
-  assert.deepEqual(moved.target.extraColumns, [{ id: 'x1', name: 'Briefings' }]);
-  assert.ok(!moved.target.hiddenTeamIds.includes('t2'));
-  assert.ok(moved.target.splitTeamIds.includes('t2'));
-  assert.deepEqual(moved.target.subRoleColumns.t2, ['Billets']);
-  assert.ok(moved.target.visibleOrgTeamIds.includes('o1'));
-  assert.equal(moved.source.extraColumns.length, 1);
+test('categories: own names and colours, "Autre" always kept, unknown or deleted ones shown as Autre', async () => {
+  const { getCategory, lightBackground, normalizeCategories, PROGRAMME_CATEGORIES } = await import('../src/app/meeting-day-programme.js');
+  assert.equal(normalizeCategories(null), PROGRAMME_CATEGORIES);
+  const categories = normalizeCategories({ categories: [{ value: 'cat-1', label: 'Accueil public', color: '#2e9a5a' }, { value: 'bad', label: '' }] });
+  assert.deepEqual(categories.map((c) => c.value), ['cat-1', 'other']);
+  assert.equal(categories[0].border, '#2e9a5a');
+  assert.equal(categories[0].background, lightBackground('#2e9a5a'));
+  assert.equal(getCategory('cat-1', categories).label, 'Accueil public');
+  assert.equal(getCategory('briefing', categories).value, 'other');
+  // Une activité garde sa catégorie personnalisée à l'enregistrement.
+  const programme = normalizeProgramme({ version: 2, columns: [{ id: 'c' }], activities: [{ id: 'a', title: 'x', start: '09:00', end: '09:30', column: 'c', category: 'cat-1' }] });
+  assert.equal(programme.activities[0].category, 'cat-1');
 });

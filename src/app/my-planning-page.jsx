@@ -2,8 +2,9 @@ import { useMemo, useState } from "react";
 import { useAuth } from "../context/auth-context";
 import { useSiteEditionYear } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
-import { useAllDayProgrammes } from "./meeting-day-programme-hooks";
-import { PLANNING_DAYS, getCategory, getOrganisationTimeline, getPlanningDayDate } from "./meeting-day-programme";
+import { useAllDayProgrammes, usePlanningCategories } from "./meeting-day-programme-hooks";
+import { PLANNING_DAYS, getActivityGroups, getCategory, getPlanningDayDate, getTimelineForGroups } from "./meeting-day-programme";
+import { assignmentIncludes, orgGroupId } from "./planning-groups";
 import { useMyOrganisationTeams } from "./organisation-hooks";
 import { useLanguage } from "./language-context";
 import { useTr } from "./use-tr";
@@ -41,6 +42,7 @@ export function MyPlanningPage() {
   const year = siteEditionYear || editions[0]?.year || null;
   const edition = editions.find((item) => Number(item.year || item.id) === Number(year)) || null;
   const allDays = useAllDayProgrammes(year);
+  const categories = usePlanningCategories(year);
   const [teamFilter, setTeamFilter] = useState("");
 
   const shownTeams = useMemo(() => myTeams.filter((team) => !teamFilter || team.id === teamFilter), [myTeams, teamFilter]);
@@ -49,8 +51,15 @@ export function MyPlanningPage() {
       PLANNING_DAYS.map((day) => {
         const entry = allDays[day.key];
         if (!entry?.exists || !entry.programme) return null;
-        const timeline = getOrganisationTimeline(entry.programme.activities, shownTeams);
-        return timeline.length ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline } : null;
+        // Activités assignées à ses équipes (directement ou par leur colonne) ;
+        // un jour n'apparaît que si une de ses équipes y a quelque chose à elle.
+        const timeline = getTimelineForGroups(entry.programme, shownTeams.map((team) => orgGroupId(team.id))).map((activity) => ({
+          ...activity,
+          teams: shownTeams
+            .filter((team) => assignmentIncludes(getActivityGroups(activity, entry.programme.columns), orgGroupId(team.id)))
+            .map((team) => team.name),
+        }));
+        return timeline.some((activity) => !activity.general) ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline } : null;
       }).filter(Boolean),
     [allDays, shownTeams, edition],
   );
@@ -113,7 +122,7 @@ export function MyPlanningPage() {
           <h3>{formatDay(day, date, language)}</h3>
           <div className="mdp-timeline">
             {timeline.map((activity) => {
-              const category = getCategory(activity.category);
+              const category = getCategory(activity.category, categories);
               return (
                 <div key={activity.id} className="mdp-timeline__row">
                   <span className="mdp-timeline__time">{activity.allDay ? tr("Journée", "All day") : `${activity.start} – ${activity.end}`}</span>

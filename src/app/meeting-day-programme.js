@@ -1,32 +1,33 @@
-// Programme du dimanche (Équipes & affectations › Programme du dimanche) :
-// règles pures, sans Firebase, testées dans tests/meeting-day-programme.test.js.
+// Planning (Équipes & affectations › Planning) : règles pures, sans Firebase,
+// testées dans tests/meeting-day-programme.test.js.
 //
-// Décisions de Margot (09/11/2026, maquette design/programme) :
-//  - grille de 8:00 à 20:00 par 15 min ; une colonne « Programme piste » en
-//    lecture, reprise du timetable de l'édition (pré-programme compris) ;
-//  - une colonne « Général » (arrivée, repas…) vue par tout le monde ;
-//  - une colonne par équipe bénévole, ou une par sous-rôle quand l'équipe est
-//    « détaillée » (Accueil & billetterie : billets, runner inside…) ;
-//  - des colonnes libres hors bénévoles (Apex, TV, Officials, Speakers…) ;
-//  - une activité = bloc début/fin, catégorie, lieu, responsable, note, et
-//    une ou plusieurs colonnes ;
-//  - bénévoles et chefs d'équipe voient leur équipe + le Général.
+// Décisions de Margot :
+//  - 09/11/2026 : un onglet par jour de la CLIM Week (lundi → lundi), en
+//    grille de 8:00 à 20:00 par 15 min ou en liste ; le dimanche a une colonne
+//    « Programme piste » en lecture (timetable de l'édition) ;
+//  - 24/11/2026 (maquette design/planning/maquette-planning-groupes.html) :
+//    une COLONNE N'EST PLUS UNE ÉQUIPE. C'est un rangement de la grille (lieu,
+//    chantier). On assigne des groupes (équipes bénévoles, postes, équipes de
+//    l'organisation, voir planning-groups.js) à une colonne — groupes par
+//    défaut de ses activités — ou à une activité. Une activité a un
+//    responsable ; les briefings par groupe sont créés en série.
 //
-// Document Firestore : meetingDayProgrammes/{année}-{jour}
-//   { mode, splitTeamIds, subRoleColumns: { [teamId]: [noms] }, extraColumns: [{ id, name }],
-//     hiddenTeamIds, visibleOrgTeamIds, activities }
-//
-// Extension du 09/11/2026 (Planning) : un onglet par jour de la CLIM Week
-// (lundi → lundi, vendredi/samedi/dimanche compris), chaque jour en grille
-// ou en liste ; les équipes de l'organisation (organisation-teams.js) sont
-// des colonnes au même titre que les équipes bénévoles ; une activité peut
-// porter un effectif / des personnes (« LUNEX (2) ») et être « toute la journée ».
+// Document Firestore (version 2) : meetingDayProgrammes/{année}-{jour}
+//   { version: 2, mode, columns: [{ id, name, groups }],
+//     activities: [{ id, title, start, end, category, place, owner, note,
+//                    people, allDay, column, groups, seriesId }] }
+// Les jours enregistrés avant (colonnes = équipes : general, team:…, sub:…,
+// org:…, extra:…) sont convertis à la lecture (migrateLegacyProgramme) et
+// réenregistrés au format 2 à la première modification.
 
 import { editionDateYmd } from "./meeting-edition-utils.js";
+import { EVERYONE, assignmentIncludesAny, normalizeAssignment, orgGroupId, volunteerGroupId } from "./planning-groups.js";
 
 const PROGRAMME_START = 8 * 60;
 const PROGRAMME_END = 20 * 60;
 const PROGRAMME_STEP = 15;
+const PROGRAMME_VERSION = 2;
+// Clé de l'ancienne colonne « Général » (planning d'avant le 24/11/2026).
 const GENERAL_COLUMN_KEY = "general";
 
 // Jours du planning, par rapport au dimanche du meeting (jour 0).
@@ -56,6 +57,10 @@ function getPlanningDayDate(meetingDate, dayKey) {
   return date;
 }
 
+// Catégories = couleurs des activités (et filtre de la grille). Margot
+// (25/11/2026) : modifiables (nom, couleur, ajout, suppression), une liste
+// par édition dans meetingDayProgrammes/{année}-categories ; ces 7 sont la
+// liste de départ. « other » existe toujours (repli d'une catégorie supprimée).
 const PROGRAMME_CATEGORIES = [
   { value: "briefing", label: "Briefing", background: "#e3edfb", border: "#3c6fd1" },
   { value: "accred", label: "Accréditation & t-shirts", background: "#efe6fb", border: "#8a56d6" },
@@ -65,6 +70,39 @@ const PROGRAMME_CATEGORIES = [
   { value: "meal", label: "Repas", background: "#eaf6f6", border: "#2f9a9a" },
   { value: "other", label: "Autre", background: "#eef1f5", border: "#8391a3" },
 ];
+
+// Couleurs proposées dans l'éditeur de catégories (pas de sélecteur de
+// couleur du système : il ne s'ouvre pas toujours dans le navigateur de l'app).
+const CATEGORY_PALETTE = [
+  "#3c6fd1", "#1a4aa1", "#8a56d6", "#c2448f", "#c8314a", "#e30613",
+  "#d99a1e", "#b8860b", "#2e9a5a", "#2f9a9a", "#0ea5e9", "#5b6b7c", "#8391a3", "#13213a",
+];
+
+// Fond clair d'une activité : la couleur mélangée à 85 % de blanc.
+function lightBackground(hex) {
+  const match = String(hex || "").match(/^#?([0-9a-f]{6})$/i);
+  if (!match) return "#eef1f5";
+  const value = parseInt(match[1], 16);
+  const mix = (channel) => Math.round(channel + (255 - channel) * 0.85);
+  const r = mix((value >> 16) & 255);
+  const g = mix((value >> 8) & 255);
+  const b = mix(value & 255);
+  return `#${[r, g, b].map((channel) => channel.toString(16).padStart(2, "0")).join("")}`;
+}
+
+function normalizeCategories(raw) {
+  const list = Array.isArray(raw?.categories) ? raw.categories : Array.isArray(raw) ? raw : null;
+  if (!list) return PROGRAMME_CATEGORIES;
+  const seen = new Set();
+  const categories = list
+    .filter((category) => category?.value && String(category.label || "").trim() && !seen.has(String(category.value)) && seen.add(String(category.value)))
+    .map((category) => {
+      const border = /^#[0-9a-f]{6}$/i.test(String(category.color || category.border || "")) ? String(category.color || category.border) : "#8391a3";
+      return { value: String(category.value), label: String(category.label).trim(), border, background: lightBackground(border) };
+    });
+  if (!categories.some((category) => category.value === "other")) categories.push(PROGRAMME_CATEGORIES.at(-1));
+  return categories;
+}
 
 // Lieux de la Coque (plans du lieu) ; le champ accepte aussi du texte libre.
 const COQUE_PLACES = [
@@ -111,8 +149,18 @@ function getProgrammeTimeOptions() {
   return options;
 }
 
-function getCategory(value) {
-  return PROGRAMME_CATEGORIES.find((category) => category.value === value) || PROGRAMME_CATEGORIES.at(-1);
+// categories : la liste de l'édition (normalizeCategories) ; une catégorie
+// inconnue ou supprimée s'affiche comme « Autre ».
+function getCategory(value, categories = PROGRAMME_CATEGORIES) {
+  return (
+    categories.find((category) => category.value === value) ||
+    categories.find((category) => category.value === "other") ||
+    PROGRAMME_CATEGORIES.at(-1)
+  );
+}
+
+function cleanCategoryValue(value) {
+  return String(value || "").trim() || "other";
 }
 
 function cleanNames(values) {
@@ -127,7 +175,10 @@ function cleanNames(values) {
     });
 }
 
-function normalizeProgramme(data = {}, dayKey = "sunday") {
+// ─── Ancien format (colonnes = équipes) ─────────────────────────────────────
+// Encore produit par l'import de l'an dernier, puis converti.
+
+function normalizeLegacyProgramme(data = {}, dayKey = "sunday") {
   const subRoleColumns = {};
   Object.entries(data?.subRoleColumns && typeof data.subRoleColumns === "object" ? data.subRoleColumns : {}).forEach(
     ([teamId, names]) => {
@@ -150,7 +201,7 @@ function normalizeProgramme(data = {}, dayKey = "sunday") {
         title: String(activity.title || ""),
         start: toTimeLabel(toMinutes(activity.start)),
         end: toTimeLabel(toMinutes(activity.end)),
-        category: getCategory(activity.category).value,
+        category: cleanCategoryValue(activity.category),
         place: String(activity.place || ""),
         owner: String(activity.owner || ""),
         note: String(activity.note || ""),
@@ -173,31 +224,177 @@ function subRoleColumnKey(teamId, subRole) {
   return `sub:${teamId}:${subRole}`;
 }
 
-function getTeamSubRoleNames(team, programme) {
-  return cleanNames([...(team?.subRoles || []), ...(programme.subRoleColumns[team?.id] || [])]);
+// Groupes d'une ancienne colonne d'après sa clé (sans avoir besoin des équipes).
+function legacyKeyGroups(key) {
+  if (key === GENERAL_COLUMN_KEY) return { ...EVERYONE };
+  const [kind, id, ...rest] = String(key).split(":");
+  if (kind === "team" && id) return { all: [], ids: [volunteerGroupId(id)], except: [] };
+  if (kind === "sub" && id && rest.length) return { all: [], ids: [volunteerGroupId(id, rest.join(":"))], except: [] };
+  if (kind === "org" && id) return { all: [], ids: [orgGroupId(id)], except: [] };
+  return null;
 }
 
-// Colonnes affichées : Général, puis chaque équipe bénévole (ou ses
-// sous-rôles quand elle est détaillée) sauf celles masquées ce jour-là, puis
-// les équipes de l'organisation affichées ce jour-là, puis les colonnes libres.
-// { all: true } ignore le masquage (liste des colonnes dans le panneau).
-function buildProgrammeColumns(teams = [], programme = normalizeProgramme(), orgTeams = [], options = {}) {
-  const columns = [{ key: GENERAL_COLUMN_KEY, kind: "general", name: "Général · tout le monde" }];
-  teams.filter((team) => options.all || !programme.hiddenTeamIds.includes(team.id)).forEach((team) => {
-    const subRoles = getTeamSubRoleNames(team, programme);
-    if (programme.splitTeamIds.includes(team.id) && subRoles.length) {
-      subRoles.forEach((subRole) =>
-        columns.push({ key: subRoleColumnKey(team.id, subRole), kind: "subrole", name: subRole, teamId: team.id, teamName: team.roleName }),
-      );
-    } else {
-      columns.push({ key: teamColumnKey(team.id), kind: "team", name: team.roleName, teamId: team.id, teamName: team.roleName });
-    }
+function legacyColumnId(key) {
+  return `col-${String(key).replace(/[^a-zA-Z0-9]+/g, "-")}`;
+}
+
+function mergeAssignments(list) {
+  const items = list.map(normalizeAssignment).filter(Boolean);
+  if (!items.length) return null;
+  const all = [...new Set(items.flatMap((item) => item.all))];
+  return normalizeAssignment({
+    all,
+    ids: [...new Set(items.flatMap((item) => item.ids))],
+    // Une équipe exclue d'une famille ne l'est plus si une autre colonne la visait.
+    except: [...new Set(items.flatMap((item) => item.except))].filter((id) => !items.some((item) => item.ids.includes(id))),
   });
-  orgTeams
-    .filter((team) => options.all || programme.visibleOrgTeamIds.includes(team.id))
-    .forEach((team) => columns.push({ key: orgColumnKey(team.id), kind: "org", name: team.name, orgTeamId: team.id }));
-  programme.extraColumns.forEach((column) => columns.push({ key: `extra:${column.id}`, kind: "extra", name: column.name, extraId: column.id }));
-  return columns;
+}
+
+// Ancien jour → format 2. Une colonne par ancienne colonne utilisée ou
+// affichée, du même nom (« » pour une équipe : son nom vient du catalogue à
+// l'affichage), avec les groupes qu'elle représentait. Une activité posée
+// sur plusieurs colonnes va dans la première et reçoit les groupes de toutes.
+function migrateLegacyProgramme(data = {}, dayKey = "sunday") {
+  const legacy = normalizeLegacyProgramme(data, dayKey);
+  const keys = [];
+  const addKey = (key) => {
+    if (key && !keys.includes(key)) keys.push(key);
+  };
+  legacy.activities.forEach((activity) => activity.columns.forEach(addKey));
+  legacy.visibleOrgTeamIds.forEach((id) => addKey(orgColumnKey(id)));
+  legacy.extraColumns.forEach((column) => addKey(`extra:${column.id}`));
+  const rank = (key) => (key === GENERAL_COLUMN_KEY ? 0 : key.startsWith("team:") || key.startsWith("sub:") ? 1 : key.startsWith("org:") ? 2 : 3);
+  keys.sort((left, right) => rank(left) - rank(right));
+  const extraName = new Map(legacy.extraColumns.map((column) => [`extra:${column.id}`, column.name]));
+  const columns = keys.map((key) => ({
+    id: legacyColumnId(key),
+    name: key === GENERAL_COLUMN_KEY ? "Général" : extraName.get(key) || "",
+    groups: legacyKeyGroups(key),
+  }));
+  const activities = legacy.activities.map((activity) => {
+    const own = activity.columns.filter((key) => keys.includes(key));
+    return {
+      id: activity.id,
+      title: activity.title,
+      start: activity.start,
+      end: activity.end,
+      category: activity.category,
+      place: activity.place,
+      owner: activity.owner,
+      note: activity.note,
+      people: activity.people,
+      allDay: activity.allDay,
+      column: own.length ? legacyColumnId(own[0]) : "",
+      groups: own.length > 1 ? mergeAssignments(own.map(legacyKeyGroups)) : null,
+      seriesId: "",
+    };
+  });
+  return finalizeProgramme({ mode: legacy.mode, columns, activities }, dayKey);
+}
+
+// ─── Format 2 ───────────────────────────────────────────────────────────────
+
+function finalizeProgramme(data, dayKey) {
+  const seen = new Set();
+  const columns = (Array.isArray(data?.columns) ? data.columns : [])
+    .filter((column) => column?.id && !seen.has(String(column.id)) && seen.add(String(column.id)))
+    .map((column) => ({ id: String(column.id), name: String(column.name || "").trim(), groups: normalizeAssignment(column.groups) }));
+  const columnIds = new Set(columns.map((column) => column.id));
+  const activities = (Array.isArray(data?.activities) ? data.activities : [])
+    .filter((activity) => activity?.id && toMinutes(activity.start) !== null && toMinutes(activity.end) !== null)
+    .map((activity) => ({
+      id: String(activity.id),
+      title: String(activity.title || ""),
+      start: toTimeLabel(toMinutes(activity.start)),
+      end: toTimeLabel(toMinutes(activity.end)),
+      category: cleanCategoryValue(activity.category),
+      place: String(activity.place || ""),
+      owner: String(activity.owner || ""),
+      note: String(activity.note || ""),
+      people: String(activity.people || ""),
+      allDay: Boolean(activity.allDay),
+      column: String(activity.column || ""),
+      groups: normalizeAssignment(activity.groups),
+      seriesId: String(activity.seriesId || ""),
+    }));
+  // Une activité sans colonne connue (colonne supprimée) va dans la première.
+  if (activities.some((activity) => !columnIds.has(activity.column))) {
+    if (!columns.length) columns.push({ id: "col-general", name: "Général", groups: { ...EVERYONE } });
+    activities.forEach((activity) => {
+      if (!columnIds.has(activity.column)) activity.column = columns[0].id;
+    });
+  }
+  return {
+    version: PROGRAMME_VERSION,
+    mode: data?.mode === "list" || data?.mode === "grid" ? data.mode : getPlanningDay(dayKey).defaultMode,
+    columns,
+    activities,
+  };
+}
+
+function isLegacyProgramme(data = {}) {
+  return Number(data?.version) !== PROGRAMME_VERSION && (Array.isArray(data?.activities) || Array.isArray(data?.extraColumns));
+}
+
+function normalizeProgramme(data = {}, dayKey = "sunday") {
+  return isLegacyProgramme(data) ? migrateLegacyProgramme(data, dayKey) : finalizeProgramme(data, dayKey);
+}
+
+// Groupes qui voient une activité : les siens, sinon ceux de sa colonne.
+function getActivityGroups(activity, columns = []) {
+  if (activity?.groups) return activity.groups;
+  return columns.find((column) => column.id === activity?.column)?.groups || null;
+}
+
+function isForEveryoneOfAFamily(assignment) {
+  return Boolean(normalizeAssignment(assignment)?.all.length);
+}
+
+// Activités d'un jour vues par une personne (Mon planning, Voir comme) :
+// celles assignées à un de ses groupes, directement ou par leur colonne.
+// `general` marque ce qui vise toute une famille (bordure pointillée).
+function getTimelineForGroups(programme, groupIds = []) {
+  if (!programme || !groupIds.length) return [];
+  return programme.activities
+    .map((activity) => ({ activity, groups: getActivityGroups(activity, programme.columns) }))
+    .filter(({ groups }) => assignmentIncludesAny(groups, groupIds))
+    .map(({ activity, groups }) => ({ ...activity, general: isForEveryoneOfAFamily(groups) }))
+    .sort((left, right) => Number(right.allDay) - Number(left.allDay) || toMinutes(left.start) - toMinutes(right.start) || left.title.localeCompare(right.title, "fr"));
+}
+
+function getColumnActivities(activities, column) {
+  return activities
+    .filter((activity) => activity.column === column.id)
+    .sort((left, right) => toMinutes(left.start) - toMinutes(right.start) || left.title.localeCompare(right.title, "fr"));
+}
+
+// Briefings d'une même série au même horaire dans une colonne : une seule
+// carte « pile » (sinon quinze briefings parallèles deviennent illisibles).
+function stackSeriesActivities(activities = []) {
+  const bySlot = new Map();
+  activities.filter((activity) => activity.seriesId).forEach((activity) => {
+    const key = `${activity.seriesId}|${activity.start}`;
+    bySlot.set(key, [...(bySlot.get(key) || []), activity]);
+  });
+  const stacked = new Set();
+  const stacks = [];
+  bySlot.forEach((members, key) => {
+    if (members.length < 2) return;
+    members.forEach((member) => stacked.add(member.id));
+    stacks.push({
+      id: `stack:${key}`,
+      stack: true,
+      seriesId: members[0].seriesId,
+      members,
+      start: members[0].start,
+      end: toTimeLabel(Math.max(...members.map((member) => toMinutes(member.end)))),
+      category: members[0].category,
+      column: members[0].column,
+      title: "",
+      allDay: false,
+    });
+  });
+  return [...activities.filter((activity) => !stacked.has(activity.id)), ...stacks];
 }
 
 // Activités d'un jour pour la vue liste : la journée entière d'abord, puis
@@ -209,21 +406,6 @@ function sortActivitiesForList(activities = []) {
       toMinutes(left.start) - toMinutes(right.start) ||
       left.title.localeCompare(right.title, "fr"),
   );
-}
-
-// Une activité posée sur une équipe détaillée reste visible : sa colonne
-// « team:… » est lue comme « tous les sous-rôles de l'équipe », et inversement.
-function activityMatchesColumn(activity, column) {
-  if (activity.columns.includes(column.key)) return true;
-  if (column.kind === "subrole") return activity.columns.includes(teamColumnKey(column.teamId));
-  if (column.kind === "team") return activity.columns.some((key) => key.startsWith(`sub:${column.teamId}:`));
-  return false;
-}
-
-function getColumnActivities(activities, column) {
-  return activities
-    .filter((activity) => activityMatchesColumn(activity, column))
-    .sort((left, right) => toMinutes(left.start) - toMinutes(right.start) || left.title.localeCompare(right.title, "fr"));
 }
 
 // Activités qui se chevauchent dans une colonne : côte à côte (voies).
@@ -244,59 +426,69 @@ function layoutLanes(activities) {
   return { laneById, laneCount: Math.max(1, lanes.length) };
 }
 
-// Ce que voit un bénévole ou un chef d'équipe : le Général, plus chaque
-// équipe dont il fait partie ; pour une équipe détaillée, le sous-rôle qui
-// porte le nom de sa fonction, sinon tous les sous-rôles de l'équipe.
-function getVolunteerColumns(columns, assignedTeamNames = [], teamRoleAssignments = {}) {
-  const names = assignedTeamNames.map(normalizeText);
-  const selected = columns.filter((column) => column.kind === "general");
-  columns
-    .filter((column) => column.kind === "team" && names.includes(normalizeText(column.teamName)))
-    .forEach((column) => selected.push(column));
-  const splitTeams = [...new Set(columns.filter((column) => column.kind === "subrole").map((column) => column.teamName))];
-  splitTeams
-    .filter((teamName) => names.includes(normalizeText(teamName)))
-    .forEach((teamName) => {
-      const roleKey = Object.keys(teamRoleAssignments || {}).find((name) => normalizeText(name) === normalizeText(teamName));
-      const memberRole = normalizeText(roleKey ? teamRoleAssignments[roleKey] : "");
-      const teamColumns = columns.filter((column) => column.kind === "subrole" && column.teamName === teamName);
-      const own = teamColumns.filter((column) => normalizeText(column.name) === memberRole);
-      selected.push(...(own.length ? own : teamColumns));
+// Conflits à signaler sur une activité : même responsable ou même lieu (pour
+// deux briefings) au même moment.
+function getActivityConflicts(activity, activities = []) {
+  if (!activity || activity.allDay) return [];
+  const start = toMinutes(activity.start);
+  const end = toMinutes(activity.end);
+  return activities
+    .filter((other) => other.id !== activity.id && !other.allDay && toMinutes(other.start) < end && start < toMinutes(other.end))
+    .flatMap((other) => {
+      const issues = [];
+      if (activity.owner.trim() && normalizeText(other.owner) === normalizeText(activity.owner)) issues.push({ kind: "owner", other });
+      if (activity.place.trim() && activity.category === "briefing" && other.category === "briefing" && normalizeText(other.place) === normalizeText(activity.place)) {
+        issues.push({ kind: "place", other });
+      }
+      return issues;
     });
-  return selected;
 }
 
-function getVolunteerTimeline(activities, columns) {
-  const seen = new Set();
-  const timeline = [];
-  columns.forEach((column) => {
-    getColumnActivities(activities, column).forEach((activity) => {
-      if (seen.has(activity.id)) return;
-      seen.add(activity.id);
-      timeline.push({ ...activity, general: column.kind === "general" });
+// ─── Briefings par groupe ───────────────────────────────────────────────────
+// rows : [{ groupId, name, on, start, duration, place, owner }] ; les
+// briefings de la série seriesId sont remplacés par une activité par ligne
+// cochée, dans la colonne columnId, visible par ce seul groupe.
+function applyBriefingSeries(programme, { seriesId, columnId, rows = [], titlePrefix = "Briefing", makeId }) {
+  const next = structuredClone(programme);
+  next.activities = next.activities.filter((activity) => activity.seriesId !== seriesId);
+  rows
+    .filter((row) => row.on && toMinutes(row.start) !== null)
+    .forEach((row) => {
+      const start = toMinutes(row.start);
+      next.activities.push({
+        id: makeId(),
+        title: `${titlePrefix} ${row.name}`.trim(),
+        start: toTimeLabel(start),
+        end: toTimeLabel(Math.min(PROGRAMME_END, start + Math.max(PROGRAMME_STEP, Number(row.duration) || PROGRAMME_STEP))),
+        category: "briefing",
+        place: String(row.place || ""),
+        owner: String(row.owner || ""),
+        note: "",
+        people: "",
+        allDay: false,
+        column: columnId,
+        groups: { all: [], ids: [row.groupId], except: [] },
+        seriesId,
+      });
     });
-  });
-  return timeline.sort((left, right) => toMinutes(left.start) - toMinutes(right.start));
+  return next;
 }
 
-// Ce que voit un membre de l'organisation (Mon planning) : les activités de
-// ses équipes (colonnes « org:… »), plus le Général les jours où son équipe a
-// quelque chose. Même forme que getVolunteerTimeline ; `general` marque le
-// Général, `teams` liste ses équipes concernées.
-function getOrganisationTimeline(activities = [], orgTeams = []) {
-  const keys = new Map(orgTeams.map((team) => [orgColumnKey(team.id), team.name]));
-  const own = activities.filter((activity) => activity.columns.some((key) => keys.has(key)));
-  if (!own.length) return [];
-  const general = activities.filter((activity) => !own.includes(activity) && activity.columns.includes(GENERAL_COLUMN_KEY));
-  return [
-    ...own.map((activity) => ({
-      ...activity,
-      general: false,
-      teams: activity.columns.filter((key) => keys.has(key)).map((key) => keys.get(key)),
-    })),
-    ...general.map((activity) => ({ ...activity, general: true, teams: [] })),
-  ].sort((left, right) => Number(right.allDay) - Number(left.allDay) || toMinutes(left.start) - toMinutes(right.start));
+// Lignes du tableau d'une série existante (pour la rouvrir).
+function getSeriesRows(programme, seriesId) {
+  return programme.activities
+    .filter((activity) => activity.seriesId === seriesId)
+    .map((activity) => ({
+      groupId: normalizeAssignment(activity.groups)?.ids[0] || "",
+      start: activity.start,
+      duration: toMinutes(activity.end) - toMinutes(activity.start),
+      place: activity.place,
+      owner: activity.owner,
+      columnId: activity.column,
+    }));
 }
+
+// ─── Timetable (Programme piste) ────────────────────────────────────────────
 
 // Lignes du timetable de l'édition (pré-programme compris) pour la colonne
 // « Programme piste » : une entrée par horaire, les titres de section exclus.
@@ -314,6 +506,8 @@ function getTrackEntries(timetable = []) {
     .sort((left, right) => toMinutes(left.time) - toMinutes(right.time));
 }
 
+// ─── Import de l'an dernier ─────────────────────────────────────────────────
+
 function guessCategory(title) {
   const text = normalizeText(title);
   if (/accreditation/.test(text)) return "accred";
@@ -327,11 +521,11 @@ function guessCategory(title) {
 
 // Import du dimanche de l'an dernier (fichier « Task and Organisation »,
 // feuille « 3 days ») : chaque colonne retrouve l'équipe de même nom ; les
-// colonnes « Entrance – … » deviennent des sous-rôles de l'équipe Accueil ;
-// le reste devient des colonnes libres ; une activité posée sur presque toutes
-// les colonnes passe dans « Général ».
+// colonnes « Entrance – … » deviennent des postes de l'équipe Accueil ;
+// le reste devient des colonnes sans groupe ; une activité posée sur presque
+// toutes les colonnes est pour tout le monde. Renvoie l'ancien format.
 function importLegacySunday(legacy, teams = []) {
-  const programme = normalizeProgramme({});
+  const programme = normalizeLegacyProgramme({});
   const keyByLegacyId = new Map();
   const accueil = teams.find((team) => /accueil/.test(normalizeText(team.roleName)));
   (legacy?.columns || []).forEach((legacyColumn, index) => {
@@ -372,12 +566,12 @@ function importLegacySunday(legacy, teams = []) {
       columns,
     };
   });
-  return normalizeProgramme(programme);
+  return normalizeLegacyProgramme(programme);
 }
 
 // Lignes de la feuille « CLIM Week Tasks » d'un jour : rattachées à
-// l'équipe Étudiants LUNEX quand elle existe (c'est leur planning), sinon au
-// Général ; sans heure = toute la journée.
+// l'équipe Étudiants LUNEX quand elle existe (c'est leur planning), sinon à
+// tout le monde ; sans heure = toute la journée.
 function buildWeekActivities(weekRows = [], dayKey, orgTeams = [], findOrgTeam = () => null) {
   const lunex = findOrgTeam(orgTeams, "lunex");
   return (Array.isArray(weekRows) ? weekRows : [])
@@ -408,26 +602,24 @@ function buildWeekActivities(weekRows = [], dayKey, orgTeams = [], findOrgTeam =
     });
 }
 
-// Import de l'an dernier pour un jour du planning :
-//  - vendredi / samedi : la grille de la feuille « 3 days » ; chaque colonne
-//    retrouve une équipe de l'organisation (Apex, TV, Officials → Juges…),
-//    sinon une équipe bénévole de même nom, sinon devient une colonne libre ;
+// Import de l'an dernier pour un jour, au format 2 :
+//  - vendredi / samedi : la grille de la feuille « 3 days » ; une colonne
+//    au nom d'une équipe de l'organisation ou d'une équipe bénévole lui est
+//    assignée, sinon c'est une colonne sans groupe (à assigner) ;
 //  - dimanche : importLegacySunday ;
 //  - tous les jours : les lignes de la CLIM Week de ce jour.
-// Hors dimanche, les équipes bénévoles sont masquées par défaut ; seules les
-// équipes de l'organisation qui ont une activité ce jour-là sont affichées.
 function importLegacyDay(dayKey, legacy = {}, teams = [], orgTeams = [], findOrgTeam = () => null) {
   let programme;
   if (dayKey === "sunday") {
     programme = importLegacySunday(legacy.sunday, teams);
   } else {
-    programme = normalizeProgramme({}, dayKey);
+    programme = normalizeLegacyProgramme({}, dayKey);
     const grid = legacy[dayKey];
     const keyByLegacyId = new Map();
     (grid?.columns || []).forEach((legacyColumn, index) => {
       const name = String(legacyColumn.name || "").trim();
-      const orgTeam = findOrgTeam(orgTeams, name);
-      if (orgTeam) return keyByLegacyId.set(legacyColumn.id, orgColumnKey(orgTeam.id));
+      const orgTeam = orgTeams.find((candidate) => normalizeText(candidate.name) === normalizeText(name)) || findOrgTeam(orgTeams, name);
+      if (orgTeam && normalizeText(orgTeam.name) === normalizeText(name)) return keyByLegacyId.set(legacyColumn.id, orgColumnKey(orgTeam.id));
       const team = teams.find((candidate) => normalizeText(candidate.roleName) === normalizeText(name));
       if (team) return keyByLegacyId.set(legacyColumn.id, teamColumnKey(team.id));
       const id = `legacy-${dayKey}-${index}`;
@@ -447,160 +639,63 @@ function importLegacyDay(dayKey, legacy = {}, teams = [], orgTeams = [], findOrg
       allDay: false,
       columns: cleanNames((activity.cols || []).map((id) => keyByLegacyId.get(id)).filter(Boolean)),
     }));
-    programme.hiddenTeamIds = teams.map((team) => team.id);
   }
   programme.activities = [...programme.activities, ...buildWeekActivities(legacy.week, dayKey, orgTeams, findOrgTeam)];
-  const usedOrgIds = new Set(
-    programme.activities.flatMap((activity) => activity.columns.filter((key) => key.startsWith("org:")).map((key) => key.slice(4))),
-  );
-  programme.visibleOrgTeamIds = orgTeams.filter((team) => usedOrgIds.has(team.id)).map((team) => team.id);
-  return normalizeProgramme(programme, dayKey);
+  return migrateLegacyProgramme(programme, dayKey);
 }
 
-// ─── Colonnes libres → équipes ──────────────────────────────────────────────
-// L'import de l'an dernier crée une colonne libre pour chaque colonne de
-// l'Excel dont le nom ne correspond pas exactement à une équipe (Patator,
-// Hurdles, Chaperon ALAD…). Margot (12/11/2026) : les rattacher aux colonnes
-// des équipes (bénévoles, sous-rôles, organisation).
-
-// Colonnes d'équipe auxquelles une colonne libre peut être rattachée.
-function getColumnMatchTargets(teams = [], programme = normalizeProgramme(), orgTeams = []) {
-  const targets = [];
-  teams.forEach((team) => {
-    targets.push({ key: teamColumnKey(team.id), label: team.roleName, group: "Équipes bénévoles" });
-    getTeamSubRoleNames(team, programme).forEach((subRole) =>
-      targets.push({ key: subRoleColumnKey(team.id, subRole), label: `${team.roleName} › ${subRole}`, match: subRole, group: "Sous-rôles" }),
-    );
-  });
-  orgTeams.forEach((team) => targets.push({ key: orgColumnKey(team.id), label: team.name, group: "Équipes de l'organisation" }));
-  return targets;
-}
-
-function nameWords(value) {
-  return normalizeText(value)
-    .split(/[^a-z0-9]+/)
-    .filter((word) => word.length >= 3 && !GENERIC_WORDS.has(word));
-}
-
-// Mots trop courants pour rapprocher deux colonnes à eux seuls.
-const GENERIC_WORDS = new Set(["equipe", "team", "les", "des", "and", "the", "pour", "avec", "staff", "zone"]);
-
-// Meilleure équipe pour une colonne libre, d'après les mots en commun avec
-// « équipe › sous-rôle » (« Entrance – Runner inside » → Entrance › runner
-// plutôt que Entrance ou Transport › runner). strong : nom identique, tous
-// les mots retrouvés ou au moins deux → proposé par « Rattacher les
-// suggestions » ; sinon simple piste dans le menu.
-function getColumnSuggestion(name, targets = []) {
-  const wanted = normalizeText(name);
-  const wantedWords = nameWords(name);
-  if (!wanted) return { key: "", strong: false };
-  let best = { key: "", score: 0, strong: false };
-  targets.forEach((target) => {
-    const own = normalizeText(target.match || target.label);
-    const words = nameWords(target.label);
-    const shared = wantedWords.filter((word) => words.some((other) => other.startsWith(word) || word.startsWith(other))).length;
-    const exact = own === wanted || normalizeText(target.label) === wanted;
-    const contains = own.length >= 3 && (own.includes(wanted) || wanted.includes(own));
-    const score = exact ? 1000 : shared * 10 + (contains ? 5 : 0);
-    if (score > best.score) {
-      best = { key: target.key, score, strong: exact || (shared > 0 && shared === wantedWords.length) || shared >= 2 };
-    }
-  });
-  return { key: best.key, strong: best.strong };
-}
-
-function suggestColumnMatch(name, targets = []) {
-  return getColumnSuggestion(name, targets).key;
-}
-
-// Rattache la colonne libre extraId à la colonne targetKey : ses activités y
-// passent (sans doublon), la colonne libre disparaît et la colonne cible est
-// affichée ce jour-là.
-function mergeExtraColumn(programme, extraId, targetKey) {
-  const next = structuredClone(programme);
-  const fromKey = `extra:${extraId}`;
-  next.extraColumns = next.extraColumns.filter((column) => column.id !== extraId);
-  next.activities = next.activities.map((activity) =>
-    activity.columns.includes(fromKey)
-      ? { ...activity, columns: [...new Set(activity.columns.map((key) => (key === fromKey ? targetKey : key)))] }
-      : activity,
-  );
-  const [kind, id, ...rest] = String(targetKey).split(":");
-  if (kind === "team") next.hiddenTeamIds = next.hiddenTeamIds.filter((item) => item !== id);
-  if (kind === "org" && !next.visibleOrgTeamIds.includes(id)) next.visibleOrgTeamIds = [...next.visibleOrgTeamIds, id];
-  if (kind === "sub") {
-    const subRole = rest.join(":");
-    next.hiddenTeamIds = next.hiddenTeamIds.filter((item) => item !== id);
-    if (!next.splitTeamIds.includes(id)) next.splitTeamIds = [...next.splitTeamIds, id];
-    const current = next.subRoleColumns[id] || [];
-    if (!current.includes(subRole)) next.subRoleColumns = { ...next.subRoleColumns, [id]: [...current, subRole] };
-  }
-  return next;
-}
-
-// Déplace une activité d'un jour à un autre (Margot, 12/11/2026 : changer
-// le jour depuis le panneau). Elle garde son id et ses colonnes ; les colonnes
-// libres qu'elle utilise sont recopiées dans le jour cible et ses équipes y
-// sont affichées.
+// Déplace une activité d'un jour à un autre (Margot, 12/11/2026). Elle garde
+// son id ; sa colonne est recopiée dans le jour cible si elle n'y est pas.
 function moveActivityToDay(source, target, activityId) {
   const activity = source.activities.find((item) => item.id === activityId);
   if (!activity) return { source, target };
   const nextSource = structuredClone(source);
   nextSource.activities = nextSource.activities.filter((item) => item.id !== activityId);
   const nextTarget = structuredClone(target);
-  nextTarget.activities = [...nextTarget.activities.filter((item) => item.id !== activityId), structuredClone(activity)];
-  activity.columns.forEach((key) => {
-    const [kind, id, ...rest] = key.split(":");
-    if (kind === "extra") {
-      const column = source.extraColumns.find((item) => item.id === id);
-      if (column && !nextTarget.extraColumns.some((item) => item.id === id)) nextTarget.extraColumns.push({ ...column });
-    }
-    if (kind === "team" || kind === "sub") nextTarget.hiddenTeamIds = nextTarget.hiddenTeamIds.filter((item) => item !== id);
-    if (kind === "org" && !nextTarget.visibleOrgTeamIds.includes(id)) nextTarget.visibleOrgTeamIds.push(id);
-    if (kind === "sub") {
-      const subRole = rest.join(":");
-      if (!nextTarget.splitTeamIds.includes(id)) nextTarget.splitTeamIds.push(id);
-      const sourceExtra = source.subRoleColumns[id] || [];
-      const current = nextTarget.subRoleColumns[id] || [];
-      if (sourceExtra.includes(subRole) && !current.includes(subRole)) nextTarget.subRoleColumns[id] = [...current, subRole];
-    }
-  });
+  const moved = { ...structuredClone(activity), seriesId: "" };
+  if (!nextTarget.columns.some((column) => column.id === moved.column)) {
+    const column = source.columns.find((item) => item.id === moved.column);
+    if (column) nextTarget.columns.push(structuredClone(column));
+  }
+  nextTarget.activities = [...nextTarget.activities.filter((item) => item.id !== activityId), moved];
   return { source: nextSource, target: nextTarget };
 }
 
 export {
-  moveActivityToDay,
-  getColumnMatchTargets,
-  getColumnSuggestion,
-  mergeExtraColumn,
-  suggestColumnMatch,
   COQUE_PLACES,
-  PLANNING_DAYS,
-  buildWeekActivities,
-  getPlanningDay,
-  getPlanningDayDate,
-  importLegacyDay,
-  orgColumnKey,
-  sortActivitiesForList,
   GENERAL_COLUMN_KEY,
+  PLANNING_DAYS,
   PROGRAMME_CATEGORIES,
   PROGRAMME_END,
   PROGRAMME_START,
   PROGRAMME_STEP,
-  activityMatchesColumn,
-  buildProgrammeColumns,
+  PROGRAMME_VERSION,
+  CATEGORY_PALETTE,
+  lightBackground,
+  normalizeCategories,
+  applyBriefingSeries,
+  buildWeekActivities,
+  getActivityConflicts,
+  getActivityGroups,
   getCategory,
   getColumnActivities,
+  getPlanningDay,
+  getPlanningDayDate,
   getProgrammeTimeOptions,
-  getTeamSubRoleNames,
+  getSeriesRows,
+  getTimelineForGroups,
   getTrackEntries,
-  getVolunteerColumns,
-  getVolunteerTimeline,
-  getOrganisationTimeline,
   guessCategory,
+  importLegacyDay,
   importLegacySunday,
+  isLegacyProgramme,
   layoutLanes,
+  migrateLegacyProgramme,
+  moveActivityToDay,
   normalizeProgramme,
+  orgColumnKey,
+  sortActivitiesForList,
+  stackSeriesActivities,
   subRoleColumnKey,
   teamColumnKey,
   toMinutes,
