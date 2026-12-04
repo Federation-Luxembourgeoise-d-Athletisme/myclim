@@ -1,0 +1,20 @@
+{
+  "2027": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Luxembourg Indoor Meeting 2027",
+    "eventStart": "2027-01-17T16:00:00+01:00",
+    "venue": "Luxemburg, Coque - Arena",
+    "target": null,
+    "snapshots": [
+      {
+        "at": "2026-12-01T11:13:55+01:00",
+        "organiser": 2,
+        "outlets": 3,
+        "internet": 164,
+        "total": 169,
+        "paid": 169,
+        "source": "Schnell_Statistik_CMCM_LUXEMBOURG_INDOOR_MEETING_2027_2027-01-17_16-00.pdf"
+      }
+    ]
+  }
+}

@@ -6,6 +6,7 @@ const APP_ROUTES = {
   home: "/app",
   edition: "/app/edition",
   budget: "/app/budget",
+  ticketSales: "/app/ventes-billets",
   documents: "/app/documents",
   applications: "/app/candidatures",
   teams: "/app/equipes",
@@ -145,6 +146,7 @@ const LINKS = {
   home: () => makeLink(APP_ROUTES.home, "navHome", "Accueil", "dashboard"),
   edition: () => makeLink(APP_ROUTES.edition, "navEdition", "Édition", "calendar"),
   budget: () => makeLink(APP_ROUTES.budget, "navBudget", "Budget", "dashboard"),
+  ticketSales: () => makeLink(APP_ROUTES.ticketSales, "navTicketSales", "Ventes billets", "ticket"),
   documents: () => makeLink(APP_ROUTES.documents, "navDocuments", "Documents", "folder"),
   applications: () => makeLink(APP_ROUTES.applications, "navApplications", "Candidatures", "users"),
   teams: () => makeLink(APP_ROUTES.teams, "navTeamsAssignments", "Équipes & affectations", "grid"),
@@ -259,7 +261,7 @@ function buildNavigationFromRoles(roles, options = {}) {
     return [
       LINKS.home(),
       section("mySpace", [options.hasOrganisationTeams && "myPlanning", "myExpenseClaims"]),
-      section("steering", ["edition", "retroplanning", "planning", "budget", "expenseClaims", "documents"]),
+      section("steering", ["edition", "retroplanning", "planning", "ticketSales", "budget", "expenseClaims", "documents"]),
       section("volunteers", ["applications", "teams"]),
       section("athletes", ["entries", "transport", "roadbook", "visaLetters", "physio", "results"]),
       section("animation", ["animation"]),
@@ -275,7 +277,7 @@ function buildNavigationFromRoles(roles, options = {}) {
     return [
       LINKS.home(),
       section("mySpace", personalLinkKeys(roles, options)),
-      section("steering", [has("gestionnaire_site") && "edition", "retroplanning", "planning", has("budget") && "budget", has("budget") && "expenseClaims", "documents"]),
+      section("steering", [has("gestionnaire_site") && "edition", "retroplanning", "planning", "ticketSales", has("budget") && "budget", has("budget") && "expenseClaims", "documents"]),
       section("volunteers", ["applications", "teams"]),
       // Engagés en lecture seule (modifs et imports : admin / meeting director).
       section("athletes", [
