@@ -54,3 +54,8 @@
 .ts-table tr:last-child td { border-bottom: 0; }
 .ts-num { text-align: right !important; font-variant-numeric: tabular-nums; }
 .ts-nowrap { white-space: nowrap; }
+
+.ts-kpi--up .ts-kpi__value, .ts-up { color: #157f3b; }
+.ts-kpi--down .ts-kpi__value, .ts-down { color: #c8102e; }
+.ts-prices { display: flex; flex-wrap: wrap; gap: 4px 6px; }
+.ts-price { font-size: 12px; padding: 2px 7px; border-radius: 4px; background: #f3f5f8; white-space: nowrap; font-variant-numeric: tabular-nums; }

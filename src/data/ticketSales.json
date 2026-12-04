@@ -1,4 +1,24 @@
 {
+  "2024": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Indoor Meeting 2024",
+    "eventStart": "2024-01-21T15:10:00+01:00",
+    "venue": "Luxemburg, Coque",
+    "target": null,
+    "snapshots": [],
+    "final": {
+      "at": "2024-01-29T10:22:00+01:00",
+      "tickets": 127,
+      "revenue": 1420,
+      "orders": 64,
+      "byPrice": [
+        { "kind": "earlyBird", "label": "Early Bird Ticket", "price": 8, "tickets": 74, "amount": 592 },
+        { "kind": "regular", "label": "Normalpreis", "price": 12, "tickets": 49, "amount": 588 },
+        { "kind": "vip", "label": "Normalpreis (Kat. 2)", "price": 60, "tickets": 4, "amount": 240 }
+      ],
+      "source": "Statistik_1706520161.pdf"
+    }
+  },
   "2027": {
     "provider": "Ticket Regional",
     "event": "CMCM Luxembourg Indoor Meeting 2027",

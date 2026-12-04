@@ -55,9 +55,75 @@ function downloadCsv(filename, rows) {
   URL.revokeObjectURL(url);
 }
 
+// Édition suivie : celle du site si elle a des relevés, sinon la plus récente
+// qui en a. Les éditions passées n'ont souvent que leur bilan final (« final »).
 function pickYear(siteEditionYear) {
-  const years = Object.keys(TICKET_SALES).sort();
-  return TICKET_SALES[String(siteEditionYear)] ? String(siteEditionYear) : years[years.length - 1];
+  const years = Object.keys(TICKET_SALES).filter((year) => TICKET_SALES[year].snapshots?.length).sort();
+  return TICKET_SALES[String(siteEditionYear)]?.snapshots?.length ? String(siteEditionYear) : years[years.length - 1];
+}
+
+function money(value) {
+  return `${Math.round(Number(value || 0)).toLocaleString("fr-LU")} €`;
+}
+
+const PRICE_KIND_LABELS = {
+  earlyBird: { fr: "Early-bird", en: "Early-bird" },
+  regular: { fr: "Plein tarif", en: "Full price" },
+  vip: { fr: "VIP", en: "VIP" },
+  under18: { fr: "Moins de 18 ans", en: "Under 18" },
+};
+
+// Bilans finaux des éditions précédentes (relevé Ticket Regional après le meeting).
+function PreviousEditions({ editions, currentYear, currentTotal, tr }) {
+  if (!editions.length) return null;
+  return (
+    <div className="ts-card ts-card--flush">
+      <div className="ts-card__head ts-card__head--pad">
+        <strong>{tr("Éditions précédentes", "Previous editions")}</strong>
+        <span className="ts-muted">{tr("bilan final Ticket Regional (internet + points de vente, hors caisse sur place)", "Ticket Regional final report (online + box offices, excluding door sales)")}</span>
+      </div>
+      <div className="ts-tablewrap">
+        <table className="ts-table">
+          <thead>
+            <tr>
+              <th>{tr("Édition", "Edition")}</th>
+              <th className="ts-num">{tr("Billets", "Tickets")}</th>
+              <th className="ts-num">{tr("Recette", "Revenue")}</th>
+              <th className="ts-num">{tr("Commandes", "Orders")}</th>
+              <th className="ts-num">{tr("Billets / cde", "Tickets / order")}</th>
+              <th>{tr("Par tarif", "By price")}</th>
+              <th className="ts-num">{currentYear} vs</th>
+            </tr>
+          </thead>
+          <tbody>
+            {editions.map(({ year, data }) => {
+              const f = data.final;
+              const diff = f.tickets ? Math.round(((currentTotal - f.tickets) / f.tickets) * 100) : null;
+              return (
+                <tr key={year}>
+                  <td className="ts-nowrap"><strong>{year}</strong> <span className="ts-muted">{dateLabel(new Date(data.eventStart))}</span></td>
+                  <td className="ts-num"><strong>{num(f.tickets)}</strong></td>
+                  <td className="ts-num">{money(f.revenue)}</td>
+                  <td className="ts-num">{num(f.orders)}</td>
+                  <td className="ts-num">{f.orders ? (f.tickets / f.orders).toFixed(1).replace(".", ",") : "—"}</td>
+                  <td>
+                    <div className="ts-prices">
+                      {(f.byPrice || []).map((p) => (
+                        <span key={`${p.kind}-${p.price}`} className="ts-price" title={`${p.label} · ${money(p.amount)}`}>
+                          {tr(PRICE_KIND_LABELS[p.kind]?.fr || p.label, PRICE_KIND_LABELS[p.kind]?.en || p.label)} {money(p.price)} <strong>×{num(p.tickets)}</strong>
+                        </span>
+                      ))}
+                    </div>
+                  </td>
+                  <td className={`ts-num ${diff >= 0 ? "ts-up" : "ts-down"}`}>{diff == null ? "—" : `${diff >= 0 ? "+" : ""}${diff} %`}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
 }
 
 function Kpi({ label, value, sub, tone }) {
@@ -198,6 +264,12 @@ export function TicketSalesPage() {
   const unpaid = latest.total - latest.paid;
   const daysLeft = Math.ceil((view.eventStart - now) / DAY);
   const maxChannel = Math.max(1, ...CHANNELS.map((c) => latest[c.key] || 0));
+  const previousEditions = Object.keys(TICKET_SALES)
+    .filter((y) => y < year && TICKET_SALES[y].final?.tickets)
+    .sort((a, b) => b.localeCompare(a))
+    .map((y) => ({ year: y, data: TICKET_SALES[y] }));
+  const reference = previousEditions[0] || null;
+  const referenceDiff = reference ? Math.round(((latest.total - reference.data.final.tickets) / reference.data.final.tickets) * 100) : null;
 
   function exportCsv() {
     downloadCsv(`ventes-billets-${year}.csv`, [
@@ -241,6 +313,14 @@ export function TicketSalesPage() {
           value={data.target ? pct(latest.total, data.target) : `J-${Math.max(0, daysLeft)}`}
           sub={data.target ? `${num(latest.total)} / ${num(data.target)}` : `${tr("fin early-bird", "early-bird ends")} ${shortDay(view.earlyBirdEnd)}`}
         />
+        {reference ? (
+          <Kpi
+            label={`${tr("Vs bilan final", "Vs final total")} ${reference.year}`}
+            value={`${referenceDiff >= 0 ? "+" : ""}${referenceDiff} %`}
+            sub={`${num(reference.data.final.tickets)} ${tr("billets vendus au total", "tickets sold in total")}`}
+            tone={referenceDiff >= 0 ? "up" : "down"}
+          />
+        ) : null}
       </div>
 
       <div className="ts-row">
@@ -282,6 +362,8 @@ export function TicketSalesPage() {
           </div>
         </div>
       </div>
+
+      <PreviousEditions editions={previousEditions} currentYear={year} currentTotal={latest.total} tr={tr} />
 
       <div className="ts-card ts-card--flush">
         <div className="ts-card__head ts-card__head--pad">
