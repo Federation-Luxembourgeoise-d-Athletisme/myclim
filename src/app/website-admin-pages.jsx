@@ -1905,7 +1905,7 @@ export function WebsiteEditionPage({ Panel, section }) {
             {(selectedEdition.timetable || []).length > 0 && (
               <div style={{ marginBottom: 20, border: "1px solid #e2e8f0", borderRadius: 8, overflow: "hidden" }}>
                 {/* Column headers */}
-                <div style={{ display: "grid", gridTemplateColumns: "52px 72px 80px 1fr 90px auto", alignItems: "center", padding: "5px 10px", background: "#f1f5f9", borderBottom: "1px solid #e2e8f0" }}>
+                <div style={{ display: "grid", gridTemplateColumns: "44px 64px 80px 240px 120px 1fr", alignItems: "center", padding: "5px 10px", background: "#f1f5f9", borderBottom: "1px solid #e2e8f0" }}>
                   {["#", "Heure", "Genre", "Épreuve", "Round", ""].map((h) => (
                     <span key={h} style={{ fontSize: "0.68rem", fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.06em" }}>{h}</span>
                   ))}
@@ -1922,7 +1922,7 @@ export function WebsiteEditionPage({ Panel, section }) {
                       key={entry.id}
                       style={{
                         display: "grid",
-                        gridTemplateColumns: "52px 72px 80px 1fr 90px auto",
+                        gridTemplateColumns: "44px 64px 80px 240px 120px 1fr",
                         alignItems: "center",
                         padding: "6px 10px",
                         borderBottom: "1px solid #f1f5f9",
@@ -1940,7 +1940,7 @@ export function WebsiteEditionPage({ Panel, section }) {
                           <span style={{ fontSize: "0.82rem", fontWeight: 600 }}>{entry.time || "—"}</span>
                           <span style={{ fontSize: "0.75rem", opacity: 0.85 }}>{entry.gender || "—"}</span>
                           <span style={{ fontSize: "0.82rem", fontStyle: entry.type === "info" ? "italic" : "normal" }}>{entry.type === "info" ? entry.label : entry.event}</span>
-                          <span style={{ fontSize: "0.72rem", opacity: 0.8 }}>{entry.round || ""}</span>
+                          <span style={{ fontSize: "0.8rem", fontWeight: 600, opacity: 0.9 }}>{entry.round || ""}</span>
                         </>
                       )}
                       <div style={{ display: "flex", gap: 3, justifyContent: "flex-end" }}>
