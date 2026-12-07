@@ -144,8 +144,8 @@ function PreviousEditions({ editions, currentYear, currentSold, tr }) {
                       ))}
                     </div>
                   </td>
-                  <td className="ts-num" title={data.afterEvent ? `${data.afterEvent.label} · ${money(data.afterEvent.revenue)} · ${num(data.afterEvent.orders)} ${tr("commandes", "orders")} · ${tr("internet", "online")} ${num(data.afterEvent.external)}, ${tr("interne", "internal")} ${num(data.afterEvent.internal)}` : undefined}>
-                    {data.afterEvent ? <><strong>{num(data.afterEvent.paid)}</strong> <span className="ts-muted">+ {num(data.afterEvent.free)} {tr("grat.", "free")}</span></> : "—"}
+                  <td className="ts-num" title={data.afterEvent ? `${data.afterEvent.label} · ${money(data.afterEvent.revenue)} · ${num(data.afterEvent.orders)} ${tr("commandes", "orders")} · ${tr("internet", "online")} ${num(data.afterEvent.external)}, ${tr("interne", "internal")} ${num(data.afterEvent.internal)}${data.afterEvent.received ? ` · ${money(data.afterEvent.received.total)} ${tr("reçus en", "received in")} ${data.afterEvent.received.transfers.length} ${tr("virements", "transfers")}` : ""}${data.afterEvent.note ? ` · ${data.afterEvent.note}` : ""}` : undefined}>
+                    {data.afterEvent ? <><strong>{num(data.afterEvent.paid)}</strong> <span className="ts-muted">{data.afterEvent.coque ? `+ ${num(data.afterEvent.coque)} Coque ? ` : ""}+ {num(data.afterEvent.free)} {tr("grat.", "free")}</span></> : "—"}
                   </td>
                   <td className="ts-num" title={f.dayOf ? `${num(f.dayOf.scannedTickets)} ${tr("billets scannés", "tickets scanned")} + ${num(f.dayOf.accredited)} ${tr("accrédités", "accredited")} (${f.dayOf.note})` : undefined}>
                     {f.spectators ? num(f.spectators) : f.dayOf ? <>{num(f.dayOf.scannedTickets + f.dayOf.accredited)} <span className="ts-muted">({num(f.dayOf.scannedTickets)} {tr("scannés", "scanned")} + {num(f.dayOf.accredited)} {tr("accr.", "accr.")})</span></> : "—"}

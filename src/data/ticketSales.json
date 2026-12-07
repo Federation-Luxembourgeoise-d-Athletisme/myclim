@@ -211,7 +211,7 @@
       "at": "2026-01-25T23:59:00+01:00",
       "label": "bilan complet (guichets jour J compris)",
       "tickets": 2507,
-      "paid": 1324,
+      "paid": 624,
       "free": 1183,
       "revenue": 15893,
       "orders": 427,
@@ -232,10 +232,16 @@
         },
         {
           "kind": "regular",
-          "label": "Normalpreis.",
+          "label": "Normalpreis. (en ligne)",
           "price": 12,
-          "tickets": 1145,
-          "uncertain": "catégorie dans laquelle sortent aussi les billets pré-imprimés par la Coque : impossible de distinguer une vraie vente d’une pré-impression (même point de vente 00000, même prix)"
+          "tickets": 445
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis. (pré-imprimés Coque)",
+          "price": 12,
+          "tickets": 700,
+          "uncertain": "pré-imprimés par la Coque pour son guichet (ventes internes, 8 400 €) : pas payés via Ticket Regional, vente réelle inconnue"
         },
         {
           "kind": "reduced",
@@ -274,11 +280,58 @@
           "tickets": 2
         }
       ],
-      "source": "Prévente.pdf (Veranstaltungsrapport)"
+      "source": "Prévente.pdf (Veranstaltungsrapport)",
+      "coque": 700,
+      "onlineGross": 7493,
+      "received": {
+        "total": 6197.86,
+        "transfers": [
+          {
+            "at": "2025-12-11",
+            "amount": 403.34,
+            "period": "17.11–30.11.2025",
+            "gross": 462
+          },
+          {
+            "at": "2025-12-30",
+            "amount": 254.17,
+            "period": "01.12–14.12.2025",
+            "gross": 354
+          },
+          {
+            "at": "2026-01-08",
+            "amount": 518.06,
+            "period": "15.12–28.12.2025",
+            "gross": 587
+          },
+          {
+            "at": "2026-01-23",
+            "amount": 39.72,
+            "period": "29.12–31.12.2025",
+            "gross": 48
+          },
+          {
+            "at": "2026-01-23",
+            "amount": 1635.03,
+            "period": "01.01–11.01.2026",
+            "gross": 1869
+          },
+          {
+            "at": "2026-02-05",
+            "amount": 3347.54,
+            "period": "12.01–25.01.2026",
+            "gross": 4173
+          }
+        ],
+        "note": "virements Ticket Regional reçus par la FLA (Margot, 07.12.2026) ; brut 7 493 € − frais 1 295,14 €"
+      },
+      "note": "15 893 € de recette = 7 493 € payés en ligne (virés à la FLA) + 8 400 € de ventes internes = 700 « Normalpreis. » pré-imprimés par la Coque"
     },
     "coquePreprinted": {
+      "printed": 700,
+      "faceValue": 8400,
       "unsold": null,
-      "note": "billets pré-imprimés par la Coque pour ses guichets : comptés comme émis par Ticket Regional, même ceux jamais vendus — nombre d’invendus inconnu"
+      "note": "700 billets à 12 € pré-imprimés par la Coque (ventes internes 8 400 €, absentes des virements Ticket Regional) : combien vendus au guichet, inconnu"
     }
   },
   "2027": {

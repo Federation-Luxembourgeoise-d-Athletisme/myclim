@@ -156,7 +156,9 @@ export function FinalCount({ year, latestSold, coque, previousYear, previous, tr
   const prevUnsold = previous?.coquePreprinted?.unsold ?? null;
   const prevTotalRaw = prevDay && prevTickets != null ? prevTickets - (prevUnsold || 0) + (previous.final.dayOf.accredited || 0) : null;
   // Invendus Coque inconnus : le total est un maximum.
-  const prevTotal = prevTotalRaw == null ? null : prevUnsold == null && previous?.coquePreprinted ? `≤ ${num(prevTotalRaw)}` : prevTotalRaw;
+  const prevPrinted = previous?.coquePreprinted?.printed ?? null;
+  // Invendus Coque inconnus : fourchette (tous invendus → tous vendus), sinon maximum.
+  const prevTotal = prevTotalRaw == null ? null : prevUnsold == null && previous?.coquePreprinted ? (prevPrinted ? `${num(prevTotalRaw - prevPrinted)} – ${num(prevTotalRaw)}` : `≤ ${num(prevTotalRaw)}`) : prevTotalRaw;
   const unsold = coque?.unsold ?? null;
 
   const total = app
@@ -188,12 +190,12 @@ export function FinalCount({ year, latestSold, coque, previousYear, previous, tr
             </tr>
           </thead>
           <tbody>
-            <Row label={tr("Billets Ticket Regional", "Ticket Regional tickets")} sub={ticketsSub} value={tickets} previous={prevTickets} previousTitle={previous?.afterEvent ? `${num(previous.afterEvent.paid)} ${tr("payants", "paid")} + ${num(previous.afterEvent.free)} ${tr("gratuits", "free")}, ${tr("guichets compris", "box office included")}` : undefined} />
+            <Row label={tr("Billets Ticket Regional", "Ticket Regional tickets")} sub={ticketsSub} value={tickets} previous={prevTickets} previousTitle={previous?.afterEvent ? `${num(previous.afterEvent.paid)} ${tr("payés en ligne", "paid online")}${previous.afterEvent.coque ? ` + ${num(previous.afterEvent.coque)} ${tr("pré-imprimés Coque", "Coque pre-printed")}` : ""} + ${num(previous.afterEvent.free)} ${tr("gratuits", "free")}` : undefined} />
             <Row
               label={tr("− Pré-imprimés Coque invendus", "− Unsold Coque pre-printed tickets")}
               sub={tr("billets de guichet imprimés d’avance par la Coque : émis chez Ticket Regional mais pas vendus · à déduire avec le décompte de la Coque", "box office tickets printed in advance by the Coque: issued at Ticket Regional but not sold · deducted from the Coque’s statement")}
               value={unsold == null ? tr("à saisir", "to enter") : -unsold}
-              previous={prevUnsold == null ? (previous?.coquePreprinted ? tr("inconnu", "unknown") : null) : -prevUnsold}
+              previous={prevUnsold == null ? (previous?.coquePreprinted ? (prevPrinted ? `0 – ${num(prevPrinted)} ?` : tr("inconnu", "unknown")) : null) : -prevUnsold}
               previousTitle={previous?.coquePreprinted?.note}
               title={coque?.note}
             />
