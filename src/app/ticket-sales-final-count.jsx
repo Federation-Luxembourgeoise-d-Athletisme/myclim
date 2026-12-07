@@ -11,11 +11,14 @@ import { normalizeComparableValue } from "./u14-helpers";
 import { recordMatchesEdition, useActiveEdition } from "./edition";
 
 // Comptage final : tout le monde dans la salle, calculé depuis l'app.
-// Total communiqué = billets Ticket Regional + listes de la caisse + accrédités.
+// Total communiqué = billets Ticket Regional − pré-imprimés Coque invendus
+// + listes de la caisse + accrédités. La Coque pré-imprime ses billets de
+// guichet : Ticket Regional les compte émis même s’ils ne sont jamais vendus.
 // Les billets scannés ne sont qu'une information (Margot, 07/12/2026) : ils
 // recoupent les billets émis et ne s'additionnent pas.
 
 function num(value) {
+  if (typeof value === "string") return value;
   return value == null ? "—" : Math.round(Number(value || 0)).toLocaleString("fr-LU");
 }
 
@@ -137,7 +140,7 @@ function Row({ label, sub, value, admitted, previous, previousTitle, strong, mut
 }
 
 // tickets : dernier relevé détaillé de l'édition suivie (normalisé par la page).
-export function FinalCount({ year, latestSold, previousYear, previous, tr }) {
+export function FinalCount({ year, latestSold, coque, previousYear, previous, tr }) {
   const { activeEditionId } = useActiveEdition();
   const sameEdition = String(activeEditionId) === String(year);
   const app = useAppCounts(String(activeEditionId || year), sameEdition);
@@ -150,10 +153,14 @@ export function FinalCount({ year, latestSold, previousYear, previous, tr }) {
   const prevDay = previous?.final?.dayOf?.breakdown || null;
   const prevTickets = previous?.afterEvent?.tickets ?? null;
   const prevProgramme = prevDay ? (prevDay.preprogramme || 0) + (prevDay.races || 0) + (prevDay.cheer || 0) : null;
-  const prevTotal = prevDay && prevTickets != null ? prevTickets + (previous.final.dayOf.accredited || 0) : null;
+  const prevUnsold = previous?.coquePreprinted?.unsold ?? null;
+  const prevTotalRaw = prevDay && prevTickets != null ? prevTickets - (prevUnsold || 0) + (previous.final.dayOf.accredited || 0) : null;
+  // Invendus Coque inconnus : le total est un maximum.
+  const prevTotal = prevTotalRaw == null ? null : prevUnsold == null && previous?.coquePreprinted ? `≤ ${num(prevTotalRaw)}` : prevTotalRaw;
+  const unsold = coque?.unsold ?? null;
 
   const total = app
-    ? (tickets || 0) + app.lists.planned + app.volunteers + app.loc + app.vip.planned + app.judges + (app.press || 0) + app.programme.total
+    ? (tickets || 0) - (unsold || 0) + app.lists.planned + app.volunteers + app.loc + app.vip.planned + app.judges + (app.press || 0) + app.programme.total
     : null;
   const listsSub = app?.lists.groups.length
     ? app.lists.groups.map((group) => `${group.name} ${num(group.places)}`).join(" · ")
@@ -182,6 +189,14 @@ export function FinalCount({ year, latestSold, previousYear, previous, tr }) {
           </thead>
           <tbody>
             <Row label={tr("Billets Ticket Regional", "Ticket Regional tickets")} sub={ticketsSub} value={tickets} previous={prevTickets} previousTitle={previous?.afterEvent ? `${num(previous.afterEvent.paid)} ${tr("payants", "paid")} + ${num(previous.afterEvent.free)} ${tr("gratuits", "free")}, ${tr("guichets compris", "box office included")}` : undefined} />
+            <Row
+              label={tr("− Pré-imprimés Coque invendus", "− Unsold Coque pre-printed tickets")}
+              sub={tr("billets de guichet imprimés d’avance par la Coque : émis chez Ticket Regional mais pas vendus · à déduire avec le décompte de la Coque", "box office tickets printed in advance by the Coque: issued at Ticket Regional but not sold · deducted from the Coque’s statement")}
+              value={unsold == null ? tr("à saisir", "to enter") : -unsold}
+              previous={prevUnsold == null ? (previous?.coquePreprinted ? tr("inconnu", "unknown") : null) : -prevUnsold}
+              previousTitle={previous?.coquePreprinted?.note}
+              title={coque?.note}
+            />
             <Row label={tr("Guichets — listes de la caisse", "Box office — cash desk lists")} sub={listsSub} value={app?.lists.planned} admitted={app?.lists.admitted} previous={null} />
             <Row label={tr("Bénévoles", "Volunteers")} sub={tr("affectation confirmée", "confirmed assignment")} value={app?.volunteers} previous={prevDay?.volunteers} />
             <Row label="LOC" sub={tr("équipes organisation avec badge", "organisation teams with a badge")} value={app?.loc} previous={prevDay?.loc} />

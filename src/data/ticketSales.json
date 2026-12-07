@@ -273,6 +273,10 @@
         }
       ],
       "source": "Prévente.pdf (Veranstaltungsrapport)"
+    },
+    "coquePreprinted": {
+      "unsold": null,
+      "note": "billets pré-imprimés par la Coque pour ses guichets : comptés comme émis par Ticket Regional, même ceux jamais vendus — nombre d’invendus inconnu"
     }
   },
   "2027": {
@@ -346,6 +350,10 @@
         ],
         "source": "Situation prévente CMCM Meeting, 07.12.2026.pdf"
       }
-    ]
+    ],
+    "coquePreprinted": {
+      "unsold": null,
+      "note": "pas encore pré-imprimés au 07.12.2026"
+    }
   }
 }

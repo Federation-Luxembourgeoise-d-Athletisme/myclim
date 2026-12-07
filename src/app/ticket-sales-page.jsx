@@ -535,7 +535,7 @@ export function TicketSalesPage() {
 
       {(() => {
         const prevYear = Object.keys(TICKET_SALES).filter((y) => y < year && TICKET_SALES[y].final?.dayOf?.breakdown).sort().pop();
-        return <FinalCount year={year} latestSold={latestSold} previousYear={prevYear} previous={prevYear ? TICKET_SALES[prevYear] : null} tr={tr} />;
+        return <FinalCount year={year} latestSold={latestSold} coque={data.coquePreprinted} previousYear={prevYear} previous={prevYear ? TICKET_SALES[prevYear] : null} tr={tr} />;
       })()}
 
       <PreviousEditions editions={previousEditions} currentYear={year} currentSold={sold ?? 0} tr={tr} />
