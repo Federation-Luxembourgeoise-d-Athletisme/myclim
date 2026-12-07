@@ -85,7 +85,9 @@ function summariseFinal(final) {
   const lines = final.byPrice || [];
   const paid = lines.filter((l) => !isFreeLine(l)).reduce((sum, l) => sum + (l.tickets || 0), 0);
   const free = lines.filter(isFreeLine).reduce((sum, l) => sum + (l.tickets || 0), 0);
-  return { ...final, paid, free };
+  // Lignes dont on ne sait pas si elles ont été vendues (billets Coque ?) : fourchette basse.
+  const uncertain = lines.filter((l) => l.uncertain && !isFreeLine(l)).reduce((sum, l) => sum + (l.tickets || 0), 0);
+  return { ...final, paid, free, uncertain, paidLow: paid - uncertain };
 }
 
 // Éditions précédentes : prévente payante, gratuits, recette, spectateurs.
@@ -120,15 +122,17 @@ function PreviousEditions({ editions, currentYear, currentSold, tr }) {
                 <tr key={year}>
                   <td className="ts-nowrap"><strong>{year}</strong> <span className="ts-muted">{dateLabel(new Date(data.eventStart))}</span></td>
                   <td className="ts-muted">{f.at ? `${dateLabel(new Date(f.at))} · ` : ""}{f.label}</td>
-                  <td className="ts-num"><strong>{num(f.paid)}</strong></td>
+                  <td className="ts-num" title={f.uncertain ? `${tr("Dont", "Including")} ${num(f.uncertain)} ${tr("billets peut-être imprimés par la Coque (non confirmé) : entre", "tickets possibly printed by the Coque (unconfirmed): between")} ${num(f.paidLow)} ${tr("et", "and")} ${num(f.paid)}` : undefined}>
+                    <strong>{num(f.paid)}</strong>{f.uncertain ? <span className="ts-muted"> ({tr("min.", "min.")} {num(f.paidLow)})</span> : null}
+                  </td>
                   <td className="ts-num">{f.free ? num(f.free) : "—"}</td>
                   <td className="ts-num" title={f.netToOrganiser ? `${tr("Net organisateur", "Net to organiser")} : ${money(f.netToOrganiser)}` : undefined}>{money(f.revenue)}</td>
                   <td className="ts-num">{f.orders == null ? "—" : num(f.orders)}</td>
                   <td>
                     <div className="ts-prices">
                       {(f.byPrice || []).map((p) => (
-                        <span key={p.label} className={`ts-price${isFreeLine(p) ? " ts-price--free" : ""}`} title={`${p.label}${p.amount != null ? ` · ${money(p.amount)}` : ""}`}>
-                          {tr(PRICE_KIND_LABELS[p.kind]?.fr || p.label, PRICE_KIND_LABELS[p.kind]?.en || p.label)}{p.price ? ` ${money(p.price)}` : ""} <strong>×{num(p.tickets)}</strong>
+                        <span key={p.label} className={`ts-price${isFreeLine(p) ? " ts-price--free" : ""}${p.uncertain ? " ts-price--uncertain" : ""}`} title={`${p.label}${p.amount != null ? ` · ${money(p.amount)}` : ""}${p.uncertain ? ` · ${p.uncertain}` : ""}`}>
+                          {tr(PRICE_KIND_LABELS[p.kind]?.fr || p.label, PRICE_KIND_LABELS[p.kind]?.en || p.label)}{p.price ? ` ${money(p.price)}` : ""} <strong>×{num(p.tickets)}</strong>{p.uncertain ? " ?" : ""}
                         </span>
                       ))}
                     </div>
@@ -294,6 +298,7 @@ export function TicketSalesPage() {
   // Référence : l'édition précédente la plus récente qui a des ventes payantes.
   const reference = previousEditions.map((e) => ({ ...e, final: summariseFinal(e.data.final) })).find((e) => e.final.paid) || null;
   const referenceDiff = reference ? Math.round(((latest.total - reference.final.paid) / reference.final.paid) * 100) : null;
+  const referenceDiffLow = reference?.final.uncertain ? Math.round(((latest.total - reference.final.paidLow) / reference.final.paidLow) * 100) : null;
 
   function exportCsv() {
     downloadCsv(`ventes-billets-${year}.csv`, [
@@ -345,7 +350,9 @@ export function TicketSalesPage() {
           <Kpi
             label={`${tr("Vs prévente", "Vs presale")} ${reference.year}`}
             value={`${referenceDiff >= 0 ? "+" : ""}${referenceDiff} %`}
-            sub={`${num(reference.final.paid)} ${tr("vendus", "sold")}${reference.final.at ? ` ${tr("au", "on")} ${dateLabel(new Date(reference.final.at))}` : ""} (${reference.final.label})`}
+            sub={reference.final.uncertain
+              ? `${tr("ou", "or")} ${referenceDiffLow >= 0 ? "+" : ""}${referenceDiffLow} % ${tr("si les", "if the")} ${num(reference.final.uncertain)} « Normalpreis. » ${tr("étaient des billets Coque", "were Coque prints")} · ${num(reference.final.paid)} ${tr("vendus au", "sold on")} ${dateLabel(new Date(reference.final.at))}`
+              : `${num(reference.final.paid)} ${tr("vendus", "sold")}${reference.final.at ? ` ${tr("au", "on")} ${dateLabel(new Date(reference.final.at))}` : ""} (${reference.final.label})`}
             tone={referenceDiff >= 0 ? "up" : "down"}
           />
         ) : null}

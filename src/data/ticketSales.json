@@ -58,7 +58,7 @@
       "byPrice": [
         { "kind": "earlyBird", "label": "Early Bird entrée", "price": 8, "tickets": 84, "amount": 672 },
         { "kind": "regular", "label": "Normalpreis", "price": 12, "tickets": 64, "amount": 768 },
-        { "kind": "regular", "label": "Normalpreis.", "price": 12, "tickets": 228, "amount": 2736 },
+        { "kind": "regular", "label": "Normalpreis.", "price": 12, "tickets": 228, "amount": 2736, "uncertain": "peut-être des billets imprimés par la Coque, pas vendus (non confirmé)" },
         { "kind": "reduced", "label": "entrée simple -50%", "price": 6, "tickets": 23, "amount": 138 },
         { "kind": "vipEarlyBird", "label": "Early Bird entrée (Kat. 2)", "price": 50, "tickets": 1, "amount": 50 },
         { "kind": "vip", "label": "Normalpreis (Kat. 2)", "price": 75, "tickets": 5, "amount": 375 },
