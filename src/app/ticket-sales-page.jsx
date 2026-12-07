@@ -108,7 +108,7 @@ function PreviousEditions({ editions, currentYear, currentSold, tr }) {
               <th className="ts-num">{tr("Recette", "Revenue")}</th>
               <th className="ts-num">{tr("Commandes", "Orders")}</th>
               <th>{tr("Par tarif", "By price")}</th>
-              <th className="ts-num">{tr("Spectateurs", "Spectators")}</th>
+              <th className="ts-num">{tr("Entrées jour J", "Day-of entries")}</th>
               <th className="ts-num">{currentYear} vs</th>
             </tr>
           </thead>
@@ -133,7 +133,9 @@ function PreviousEditions({ editions, currentYear, currentSold, tr }) {
                       ))}
                     </div>
                   </td>
-                  <td className="ts-num">{f.spectators ? num(f.spectators) : "—"}</td>
+                  <td className="ts-num" title={f.dayOf ? `${num(f.dayOf.scannedTickets)} ${tr("billets scannés", "tickets scanned")} + ${num(f.dayOf.accredited)} ${tr("accrédités", "accredited")} (${f.dayOf.note})` : undefined}>
+                    {f.spectators ? num(f.spectators) : f.dayOf ? <>{num(f.dayOf.scannedTickets + f.dayOf.accredited)} <span className="ts-muted">({num(f.dayOf.scannedTickets)} {tr("scannés", "scanned")} + {num(f.dayOf.accredited)} {tr("accr.", "accr.")})</span></> : "—"}
+                  </td>
                   <td className={`ts-num ${diff >= 0 ? "ts-up" : "ts-down"}`}>{diff == null ? "—" : `${diff >= 0 ? "+" : ""}${diff} %`}</td>
                 </tr>
               );

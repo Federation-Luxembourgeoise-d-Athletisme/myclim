@@ -66,7 +66,8 @@
         { "kind": "free", "label": "Freikarte", "price": 0, "tickets": 60, "amount": 0 }
       ],
       "spectators": null,
-      "source": "Statistique prévente 16.01.26.pdf"
+      "dayOf": { "scannedTickets": 1800, "accredited": 654, "vip": 278, "note": "bénévoles 141, LOC 47, presse 35, juges 55, VIP 278…" },
+      "source": "Statistique prévente 16.01.26.pdf ; jour J : tickets 2026 décompte jour j.pdf"
     }
   },
   "2027": {
