@@ -365,16 +365,16 @@ export function SiteEvent() {
                       gridTemplateColumns: "110px 100px 1fr auto",
                       alignItems: "center",
                       borderBottom: "1px solid var(--site-border)",
-                      background: entry.isField ? "#1e3a8a" : "var(--site-card)",
+                      background: "var(--site-card)",
                     }}
                   >
                     <div style={{
                       padding: "14px 16px",
                       fontWeight: 700,
                       fontSize: "0.875rem",
-                      color: entry.isField ? "#93c5fd" : "var(--site-blue-dark)",
+                      color: "var(--site-blue-dark)",
                       fontVariantNumeric: "tabular-nums",
-                      borderRight: `2px solid ${entry.isField ? "#3b82f6" : "var(--site-blue)"}`,
+                      borderRight: "2px solid var(--site-blue)",
                     }}>
                       {entry.time}
                       {entry.endTime && entry.endTime !== entry.time ? `–${entry.endTime}` : ""}
@@ -385,7 +385,7 @@ export function SiteEvent() {
                       fontWeight: 700,
                       textTransform: "uppercase",
                       letterSpacing: "0.06em",
-                      color: entry.isField ? "#bfdbfe" : "var(--site-text-muted)",
+                      color: "var(--site-text-muted)",
                       borderRight: "1px solid var(--site-border)",
                     }}>
                       {entry.gender || ""}
@@ -394,17 +394,22 @@ export function SiteEvent() {
                       padding: "14px 20px",
                       fontWeight: 600,
                       fontSize: "0.9rem",
-                      color: entry.isField ? "#fff" : entry.type === "info" ? "var(--site-text-muted)" : "var(--site-text)",
+                      color: entry.type === "info" ? "var(--site-text-muted)" : "var(--site-text)",
                       fontStyle: entry.type === "info" ? "italic" : "normal",
                     }}>
                       {entry.type === "info" ? entry.label : entry.event}
+                      {entry.isField && (
+                        <span style={{ marginLeft: 10, padding: "2px 8px", borderRadius: 999, fontSize: "0.68rem", fontWeight: 700, letterSpacing: "0.04em", textTransform: "uppercase", background: "#eef2f7", color: "var(--site-blue-dark)", verticalAlign: "middle" }}>
+                          Field
+                        </span>
+                      )}
                     </div>
                     {entry.round && (
                       <div style={{
                         padding: "14px 16px",
                         fontSize: "0.75rem",
                         fontWeight: 500,
-                        color: entry.isField ? "rgba(255,255,255,0.6)" : "var(--site-text-muted)",
+                        color: "var(--site-text-muted)",
                         whiteSpace: "nowrap",
                       }}>
                         {entry.round}

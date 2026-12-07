@@ -38,6 +38,7 @@ import {
 } from "./prize-money-utils";
 import { updateEdition, useMeetingEditions } from "./meeting-history-hooks";
 import { defaultTimetableNote, parseTimetablePaste } from "./timetable-import";
+import { isHiddenTimetableEntry } from "../site/timetable-sections";
 import { PreprogrammeScheduleEditor } from "./preprogramme-schedule-editor";
 
 /* ── Shared helpers ──────────────────────────────────────── */
@@ -1284,6 +1285,15 @@ export function WebsiteEditionPage({ Panel, section }) {
     finally { setTimetableSaving(false); }
   }
 
+  async function handleToggleTimetableEntryHidden(id) {
+    const next = (selectedEdition?.timetable || []).map((e) =>
+      e.id === id ? { ...e, hidden: !isHiddenTimetableEntry(e) } : e,
+    );
+    setTimetableSaving(true);
+    try { await updateEdition(effectiveYear, { timetable: next }); }
+    finally { setTimetableSaving(false); }
+  }
+
   async function handleMoveTimetableEntry(id, dir) {
     const arr = [...(selectedEdition?.timetable || [])];
     const idx = arr.findIndex((e) => e.id === id);
@@ -1928,6 +1938,7 @@ export function WebsiteEditionPage({ Panel, section }) {
                         borderBottom: "1px solid #f1f5f9",
                         background: rowBg,
                         color: rowColor,
+                        opacity: !isHeader && isHiddenTimetableEntry(entry) ? 0.6 : 1,
                       }}
                     >
                       {isHeader ? (
@@ -1943,7 +1954,20 @@ export function WebsiteEditionPage({ Panel, section }) {
                           <span style={{ fontSize: "0.8rem", fontWeight: 600, opacity: 0.9 }}>{entry.round || ""}</span>
                         </>
                       )}
-                      <div style={{ display: "flex", gap: 3, justifyContent: "flex-end" }}>
+                      <div style={{ display: "flex", gap: 3, justifyContent: "flex-end", alignItems: "center" }}>
+                        {!isHeader && isHiddenTimetableEntry(entry) && (
+                          <span style={{ fontSize: "0.68rem", fontWeight: 600, padding: "1px 6px", borderRadius: 4, marginRight: 6, background: entry.isField ? "rgba(255,255,255,0.15)" : "#f3f4f6", color: entry.isField ? "#e5e7eb" : "#6b7280" }}>
+                            masqué sur le site
+                          </span>
+                        )}
+                        {!isHeader && (
+                          <button
+                            onClick={() => handleToggleTimetableEntryHidden(entry.id)}
+                            disabled={timetableSaving}
+                            title={isHiddenTimetableEntry(entry) ? "Afficher sur le site" : "Masquer sur le site (reste dans le planning)"}
+                            style={{ padding: "2px 6px", borderRadius: 4, border: "1px solid rgba(0,0,0,0.15)", background: "rgba(255,255,255,0.15)", cursor: "pointer", fontSize: "0.68rem", color: "inherit" }}
+                          >{isHiddenTimetableEntry(entry) ? "Afficher" : "Masquer"}</button>
+                        )}
                         <button
                           onClick={() => handleMoveTimetableEntry(entry.id, -1)}
                           disabled={idx === 0 || timetableSaving}
