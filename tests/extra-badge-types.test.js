@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { nationalBadgeKey, normalizeBusinessRaceBadge, normalizeNamelessBadgeTypes, normalizeNationalBadge, toggleZone } from '../src/app/extra-badge-types.js';
+import { celebrityBadgeKey, nationalBadgeKey, normalizeBusinessRaceBadge, normalizeCelebrityBadge, normalizeNamelessBadgeTypes, normalizeNationalBadge, toggleZone } from '../src/app/extra-badge-types.js';
 
 test('Athlete and Coach start from their former fixed zones', () => {
   const types = normalizeNamelessBadgeTypes(undefined);
@@ -40,11 +40,20 @@ test('toggleZone adds or removes', () => {
   assert.deepEqual(toggleZone(['a', 'b'], 'a'), ['b']);
 });
 
-test('Business Race badge starts from warm-up + infield, saved settings win', () => {
+test('Business Race badge starts from infield only (no warm-up), saved settings win', () => {
   const seed = normalizeBusinessRaceBadge(undefined);
   assert.equal(seed.label, 'Business Race');
-  assert.deepEqual(seed.zoneIds, ['zone-warmup', 'zone-infield']);
+  assert.deepEqual(seed.zoneIds, ['zone-infield']);
   const saved = normalizeBusinessRaceBadge({ category: 'volunteer', zoneIds: ['zone-vip', 'zone-gone'] }, new Set(['zone-vip']));
   assert.equal(saved.category, 'volunteer');
   assert.deepEqual(saved.zoneIds, ['zone-vip']);
+});
+
+test('Influencer vs Athletes badge: infield only by default, own key prefix', () => {
+  const seed = normalizeCelebrityBadge(undefined);
+  assert.equal(seed.label, 'Influencer vs Athletes');
+  assert.equal(seed.category, 'athlete');
+  assert.deepEqual(seed.zoneIds, ['zone-infield']);
+  assert.equal(celebrityBadgeKey('abc'), 'cr-abc');
+  assert.notEqual(celebrityBadgeKey('abc'), nationalBadgeKey('abc'));
 });

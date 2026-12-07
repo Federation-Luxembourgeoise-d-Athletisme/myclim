@@ -26,6 +26,8 @@ import {
   countEntriesByPost,
   filterDoorEntries,
   flattenCheckInEvents,
+  localizeDoorEntry,
+  localizeDoorListName,
   normalizeSearchValue,
   parseGuestImportRows,
 } from "./cash-desk-helpers";
@@ -438,7 +440,7 @@ function CashDeskAdminPage() {
         guestSheet.addRow({
           name: entry.fullName,
           organization: entry.organization,
-          list: entry.listName,
+          list: localizeDoorListName(entry.listName, language),
           places: entry.places,
           admitted: entry.admittedCount,
           last: entry.checkIn?.lastAt ? formatDateTime(entry.checkIn.lastAt) : "",
@@ -461,7 +463,7 @@ function CashDeskAdminPage() {
         logSheet.addRow({
           time: formatDateTime(event.time),
           name: event.displayName,
-          list: event.listName,
+          list: localizeDoorListName(event.listName, language),
           post: event.postName,
           operator: event.operator,
           count: event.count,
@@ -685,7 +687,7 @@ function CashDeskAdminPage() {
                 </tr>
               </thead>
               <tbody>
-                {visibleRows.map((entry) => (
+                {visibleRows.map((row) => localizeDoorEntry(row, language)).map((entry) => (
                   <tr key={entry.key} className={entry.remainingPlaces === 0 ? "is-done" : ""}>
                     <td>
                       <strong>{entry.fullName || "—"}</strong>

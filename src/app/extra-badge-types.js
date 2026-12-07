@@ -66,10 +66,25 @@ function normalizeNationalBadge(stored, availableZoneIds = null) {
 
 // Badge nominatif des coureurs de la Business Race (le nom vient des équipes
 // saisies par les entreprises sur leur portail).
-const BUSINESS_RACE_BADGE_SEED = { label: "Business Race", category: "athlete", zoneIds: ["zone-warmup", "zone-infield"] };
+// Pas de Warm-up pour les coureurs de la Business Race (Margot, 24/11/2026).
+const BUSINESS_RACE_BADGE_SEED = { label: "Business Race", category: "athlete", zoneIds: ["zone-infield"] };
 
 function normalizeBusinessRaceBadge(stored, availableZoneIds = null) {
   return normalizeNamedBadge(stored, BUSINESS_RACE_BADGE_SEED, availableZoneIds);
+}
+
+// Badge nominatif de la course Influencer vs Athletes (pré-programme) : les
+// personnes confirmées dans celebrityRaceContacts. Infield seulement par défaut,
+// comme la Business Race (réglable dans Zones par rôle).
+const CELEBRITY_BADGE_SEED = { label: "Influencer vs Athletes", category: "athlete", zoneIds: ["zone-infield"] };
+
+function normalizeCelebrityBadge(stored, availableZoneIds = null) {
+  return normalizeNamedBadge(stored, CELEBRITY_BADGE_SEED, availableZoneIds);
+}
+
+// Clé de suivi d’impression (volunteerOverrides) d’une personne de cette course.
+function celebrityBadgeKey(contactId) {
+  return `cr-${contactId}`;
 }
 
 function toggleZone(zoneIds = [], zoneId) {
@@ -85,6 +100,9 @@ function nationalBadgeKey(requestId) {
 export {
   NAMELESS_BADGE_SEED,
   BUSINESS_RACE_BADGE_SEED,
+  CELEBRITY_BADGE_SEED,
+  celebrityBadgeKey,
+  normalizeCelebrityBadge,
   NATIONAL_BADGE_SEED,
   nationalBadgeKey,
   normalizeNamelessBadgeTypes,

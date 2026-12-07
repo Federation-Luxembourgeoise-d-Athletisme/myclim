@@ -17,6 +17,7 @@ import {
   planHasIcon,
   planIconHtml,
   planIconSvg,
+  planLabel,
   planPictoBg,
   planShowsText,
 } from "./coque-plan-data";
@@ -96,6 +97,8 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
   const selected = shownElements.find((el) => el.id === selectedId) || null;
   const currentMap = PLAN_MAPS.find((m) => m.key === mapKey);
   const mapLabel = (m) => tr(m.label, MAP_LABELS_EN[m.key]);
+  // Textes du plan (repères, fond, légende) dans la langue de l'application
+  const lang = tr("fr", "en");
 
   function change(updater) {
     setElements((current) => updater(current));
@@ -241,7 +244,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
           </button>
         </div>
       </div>
-      {plan.error ? <p className="panel-note">{plan.error}</p> : null}
+      {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
 
       <div className="cpe-layout">
         <aside className="cpe-panel">
@@ -268,7 +271,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
                       </span>
                     )}
                     <span className="cpe-row__name">
-                      {kind === "ctrl" ? `${tr("Contrôle", "Check")} ${el.label}` : kind === "facility" ? tr(PLAN_FACILITIES[el.facility].label, PLAN_FACILITIES[el.facility].en) : el.label}
+                      {kind === "ctrl" ? `${tr("Contrôle", "Check")} ${el.label}` : kind === "facility" ? tr(PLAN_FACILITIES[el.facility].label, PLAN_FACILITIES[el.facility].en) : planLabel(el, lang)}
                       {el.level !== "rdc" ? <span className="cpe-level">{el.level === "etage" ? "R+1" : "R-1"}</span> : null}
                     </span>
                     {PLAN_MAPS.map((m) => (
@@ -307,6 +310,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
               elements={showGhosts ? shownElements : shownElements.filter((el) => el.maps[mapKey])}
               isGhost={(el) => !el.maps[mapKey]}
               selectedId={selectedId}
+              lang={lang}
               onElementPointerDown={onElementPointerDown}
             >
               {selected?.kind === "line"
@@ -326,7 +330,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
             </PlanCanvas>
           </div>
           <div className="cpe-legend">
-            <PlanLegend elements={shownElements} mapKey={mapKey} />
+            <PlanLegend elements={shownElements} mapKey={mapKey} lang={lang} />
           </div>
         </section>
 
@@ -521,7 +525,7 @@ function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon
             ))}
           </div>
         </div>
-        <p className="cpe-empty">{tr("Version détaillée, avec les juges : onglet Plan juges.", "Detailed version, with the judges: Plan juges tab.")}</p>
+        <p className="cpe-empty">{tr("Version détaillée, avec les juges : onglet Plan juges.", "Detailed version, with the judges: Judges plan tab.")}</p>
       </>
     );
   }

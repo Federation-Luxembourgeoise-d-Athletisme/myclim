@@ -124,7 +124,8 @@ function createEmptyPressFormData() {
 
 function PressRegistrationPage({ loadMailQueueModule }) {
   const { language } = useLanguage();
-  const copy = PRESS_COPY[language] || PRESS_COPY.fr;
+  // Allemand et autres langues : anglais, comme le reste de l'app (useTr).
+  const copy = PRESS_COPY[language] || PRESS_COPY.en;
   const [formData, setFormData] = useState(() => createEmptyPressFormData());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
