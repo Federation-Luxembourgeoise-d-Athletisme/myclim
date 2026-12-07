@@ -12,6 +12,7 @@ import { extractRolesFromProfile, normalizeRole } from "./utils";
 import { buildVipFullName, getVipTourChoiceLabel, VIP_TOUR_OPTIONS } from "./vip-helpers";
 import { useLanguage } from "./language-context";
 import { MyMeetingDayProgramme } from "./my-meeting-day-programme";
+import { VolunteerWithdrawPanel } from "./volunteer-withdraw-panel";
 import { useAuth } from "../context/auth-context";
 
 const VIP_TOUR_GUIDE_TEAM_NAME = "Guides VIP";
@@ -297,6 +298,8 @@ function MyAssignmentsPage(props) {
           <p className="panel-note">{t("assignmentsEmptyParagraph2")}</p>
         </Panel>
       )}
+
+      <VolunteerWithdrawPanel />
     </div>
   );
 }

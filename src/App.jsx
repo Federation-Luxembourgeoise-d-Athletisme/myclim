@@ -132,6 +132,7 @@ const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPag
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
 const CashDeskAdminPageScreen = lazyNamed(() => import("./app/cash-desk-admin-page"), "CashDeskAdminPage");
 const VisaLettersPage = lazyNamed(() => import("./app/visa-letters-page"), "VisaLettersPage");
+const TicketSalesPage = lazyNamed(() => import("./app/ticket-sales-page"), "TicketSalesPage");
 const BusinessRaceAdminPage = lazyNamed(() => import("./app/business-race-admin-page"), "BusinessRaceAdminPage");
 const CelebrityRacePage = lazyNamed(() => import("./app/celebrity-race-page"), "CelebrityRacePage");
 
@@ -707,6 +708,9 @@ export default function App() {
                   <Route path="programme-dimanche" element={<Navigate replace to="/app/planning" />} />
                   <Route path="recapitulatif" element={<TeamsPage view="overview" />} />
                   <Route path="autour-du-meeting" element={<MeetingSupportPage />} />
+                </Route>
+                <Route path="ventes-billets" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navTicketSales" title="Ventes billets" tabs={[]} />}>
+                  <Route index element={<TicketSalesPage />} />
                 </Route>
                 <Route path="planning" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navPlanning" title="Planning" tabs={[]} />}>
                   <Route index element={<MeetingDayProgrammePage />} />

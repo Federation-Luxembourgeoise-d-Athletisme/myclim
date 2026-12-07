@@ -49,6 +49,10 @@ import {
   teamLeadsByGroup,
   toggleGroupInSelection,
 } from "./planning-groups";
+import { downloadPlanningWorkbook } from "./planning-export";
+
+const ZOOM_MIN = 0.5;
+const ZOOM_MAX = 2;
 
 // Équipes & affectations › Planning : un onglet par jour de la CLIM Week
 // (lundi → lundi), en grille ou en liste. Depuis le 24/11/2026 (maquette
@@ -679,12 +683,71 @@ export function MeetingDayProgrammePage() {
   const edition = editions.find((item) => Number(item.year || item.id) === Number(year)) || null;
   const allDays = useAllDayProgrammes(year);
   const [dayKey, setDayKey] = useState("sunday");
+  // Plein écran (01/12/2026) : le planning couvre toute la fenêtre, menu masqué.
+  const [fullscreen, setFullscreen] = useState(false);
+  const planningRef = useRef(null);
+  const [zoom, setZoomState] = useState(() => {
+    try {
+      const saved = Number(window.localStorage.getItem("mdp-zoom"));
+      return saved >= ZOOM_MIN && saved <= ZOOM_MAX ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
+  function setZoom(value) {
+    const next = Math.round(Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, value)) * 10) / 10;
+    setZoomState(next);
+    try {
+      window.localStorage.setItem("mdp-zoom", String(next));
+    } catch {
+      // stockage indisponible : le zoom vaut pour cette visite seulement
+    }
+  }
+
+  useEffect(() => {
+    if (!fullscreen) return undefined;
+    const onKey = (event) => {
+      if (event.key === "Escape" && !document.fullscreenElement) setFullscreen(false);
+    };
+    const onChange = () => {
+      if (!document.fullscreenElement) setFullscreen(false);
+    };
+    document.addEventListener("keydown", onKey);
+    document.addEventListener("fullscreenchange", onChange);
+    document.body.classList.add("mdp-body--full");
+    return () => {
+      document.removeEventListener("keydown", onKey);
+      document.removeEventListener("fullscreenchange", onChange);
+      document.body.classList.remove("mdp-body--full");
+    };
+  }, [fullscreen]);
+
+  function toggleFullscreen() {
+    if (fullscreen) {
+      if (document.fullscreenElement) document.exitFullscreen?.().catch(() => {});
+      setFullscreen(false);
+      return;
+    }
+    setFullscreen(true);
+    // Vrai plein écran quand le navigateur le permet ; sinon le planning couvre la fenêtre.
+    planningRef.current?.requestFullscreen?.().catch(() => {});
+  }
 
   if (yearLoading) return <p className="mdp-status">Chargement du planning…</p>;
   if (!year) return <p className="mdp-status">Choisissez d'abord l'édition affichée dans Site web › Édition.</p>;
 
+  const exportDays = PLANNING_DAYS.filter((day) => allDays[day.key]?.exists && allDays[day.key].programme).map((day) => {
+    const date = getPlanningDayDate(edition?.date, day.key);
+    return {
+      key: day.key,
+      title: `${day.key === "sunday" ? "Dimanche" : day.label}${date ? ` ${formatDayDate(date)}` : ""}`,
+      programme: allDays[day.key].programme,
+      trackEntries: day.key === "sunday" ? getTrackEntries(edition?.timetable) : [],
+    };
+  });
+
   return (
-    <section className="mdp-planning">
+    <section ref={planningRef} className={`mdp-planning${fullscreen ? " mdp-planning--full" : ""}`} style={{ "--mdp-zoom": zoom }}>
       <nav className="mdp-days" aria-label="Jours du planning">
         {PLANNING_DAYS.map((day) => {
           const date = getPlanningDayDate(edition?.date, day.key);
@@ -707,7 +770,12 @@ export function MeetingDayProgrammePage() {
         key={`${year}-${dayKey}`}
         dayKey={dayKey}
         edition={edition}
+        exportDays={exportDays}
+        fullscreen={fullscreen}
         orgTeams={orgTeams}
+        zoom={zoom}
+        onToggleFullscreen={toggleFullscreen}
+        onZoom={setZoom}
         teamAssignments={teamAssignments || []}
         teams={teams}
         year={year}
@@ -716,7 +784,7 @@ export function MeetingDayProgrammePage() {
   );
 }
 
-function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignments }) {
+function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignments, exportDays, fullscreen, onToggleFullscreen, zoom, onZoom }) {
   const day = getPlanningDay(dayKey);
   const isMeetingDay = dayKey === "sunday";
   const { programme: remoteProgramme, exists, loading, error } = useDayProgramme(year, dayKey);
@@ -727,6 +795,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
   const [viewAs, setViewAs] = useState("");
   const [series, setSeries] = useState(null); // { seriesId } (null = fermé)
   const [saveState, setSaveState] = useState("");
+  const [exporting, setExporting] = useState(false);
   const saveTimer = useRef(null);
   const saveVersion = useRef(0);
 
@@ -881,6 +950,21 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
     setSelection(null);
   }
 
+  // Export de toute la semaine (avec « Voir comme » : ce que voit ce groupe).
+  // Le jour affiché prend le brouillon en cours, pas encore enregistré.
+  async function exportExcel() {
+    setExporting(true);
+    try {
+      const days = exportDays.map((item) => (item.key === dayKey && programme ? { ...item, programme } : item));
+      await downloadPlanningWorkbook({ days, categories, catalogue, viewAs, viewLabel: viewAs ? groupLabel(viewAs, catalogue) : "", year });
+    } catch (exportError) {
+      console.error("Impossible d'exporter le planning.", exportError);
+      setSaveState("L'export Excel a échoué. Réessayez dans un instant.");
+    } finally {
+      setExporting(false);
+    }
+  }
+
   function importLastYear() {
     if (exists && !window.confirm(`Remplacer le planning actuel du ${dayTitle.toLowerCase()} par celui de l'an dernier ?`)) return;
     update(() => importLegacyDay(dayKey, LEGACY, teams, orgTeams, findOrganisationTeam));
@@ -1032,6 +1116,29 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
         </button>
         <button className="mdp-btn" type="button" onClick={() => setSeries({ seriesId: "" })}>
           + Briefings par groupe
+        </button>
+        <div className="mdp-zoom" aria-label="Zoom du planning">
+          <button disabled={zoom <= ZOOM_MIN} title="Dézoomer" type="button" onClick={() => onZoom(zoom - 0.1)}>
+            −
+          </button>
+          <button title="Taille normale" type="button" onClick={() => onZoom(1)}>
+            {Math.round(zoom * 100)} %
+          </button>
+          <button disabled={zoom >= ZOOM_MAX} title="Zoomer" type="button" onClick={() => onZoom(zoom + 0.1)}>
+            +
+          </button>
+        </div>
+        <button className="mdp-btn" title={fullscreen ? "Revenir à la page (Échap)" : "Afficher le planning sur tout l'écran"} type="button" onClick={onToggleFullscreen}>
+          {fullscreen ? "✕ Quitter le plein écran" : "⤢ Plein écran"}
+        </button>
+        <button
+          className="mdp-btn"
+          disabled={exporting || !exportDays.length}
+          title={viewAs ? "Toute la semaine, seulement ce que voit ce groupe" : "Toute la semaine : une liste + une grille par jour"}
+          type="button"
+          onClick={exportExcel}
+        >
+          {exporting ? "Export…" : "Exporter (Excel)"}
         </button>
         <button className="mdp-btn" type="button" onClick={() => window.print()}>
           Imprimer

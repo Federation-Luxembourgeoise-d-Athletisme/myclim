@@ -1,6 +1,6 @@
 import { defaultTeamRoles } from "./team-config";
 import { QR_LINK_SOURCES, pickQrSource } from "./qr-link-sources.js";
-import { normalizeBusinessRaceBadge, normalizeNamelessBadgeTypes, normalizeNationalBadge } from "./extra-badge-types.js";
+import { normalizeBusinessRaceBadge, normalizeCelebrityBadge, normalizeNamelessBadgeTypes, normalizeNationalBadge } from "./extra-badge-types.js";
 import accreditationQrEmagazineAthleteUrl from "../assets/accreditation-qr-emagazine-athlete.png";
 import accreditationQrPhotosUrl from "../assets/accreditation-qr-photos.png";
 import accreditationQrResultsLiveAthleteUrl from "../assets/accreditation-qr-results-live-athlete.png";
@@ -399,6 +399,7 @@ function normalizeAccreditationConfigurationPayload(data, roles = defaultTeamRol
     namelessBadgeTypes: normalizeNamelessBadgeTypes(data?.namelessBadgeTypes, availableZoneIds),
     nationalBadge: normalizeNationalBadge(data?.nationalBadge, availableZoneIds),
     businessRaceBadge: normalizeBusinessRaceBadge(data?.businessRaceBadge, availableZoneIds),
+    celebrityBadge: normalizeCelebrityBadge(data?.celebrityBadge, availableZoneIds),
   };
 }
 

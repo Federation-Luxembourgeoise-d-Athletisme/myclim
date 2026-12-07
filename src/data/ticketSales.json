@@ -1,0 +1,440 @@
+{
+  "2024": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Indoor Meeting 2024",
+    "eventStart": "2024-01-21T15:10:00+01:00",
+    "venue": "Luxemburg, Coque",
+    "target": null,
+    "snapshots": [],
+    "final": {
+      "at": "2024-01-29T10:22:00+01:00",
+      "label": "bilan après le meeting",
+      "revenue": 1420,
+      "orders": 64,
+      "byPrice": [
+        {
+          "kind": "earlyBird",
+          "label": "Early Bird Ticket",
+          "price": 8,
+          "tickets": 74,
+          "amount": 592
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis",
+          "price": 12,
+          "tickets": 49,
+          "amount": 588
+        },
+        {
+          "kind": "vip",
+          "label": "VIP (Normalpreis Kat. 2)",
+          "price": 60,
+          "tickets": 4,
+          "amount": 240
+        }
+      ],
+      "spectators": 1406,
+      "source": "Statistik_1706520161.pdf ; spectateurs : RAPPORT - MEETING 2025.pdf"
+    }
+  },
+  "2025": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Luxembourg Indoor Meeting 2025",
+    "eventStart": "2025-01-19T14:00:00+01:00",
+    "venue": "Luxemburg, Coque",
+    "target": null,
+    "snapshots": [],
+    "final": {
+      "at": null,
+      "label": "rapport du meeting (pas de relevé Ticket Regional)",
+      "revenue": null,
+      "orders": null,
+      "byPrice": [
+        {
+          "kind": "earlyBird",
+          "label": "Early birds (regular)",
+          "price": null,
+          "tickets": 57,
+          "amount": null
+        },
+        {
+          "kind": "regular",
+          "label": "E-tickets (regular)",
+          "price": null,
+          "tickets": 83,
+          "amount": null
+        },
+        {
+          "kind": "vip",
+          "label": "VIP (early birds 11 + e-tickets 9)",
+          "price": null,
+          "tickets": 20,
+          "amount": null
+        }
+      ],
+      "spectators": 2576,
+      "source": "RAPPORT - MEETING 2025.pdf (Live presence)"
+    }
+  },
+  "2026": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Luxembourg Indoor Meeting 2026",
+    "eventStart": "2026-01-18T14:00:00+01:00",
+    "venue": "Luxemburg, Coque",
+    "target": null,
+    "snapshots": [],
+    "final": {
+      "at": "2026-01-16T08:30:00+01:00",
+      "label": "prévente à J-2",
+      "revenue": 4739,
+      "netToOrganiser": 4164.42,
+      "fees": 639.58,
+      "orders": 296,
+      "byPrice": [
+        {
+          "kind": "earlyBird",
+          "label": "Early Bird entrée",
+          "price": 8,
+          "tickets": 84,
+          "amount": 672
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis",
+          "price": 12,
+          "tickets": 64,
+          "amount": 768
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis.",
+          "price": 12,
+          "tickets": 228,
+          "amount": 2736,
+          "uncertain": "catégorie dans laquelle sortent aussi les billets pré-imprimés par la Coque : impossible de distinguer une vraie vente d’une pré-impression (même point de vente 00000, même prix)"
+        },
+        {
+          "kind": "reduced",
+          "label": "entrée simple -50%",
+          "price": 6,
+          "tickets": 23,
+          "amount": 138
+        },
+        {
+          "kind": "vipEarlyBird",
+          "label": "Early Bird entrée (Kat. 2)",
+          "price": 50,
+          "tickets": 1,
+          "amount": 50
+        },
+        {
+          "kind": "vip",
+          "label": "Normalpreis (Kat. 2)",
+          "price": 75,
+          "tickets": 5,
+          "amount": 375
+        },
+        {
+          "kind": "free",
+          "label": "entrée simple -100%",
+          "price": 0,
+          "tickets": 403,
+          "amount": 0
+        },
+        {
+          "kind": "free",
+          "label": "Freikarte",
+          "price": 0,
+          "tickets": 60,
+          "amount": 0
+        }
+      ],
+      "spectators": null,
+      "dayOf": {
+        "scannedTickets": 1800,
+        "accredited": 654,
+        "breakdown": {
+          "volunteers": 141,
+          "loc": 47,
+          "press": 35,
+          "judges": 55,
+          "vip": 278,
+          "preprogramme": 64,
+          "races": 20,
+          "cheer": 14
+        },
+        "note": "bénévoles 141, LOC 47, presse 35, cheer 14, courses 12+8, pré-programme 64, juges 55, VIP 278"
+      },
+      "source": "Statistique prévente 16.01.26.pdf ; jour J : tickets 2026 décompte jour j.pdf ; avis de paiement par période : RE__Statistiques_entrées_2026"
+    },
+    "saleOpens": "2025-11-17T00:00:00+01:00",
+    "history": {
+      "note": "payants cumulés, recalculés depuis les avis de paiement Ticket Regional par période",
+      "source": "RE__Statistiques_entrées_2026 (17.11.25 → 25.01.26)",
+      "points": [
+        {
+          "at": "2025-11-30T23:59:00+01:00",
+          "paid": 56,
+          "free": 15
+        },
+        {
+          "at": "2025-12-07T23:59:00+01:00",
+          "paid": 71,
+          "free": 235
+        },
+        {
+          "at": "2025-12-14T23:59:00+01:00",
+          "paid": 102,
+          "free": 243
+        },
+        {
+          "at": "2025-12-28T23:59:00+01:00",
+          "paid": 147
+        },
+        {
+          "at": "2025-12-31T23:59:00+01:00",
+          "paid": 151
+        },
+        {
+          "at": "2026-01-11T23:59:00+01:00",
+          "paid": 290
+        },
+        {
+          "at": "2026-01-16T08:30:00+01:00",
+          "paid": 405,
+          "free": 463
+        }
+      ]
+    },
+    "afterEvent": {
+      "at": "2026-01-25T23:59:00+01:00",
+      "label": "bilan complet (guichets jour J compris)",
+      "tickets": 2507,
+      "paid": 624,
+      "free": 1183,
+      "revenue": 15893,
+      "orders": 427,
+      "external": 827,
+      "internal": 1680,
+      "byPrice": [
+        {
+          "kind": "earlyBird",
+          "label": "Early Bird entrée",
+          "price": 8,
+          "tickets": 84
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis",
+          "price": 12,
+          "tickets": 64
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis. (en ligne)",
+          "price": 12,
+          "tickets": 445
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis. (pré-imprimés Coque)",
+          "price": 12,
+          "tickets": 700,
+          "uncertain": "pré-imprimés par la Coque pour son guichet (ventes internes, 8 400 €) : pas payés via Ticket Regional, vente réelle inconnue"
+        },
+        {
+          "kind": "reduced",
+          "label": "entrée simple -50%",
+          "price": 6,
+          "tickets": 23
+        },
+        {
+          "kind": "vipEarlyBird",
+          "label": "Early Bird entrée (Kat. 2)",
+          "price": 50,
+          "tickets": 1
+        },
+        {
+          "kind": "vip",
+          "label": "Normalpreis (Kat. 2)",
+          "price": 75,
+          "tickets": 7
+        },
+        {
+          "kind": "free",
+          "label": "entrée simple -100%",
+          "price": 0,
+          "tickets": 403
+        },
+        {
+          "kind": "free",
+          "label": "Freikarte",
+          "price": 0,
+          "tickets": 778
+        },
+        {
+          "kind": "free",
+          "label": "VIP Freikarte",
+          "price": 0,
+          "tickets": 2
+        }
+      ],
+      "source": "Prévente.pdf (Veranstaltungsrapport)",
+      "coque": 700,
+      "onlineGross": 7493,
+      "received": {
+        "total": 6197.86,
+        "transfers": [
+          {
+            "at": "2025-12-11",
+            "amount": 403.34,
+            "period": "17.11–30.11.2025",
+            "gross": 462
+          },
+          {
+            "at": "2025-12-30",
+            "amount": 254.17,
+            "period": "01.12–14.12.2025",
+            "gross": 354
+          },
+          {
+            "at": "2026-01-08",
+            "amount": 518.06,
+            "period": "15.12–28.12.2025",
+            "gross": 587
+          },
+          {
+            "at": "2026-01-23",
+            "amount": 39.72,
+            "period": "29.12–31.12.2025",
+            "gross": 48
+          },
+          {
+            "at": "2026-01-23",
+            "amount": 1635.03,
+            "period": "01.01–11.01.2026",
+            "gross": 1869
+          },
+          {
+            "at": "2026-02-05",
+            "amount": 3347.54,
+            "period": "12.01–25.01.2026",
+            "gross": 4173
+          }
+        ],
+        "note": "virements Ticket Regional reçus par la FLA (Margot, 07.12.2026) ; brut 7 493 € − frais 1 295,14 €"
+      },
+      "note": "15 893 € de recette = 7 493 € payés en ligne (virés à la FLA) + 8 400 € de ventes internes = 700 « Normalpreis. » pré-imprimés par la Coque",
+      "fees": {
+        "presale": {
+          "external": 668.39,
+          "internal": 749
+        },
+        "system": {
+          "external": 206.75,
+          "internal": 420
+        },
+        "deductedFromTransfers": 1295.14,
+        "note": "retenus sur les virements : prévente externe 668,39 € + système de tous les billets 626,75 € (dont 420 € pour les 1 680 billets internes : 700 Coque + 980 gratuits FLA)"
+      }
+    },
+    "coquePreprinted": {
+      "printed": 700,
+      "faceValue": 8400,
+      "unsold": 322,
+      "note": "700 billets à 12 € pré-imprimés par la Coque, vendus aux caisses d’entrée le jour J, tous à 12 € (Margot). Recette réelle 4 532 € (espèces 2 060 € + SumUp 2 472 €) = 378 billets (écart de caisse 4 €) → 322 invendus",
+      "fees": {
+        "presale": 749,
+        "system": 175,
+        "systemDeductedFromTransfers": true
+      },
+      "dayOfTakings": {
+        "cashDesk1": 978,
+        "cashDesk2": 1082,
+        "sumup": 2472,
+        "total": 4532,
+        "note": "caisse 1 : 2 278 − 1 300 fonds de caisse ; caisse 2 : 2 352 − 1 270 ; SumUp 2 472 € (fiches 18_1 caisse1/caisse2, Margot)"
+      },
+      "estimated": false,
+      "sold": 378
+    }
+  },
+  "2027": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Luxembourg Indoor Meeting 2027",
+    "eventStart": "2027-01-17T16:00:00+01:00",
+    "venue": "Luxemburg, Coque - Arena",
+    "target": null,
+    "snapshots": [
+      {
+        "at": "2026-12-01T11:13:55+01:00",
+        "organiser": 2,
+        "outlets": 3,
+        "internet": 164,
+        "total": 169,
+        "paid": 169,
+        "source": "Schnell_Statistik_CMCM_LUXEMBOURG_INDOOR_MEETING_2027_2027-01-17_16-00.pdf"
+      },
+      {
+        "at": "2026-12-07T11:00:00+01:00",
+        "total": 338,
+        "revenue": 2013.6,
+        "netToOrganiser": 1780.51,
+        "fees": 263.8,
+        "orders": 74,
+        "external": 186,
+        "internal": 152,
+        "byPrice": [
+          {
+            "kind": "earlyBird",
+            "label": "Early Bird",
+            "price": 8,
+            "tickets": 89,
+            "amount": 712
+          },
+          {
+            "kind": "vipEarlyBird",
+            "label": "Early Bird (Kat. 2)",
+            "price": 60,
+            "tickets": 19,
+            "amount": 1140
+          },
+          {
+            "kind": "clubs",
+            "label": "Early Bird FLA für Vereine 40 % Ermäßigt",
+            "price": 4.8,
+            "tickets": 32,
+            "amount": 153.6
+          },
+          {
+            "kind": "clubs",
+            "label": "FLA für Vereine 40 % Ermäßigt alt",
+            "price": 8,
+            "tickets": 1,
+            "amount": 8
+          },
+          {
+            "kind": "under18",
+            "label": "Early Bird Unter 18 Jahren",
+            "price": 0,
+            "tickets": 46,
+            "amount": 0
+          },
+          {
+            "kind": "free",
+            "label": "Freikarte",
+            "price": 0,
+            "tickets": 151,
+            "amount": 0
+          }
+        ],
+        "source": "Situation prévente CMCM Meeting, 07.12.2026.pdf"
+      }
+    ],
+    "coquePreprinted": {
+      "unsold": null,
+      "note": "pas encore pré-imprimés au 07.12.2026"
+    }
+  }
+}

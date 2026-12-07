@@ -1071,6 +1071,18 @@ textarea {
   background: #fbd0d0;
 }
 
+/* Encadré « Me désister » de l'espace bénévole. */
+.volunteer-withdraw { display: grid; gap: 10px; padding: 16px 18px; }
+.volunteer-withdraw__head h2 { margin: 0 0 4px; font-size: 1rem; }
+.volunteer-withdraw__text, .volunteer-withdraw__contact { margin: 0; font-size: 0.86rem; color: #43606b; }
+.volunteer-withdraw__contact a, .volunteer-withdraw__text a { color: #1a4aa1; }
+.volunteer-withdraw .button { justify-self: start; }
+.volunteer-withdraw__form { display: grid; gap: 8px; max-width: 520px; }
+.volunteer-withdraw__field { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: #17324a; }
+.volunteer-withdraw__field textarea { font: inherit; font-weight: 400; font-size: 0.86rem; padding: 6px 8px; border: 1px solid #c9d6e4; border-radius: 6px; resize: vertical; }
+.volunteer-withdraw__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-status.sheet-status--withdraw { margin-left: 4px; padding: 1px 7px; font-size: 11px; font-weight: 600; border-radius: 4px; background: #fde3e3; color: #9f2020; }
+
 .button--ghost {
   background: rgba(255, 255, 255, 0.12);
   color: #f7f6f3;
@@ -12627,3 +12639,17 @@ button.xc-card:hover { border-color: #9fb3c8; }
 .mdp-cateditor__palette { display: flex; flex-wrap: wrap; gap: 5px; padding: 6px 0 6px 28px; }
 .mdp-cateditor__palette button { width: 20px; height: 20px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #cfd9e6; cursor: pointer; }
 .mdp-cateditor__palette button.is-on { box-shadow: 0 0 0 2px #13213a; }
+
+/* ── Planning : zoom et plein écran — 2026-12-01 ───── */
+.mdp-grid, .mdp-list { zoom: var(--mdp-zoom, 1); }
+.mdp-zoom { display: inline-flex; border: 1px solid #cfd9e6; border-radius: 6px; overflow: hidden; }
+.mdp-zoom button { border: 0; background: #fff; padding: 3px 8px; font: inherit; font-size: 12px; font-weight: 600; color: #1a4aa1; cursor: pointer; min-width: 26px; font-variant-numeric: tabular-nums; }
+.mdp-zoom button + button { border-left: 1px solid #e3e8ef; }
+.mdp-zoom button:hover:not(:disabled) { background: #eef4fb; }
+.mdp-zoom button:disabled { color: #b9c6d4; cursor: default; }
+.mdp-btn:disabled { opacity: .5; cursor: default; }
+body.mdp-body--full { overflow: hidden; }
+.mdp-planning--full { position: fixed; inset: 0; z-index: 2000; background: #f4f6f9; padding: 10px 12px; overflow: auto; align-content: start; }
+.mdp-planning--full .mdp-gridwrap { max-height: calc(100vh - 150px); }
+.mdp-planning--full .mdp-listwrap { max-height: calc(100vh - 150px); }
+@media print { .mdp-zoom { display: none; } .mdp-planning--full { position: static; padding: 0; } .mdp-grid, .mdp-list { zoom: 1; } }

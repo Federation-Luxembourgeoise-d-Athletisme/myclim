@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import QRCode from "qrcode";
 import { NavLink, useLocation } from "react-router-dom";
 import { useActiveEdition, useSiteEditionYear } from "../app/edition";
 import { useAthleteRegistry, useAthletes } from "../app/athlete-portal-hooks";
@@ -24,6 +25,10 @@ import flaLogo from "../assets/fla-logo.png";
 import thanksPhoto from "../assets/site-gallery/gallery-volunteers.jpg";
 import flaClubsQr from "../assets/fla-clubs-qr.png";
 import flaClubs from "../data/flaClubs.json";
+// Run / Jump / Throw pictograms of the "Athletics Discovery Corner" deck.
+import pictoRun from "../assets/emag-discovery/run.svg";
+import pictoJump from "../assets/emag-discovery/jump.svg";
+import pictoThrow from "../assets/emag-discovery/throw.svg";
 import { SponsorLogo } from "./sponsor-logo";
 import { cutoutFrameStyle, photoFrameStyle } from "./emagazine-athlete-data";
 import {
@@ -350,6 +355,130 @@ function ClubsPage() {
           ))}
         </tbody>
       </table>
+      </div>
+    </section>
+  );
+}
+
+// Absolute URL: the page is also read in an iframe and printed.
+const QUIZ_URL = "https://cmcm-luxembourg-indoor-meeting.lu/quiz";
+
+const DISCOVERY_DISCIPLINES = [
+  {
+    id: "run",
+    label: "Run",
+    picto: pictoRun,
+    what: "Moving quickly, with lots of energy, on two legs.",
+    challenge: "30 metres, as fast as you can",
+  },
+  {
+    id: "jump",
+    label: "Jump",
+    picto: pictoJump,
+    what: "Pushing off with your legs to get as far as possible.",
+    challenge: "From the line, as far as you can",
+  },
+  {
+    id: "throw",
+    label: "Throw",
+    picto: pictoThrow,
+    what: "Sending an object as far as you can.",
+    challenge: "The ball, as far as you can",
+  },
+];
+
+const DISCOVERY_TIMELINE = [
+  { year: "776 BC", text: "First Olympic race, in Olympia" },
+  { year: "1896", text: "Modern Olympic Games in Athens" },
+  { year: "1928", text: "Women join Olympic athletics" },
+  { year: "1952", text: "Josy Barthel wins 1500 m gold for Luxembourg in Helsinki" },
+  { year: "Today", text: "Your story starts here" },
+];
+
+const QUIZ_THEME_LABELS = ["Athletics in Luxembourg", "Athletics worldwide", "The basics", "The meeting"];
+
+// "What is athletics?": editorial, Run / Jump / Throw, history and the public
+// quiz (button online, QR code on paper). Inspired by the Discovery Corner deck.
+function DiscoveryPage() {
+  const [quizQr, setQuizQr] = useState("");
+  useEffect(() => {
+    let cancelled = false;
+    QRCode.toDataURL(QUIZ_URL, { margin: 1, width: 240, color: { dark: "#0b2545" } })
+      .then((dataUrl) => !cancelled && setQuizQr(dataUrl))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  return (
+    <section className="site-emag-page site-emag-discovery">
+      <header className="site-emag-discovery__head">
+        <p className="site-emag-discovery__eyebrow">Athletics Discovery Corner</p>
+        <h2>What is athletics?</h2>
+        <p className="site-emag-discovery__motto">Run <span>·</span> Jump <span>·</span> Throw</p>
+      </header>
+
+      <div className="site-emag-discovery__edito">
+        <p>
+          Athletics is the oldest sport in the world, and the simplest. Run, jump, throw: three movements every
+          child already knows, measured with a stopwatch or a tape. From the first race at Olympia to tonight’s
+          start lists at the Coque, the idea has never changed: faster, higher, further than yesterday.
+        </p>
+        <p>
+          It is also the most open of sports. No ball, no team needed to start, just a pair of shoes. Indoors,
+          everything happens right in front of you: 60 metres in under seven seconds, a bar cleared a few metres
+          from the stand. Test what you know with our quiz, then come and try it in a club.
+        </p>
+      </div>
+
+      <div className="site-emag-discovery__cards">
+        {DISCOVERY_DISCIPLINES.map((discipline, index) => (
+          <article key={discipline.id} className={`site-emag-discovery__card site-emag-discovery__card--${discipline.id}`}>
+            <div className="site-emag-discovery__card-head">
+              <span className="site-emag-discovery__num">{index + 1}</span>
+              <img src={discipline.picto} alt="" />
+              <h3>{discipline.label}</h3>
+            </div>
+            <p className="site-emag-discovery__what">{discipline.what}</p>
+            <p className="site-emag-discovery__try"><strong>Your challenge</strong> {discipline.challenge}</p>
+          </article>
+        ))}
+      </div>
+
+      <div className="site-emag-discovery__corner">
+        <strong>Want to try?</strong>
+        <span>
+          Meet us at the <b>Athletics Discovery Corner</b> during the meeting: run, jump and throw with our team.
+        </span>
+      </div>
+
+      <ol className="site-emag-discovery__timeline">
+        {DISCOVERY_TIMELINE.map((step) => (
+          <li key={step.year}>
+            <strong>{step.year}</strong>
+            <span>{step.text}</span>
+          </li>
+        ))}
+      </ol>
+
+      <div className="site-emag-discovery__quiz">
+        <div className="site-emag-discovery__quiz-text">
+          <p className="site-emag-discovery__eyebrow">Test yourself</p>
+          <h3>The athletics quiz</h3>
+          <p>Four themes, a few minutes a game. How well do you know athletics?</p>
+          <div className="site-emag-discovery__themes">
+            {QUIZ_THEME_LABELS.map((label) => <span key={label}>{label}</span>)}
+          </div>
+          <a className="site-emag-discovery__button" href={QUIZ_URL} target="_blank" rel="noopener noreferrer">
+            Play the quiz →
+          </a>
+          <p className="site-emag-discovery__note">Quiz in French · cmcm-luxembourg-indoor-meeting.lu/quiz</p>
+        </div>
+        <figure>
+          {quizQr ? <img src={quizQr} alt="QR code to the athletics quiz" /> : <span />}
+          <figcaption>Scan me!</figcaption>
+        </figure>
       </div>
     </section>
   );
@@ -931,6 +1060,14 @@ function useMagazinePages({ editionYear = null, configOverride = null } = {}) {
           pageId,
           title: emagazine.thanks.title,
           element: <ThanksPage edition={currentEdition} config={emagazine.thanks} sponsors={sponsors} />,
+        }];
+      }
+      if (pageId === "discovery") {
+        return [{
+          key: "discovery",
+          pageId,
+          title: "What is athletics?",
+          element: <DiscoveryPage />,
         }];
       }
       if (pageId === "clubs") {

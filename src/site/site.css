@@ -5151,6 +5151,317 @@
   line-height: 1.55;
 }
 
+/* "What is athletics?" page: Athletics Discovery Corner deck colours
+   (FLA red #e53742, track blue #009dda / #106d9e). */
+.site-emag-page.site-emag-discovery :is(h2, h3, p, li, figcaption) {
+  color: inherit;
+}
+
+.site-emag-page.site-emag-discovery {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 0 0 24px;
+  color: #0b2545;
+}
+
+.site-emag-page .site-emag-discovery__head {
+  position: relative;
+  padding: 40px 44px 28px;
+  color: #ffffff;
+  /* Track lanes, like the deck's blue track photo. */
+  background:
+    repeating-linear-gradient(100deg, transparent 0 84px, rgba(255, 255, 255, 0.85) 84px 87px),
+    linear-gradient(160deg, #009dda 0%, #106d9e 100%);
+}
+
+.site-emag-page .site-emag-discovery__eyebrow {
+  margin: 0 0 6px;
+  font-size: 0.78rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+
+.site-emag-page .site-emag-discovery__head h2 {
+  margin: 0;
+  font-size: 3.3rem;
+  line-height: 1;
+  font-weight: 800;
+  text-shadow: 0 2px 14px rgba(11, 37, 69, 0.35);
+}
+
+.site-emag-page .site-emag-discovery__motto {
+  display: inline-block;
+  margin: 16px 0 0;
+  padding: 6px 14px;
+  border-radius: 6px;
+  background: #e53742;
+  font-size: 1.15rem;
+  font-weight: 800;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
+.site-emag-page .site-emag-discovery__motto span {
+  opacity: 0.6;
+}
+
+.site-emag-page .site-emag-discovery__edito {
+  columns: 2;
+  column-gap: 26px;
+  padding: 0 44px;
+  font-size: 0.92rem;
+  line-height: 1.55;
+}
+
+.site-emag-page .site-emag-discovery__edito p {
+  margin: 0 0 8px;
+}
+
+.site-emag-page .site-emag-discovery__edito p:first-child::first-letter {
+  float: left;
+  margin: 4px 8px 0 0;
+  color: #e53742;
+  font-size: 3.2rem;
+  line-height: 0.8;
+  font-weight: 800;
+}
+
+.site-emag-page .site-emag-discovery__cards {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+  padding: 0 44px;
+}
+
+.site-emag-page .site-emag-discovery__card {
+  display: flex;
+  flex-direction: column;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #f2f7fb;
+  font-size: 0.82rem;
+  line-height: 1.4;
+}
+
+.site-emag-page .site-emag-discovery__card-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 14px;
+  color: #ffffff;
+  background: #e53742;
+}
+
+.site-emag-page .site-emag-discovery__card--jump .site-emag-discovery__card-head {
+  background: #009dda;
+}
+
+.site-emag-page .site-emag-discovery__card--throw .site-emag-discovery__card-head {
+  background: #106d9e;
+}
+
+.site-emag-page .site-emag-discovery__num {
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  background: #ffffff;
+  color: #0b2545;
+  font-size: 0.75rem;
+  font-weight: 800;
+}
+
+.site-emag-page .site-emag-discovery__card-head img {
+  width: 34px;
+  height: 34px;
+  object-fit: contain;
+}
+
+.site-emag-page .site-emag-discovery__card-head h3 {
+  margin: 0;
+  font-size: 1.25rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.site-emag-page .site-emag-discovery__what {
+  flex: 1;
+  margin: 12px 14px 6px;
+  font-weight: 700;
+}
+
+.site-emag-page .site-emag-discovery__try {
+  margin: 10px 14px 14px;
+  padding-top: 8px;
+  border-top: 1px dashed rgba(11, 37, 69, 0.2);
+}
+
+.site-emag-page .site-emag-discovery__try strong {
+  color: #e53742;
+}
+
+.site-emag-page .site-emag-discovery__corner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 44px;
+  padding: 14px 20px;
+  border: 2px dashed #009dda;
+  border-radius: 14px;
+  background: #f2f7fb;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.site-emag-page .site-emag-discovery__corner strong {
+  flex: none;
+  color: #e53742;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.site-emag-page .site-emag-discovery__corner b {
+  color: #106d9e;
+}
+
+.site-emag-page .site-emag-discovery__timeline {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 8px;
+  margin: 0;
+  padding: 0 44px;
+  list-style: none;
+}
+
+.site-emag-page .site-emag-discovery__timeline li {
+  position: relative;
+  padding-top: 16px;
+  font-size: 0.76rem;
+  line-height: 1.35;
+}
+
+/* Line + dot over each step. */
+.site-emag-page .site-emag-discovery__timeline li::before {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 0;
+  right: -8px;
+  height: 2px;
+  background: #009dda;
+}
+
+.site-emag-page .site-emag-discovery__timeline li::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: #e53742;
+}
+
+.site-emag-page .site-emag-discovery__timeline li:last-child::before {
+  right: 0;
+}
+
+.site-emag-page .site-emag-discovery__timeline strong {
+  display: block;
+  color: #106d9e;
+  font-size: 1.05rem;
+  font-weight: 800;
+}
+
+.site-emag-page .site-emag-discovery__quiz {
+  display: flex;
+  align-items: center;
+  gap: 26px;
+  margin: auto 44px 0;
+  padding: 20px 28px;
+  border-radius: 18px;
+  color: #ffffff;
+  background: linear-gradient(135deg, #e53742 0%, #c5212f 100%);
+}
+
+.site-emag-page .site-emag-discovery__quiz-text {
+  flex: 1;
+}
+
+.site-emag-page .site-emag-discovery__quiz h3 {
+  margin: 0 0 6px;
+  font-size: 2rem;
+  line-height: 1.1;
+  font-weight: 800;
+}
+
+.site-emag-page .site-emag-discovery__quiz-text > p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+
+.site-emag-page .site-emag-discovery__themes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 16px;
+}
+
+.site-emag-page .site-emag-discovery__themes span {
+  padding: 3px 10px;
+  border: 1px solid rgba(255, 255, 255, 0.6);
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+
+.site-emag-page .site-emag-discovery__button {
+  display: inline-block;
+  padding: 10px 22px;
+  border-radius: 8px;
+  background: #ffffff;
+  color: #e53742;
+  font-size: 1.05rem;
+  font-weight: 800;
+  text-decoration: none;
+}
+
+.site-emag-page .site-emag-discovery__button:hover {
+  background: #0b2545;
+  color: #ffffff;
+}
+
+.site-emag-page .site-emag-discovery__quiz .site-emag-discovery__note {
+  margin-top: 10px;
+  font-size: 0.72rem;
+  opacity: 0.85;
+}
+
+.site-emag-page .site-emag-discovery__quiz figure {
+  margin: 0;
+  text-align: center;
+}
+
+.site-emag-page .site-emag-discovery__quiz figure img,
+.site-emag-page .site-emag-discovery__quiz figure span {
+  display: block;
+  width: 136px;
+  height: 136px;
+  padding: 8px;
+  border-radius: 10px;
+  background: #ffffff;
+}
+
+.site-emag-page .site-emag-discovery__quiz figcaption {
+  margin-top: 6px;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
 /* FLA clubs page (2026 e-magazine): red fading to white, then a red table. */
 .site-emag-clubs {
   display: flex;

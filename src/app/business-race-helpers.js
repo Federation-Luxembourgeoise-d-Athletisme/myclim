@@ -292,6 +292,28 @@ function countTeamVipRunners(team = {}) {
   return listTeamSlots(team).filter(({ runner }) => runner.vip && runnerIsFilled(runner)).length;
 }
 
+// Winner Card : l'entreprise choisit parmi ses invités VIP (présents au VIP
+// pendant le programme international) la personne qui la remettra en cas de
+// victoire. Une seule par portail (champ winnerCardPresenter sur la fiche).
+function canPresentWinnerCard(entry = {}) {
+  return entry.placeType !== "standard";
+}
+
+function getWinnerCardPresenter(entries = []) {
+  return entries.find((entry) => entry && entry.winnerCardPresenter === true && canPresentWinnerCard(entry)) || null;
+}
+
+// Changements à écrire pour désigner entryId (ou personne si vide) :
+// [{ id, winnerCardPresenter }] pour chaque fiche dont la valeur change.
+function buildWinnerCardPatches(entries = [], entryId = "") {
+  return entries
+    .filter(Boolean)
+    .map((entry) => ({ id: entry.id, winnerCardPresenter: Boolean(entryId) && entry.id === entryId && canPresentWinnerCard(entry) }))
+    .filter((patch) => patch.winnerCardPresenter !== (entries.find((entry) => entry?.id === patch.id)?.winnerCardPresenter === true));
+}
+
+export { buildWinnerCardPatches, canPresentWinnerCard, getWinnerCardPresenter };
+
 // Réglages communs (admin seulement) : dernière modification des équipes et
 // entraînements au passage de témoin. Plusieurs lignes d'entraînement
 // possibles selon les disponibilités ; chacune s'applique aux équipes cochées

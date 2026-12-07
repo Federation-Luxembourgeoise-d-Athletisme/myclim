@@ -641,6 +641,9 @@ function VolunteersPage(props) {
     if (nextStatus === "Annulé" || nextStatus === "Candidature reçue") {
       await persistVolunteerPatchWithAlertsAndSync(id, {
         workflowStatus: nextStatus,
+        // Le désistement traite (ou annule) la demande envoyée par le bénévole.
+        withdrawalRequestedAt: null,
+        withdrawalReason: "",
         assignedRole: "",
         assignedRoles: [],
         teamRole: "Bénévole",
@@ -979,6 +982,14 @@ function VolunteersPage(props) {
                           >
                             {getStatusLabel(volunteer.workflowStatus)}
                           </span>
+                          {volunteer.withdrawalRequestedAt && volunteer.workflowStatus !== "Annulé" ? (
+                            <span
+                              className="sheet-status sheet-status--withdraw"
+                              title={[t("withdrawalRequestedHint"), volunteer.withdrawalReason].filter(Boolean).join(" — ")}
+                            >
+                              {t("withdrawalRequestedLabel")}
+                            </span>
+                          ) : null}
                         </td>
                         <td className="sheet-teams">
                           <SheetTeamCell

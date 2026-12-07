@@ -31,7 +31,8 @@ import { useAccreditationConfiguration, useJudgeRoster, useTeamConfiguration } f
 import { normalizeComparableValue } from "./u14-helpers";
 import { enterQueue } from "./accreditation-queue";
 import { REASON_LABELS, STEP_LABELS, canPrintStep, countSteps, getBadgeStep } from "./accreditation-steps";
-import { nationalBadgeKey, toggleZone } from "./extra-badge-types";
+import { celebrityBadgeKey, nationalBadgeKey, toggleZone } from "./extra-badge-types";
+import { CELEBRITY_RACES, getCelebrityDisplayName } from "./celebrity-race-helpers";
 import { isBusinessRacePortal, listBusinessRaceRunners } from "./business-race-helpers";
 import { getNationalRaceDefinition, isNationalRacePacer, NATIONAL_RACE_REQUESTS_COLLECTION } from "./national-races-helpers";
 import { recordMatchesEdition } from "./edition";
@@ -192,6 +193,7 @@ function AccreditationsPage(props) {
     namelessBadgeTypes,
     nationalBadge,
     businessRaceBadge,
+    celebrityBadge,
     loading: accreditationLoading,
     error: accreditationError,
   } = useAccreditationConfiguration(roles);
@@ -214,6 +216,8 @@ function AccreditationsPage(props) {
   const [nationalAthletes, setNationalAthletes] = useState([]);
   // Business Race : coureurs des équipes saisies par les entreprises (badge nominatif).
   const [businessRunners, setBusinessRunners] = useState([]);
+  // Influencer vs Athletes Race : personnes confirmées (badge nominatif).
+  const [celebrityRunners, setCelebrityRunners] = useState([]);
   // Badges cochés pour l'impression (plus de file : on coche, on imprime).
   const [printSelection, setPrintSelection] = useState(() => new Set());
   const [peopleType, setPeopleType] = useState("volunteers");
@@ -1104,7 +1108,7 @@ function AccreditationsPage(props) {
     ]);
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   function updateBadgeStorageLocation(volunteerId, location) {
@@ -1491,7 +1495,7 @@ function AccreditationsPage(props) {
     );
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   async function generateNonNominativeBadgePdf() {
@@ -1645,7 +1649,7 @@ function AccreditationsPage(props) {
     ]);
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   const normalizedRoleSearch = roleSearch.trim().toLowerCase();
@@ -1816,6 +1820,90 @@ function AccreditationsPage(props) {
     };
   }, [canOperatePrinting]);
 
+  // Influencer vs Athletes Race : seules les personnes confirmées de l'édition en cours.
+  useEffect(() => {
+    if (!canOperatePrinting || editionLoading || !activeEditionId) return undefined;
+    return onSnapshot(
+      query(collection(db, "celebrityRaceContacts"), where("editionId", "==", activeEditionId)),
+      (snapshot) =>
+        setCelebrityRunners(
+          snapshot.docs
+            .map((entry) => ({ id: entry.id, ...entry.data() }))
+            .filter((contact) => contact.status === "confirmed")
+            .map((contact) => ({ ...contact, key: celebrityBadgeKey(contact.id), displayName: getCelebrityDisplayName(contact) }))
+            .sort((left, right) =>
+              `${left.race} ${left.lastName || left.alias || ""} ${left.firstName || ""}`.localeCompare(
+                `${right.race} ${right.lastName || right.alias || ""} ${right.firstName || ""}`,
+                "fr",
+              ),
+            ),
+        ),
+      () => setCelebrityRunners([]),
+    );
+  }, [activeEditionId, canOperatePrinting, editionLoading]);
+
+  // Course d'une personne : « Influencer Race » ou « Athletes Race » (mêmes mots en FR et EN).
+  function getCelebrityRaceLabel(contact) {
+    return CELEBRITY_RACES.find((race) => race.id === contact.race)?.en || "Influencer Race";
+  }
+  const celebrityZoneLabels = sortedZones.filter((zone) => celebrityBadge.zoneIds.includes(zone.id)).map((zone) => formatZoneLabel(zone));
+
+  async function printCelebrityBadges(contacts) {
+    const list = contacts.filter((contact) => canPrintStep(getBadgeStep(getVolunteerOverride(contact.key))));
+    if (!list.length) return;
+    const printedAt = new Date().toISOString();
+    const resourceCards = await buildResourceCardsForVisual("athlete");
+    const badgeItems = list.map((contact) => ({
+      volunteerId: contact.key,
+      // Sans prénom ni nom, le pseudo (compte Instagram) s'imprime à la place.
+      name: contact.displayName,
+      firstName: contact.firstName || (contact.lastName ? "" : contact.alias || ""),
+      lastName: contact.lastName || "",
+      category: celebrityBadge.category,
+      role: getCelebrityRaceLabel(contact),
+      roleNames: [getCelebrityRaceLabel(contact)],
+      zoneIds: celebrityBadge.zoneIds,
+      zoneLabels: celebrityZoneLabels,
+      resourceCards,
+    }));
+    const historyEntries = badgeItems.map((item, index) => ({
+      id: `${item.volunteerId}-${Date.now()}-${index}`,
+      volunteerId: item.volunteerId,
+      name: item.name,
+      roleLabel: item.role,
+      roleNames: item.roleNames,
+      zoneLabels: item.zoneLabels,
+      printedAt,
+      generatedBy: getCurrentOperatorLabel(),
+      reviewStatus: "",
+      reviewComment: "",
+    }));
+    const nextOverrides = { ...volunteerOverrides };
+    badgeItems.forEach((item) => {
+      nextOverrides[item.volunteerId] = {
+        ...getVolunteerOverride(item.volunteerId),
+        printStatus: "Imprimé",
+        lastPrintedAt: printedAt,
+        handedOverAt: null,
+        warningMessage: "",
+        printedSnapshot: { roleLabel: item.role, roleNames: item.roleNames, zoneIds: item.zoneIds },
+      };
+    });
+    await persistAccreditationConfiguration(
+      buildCurrentConfiguration({
+        volunteerOverrides: nextOverrides,
+        printHistory: [{ id: `celebrity-race-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
+      }),
+      tr(`${list.length} badge(s) Influencer vs Athletes imprimé(s).`, `${list.length} Influencer vs Athletes badge(s) printed.`),
+    );
+    openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
+  }
+
+  function updateCelebrityBadge(patch) {
+    persistAccreditationConfiguration({ celebrityBadge: { ...celebrityBadge, ...patch } }, tr("Badge Influencer vs Athletes enregistré.", "Influencer vs Athletes badge saved."));
+  }
+
   // Libellé d'un coureur Business Race : équipe · passage (toujours en anglais sur le badge).
   function getBusinessRunnerLabel(runner, printed = false) {
     const english = printed || tr("fr", "en") === "en";
@@ -1872,7 +1960,7 @@ function AccreditationsPage(props) {
       tr(`${list.length} badge(s) Business Race imprimé(s).`, `${list.length} Business Race badge(s) printed.`),
     );
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   function updateBusinessRaceBadge(patch) {
@@ -1943,7 +2031,7 @@ function AccreditationsPage(props) {
       tr(`${list.length} badge(s) course nationale imprimé(s).`, `${list.length} national race badge(s) printed.`),
     );
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
-    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
 
   // Réglages des badges sans nom et du badge course nationale (enregistrement partiel, fusionné).
@@ -2017,6 +2105,16 @@ function AccreditationsPage(props) {
       location: getBadgeStorageLocation(runner.key),
       setLocation: (location) => updateBadgeStorageLocation(runner.key, location),
       handOver: () => markBadgeHandedOver({ id: runner.key }),
+    })),
+    ...celebrityRunners.map((contact) => ({
+      key: contact.key,
+      name: contact.displayName,
+      role: getCelebrityRaceLabel(contact),
+      kind: "Influencer vs Athletes",
+      step: getBadgeStep(getVolunteerOverride(contact.key)).step,
+      location: getBadgeStorageLocation(contact.key),
+      setLocation: (location) => updateBadgeStorageLocation(contact.key, location),
+      handOver: () => markBadgeHandedOver({ id: contact.key }),
     })),
   ].filter((row) => row.step === "done" || row.step === "given");
 
@@ -2544,6 +2642,52 @@ function AccreditationsPage(props) {
                       </tr>
                     );
                   })()}
+                  <tr className="acc-matrix__group">
+                    <td colSpan={sortedZones.length + 2}>
+                      Influencer vs Athletes{" "}
+                      <small>{tr("badge nominatif, personnes confirmées dans Pré-programme › Influencer vs Athletes", "named badge, people confirmed in Pre-programme › Influencer vs Athletes")}</small>
+                    </td>
+                  </tr>
+                  {(() => {
+                    const category = BADGE_CATEGORIES.find((item) => item.key === celebrityBadge.category);
+                    return (
+                      <tr>
+                        <td className="acc-matrix__role">
+                          <strong>{celebrityBadge.label}</strong>
+                          <small>{tr(`${celebrityRunners.length} confirmé(s)`, `${celebrityRunners.length} confirmed`)}</small>
+                        </td>
+                        <td className="acc-matrix__band">
+                          <span className="acc-matrix__category">
+                            <i style={{ background: category?.color }} />
+                            <select aria-label={tr("Bande du badge Influencer vs Athletes", "Influencer vs Athletes badge band")} value={celebrityBadge.category} onChange={(event) => updateCelebrityBadge({ category: event.target.value })}>
+                              {BADGE_CATEGORIES.map((item) => (
+                                <option key={item.key} value={item.key}>
+                                  {item.label}
+                                </option>
+                              ))}
+                            </select>
+                          </span>
+                        </td>
+                        {sortedZones.map((zone) => {
+                          const on = celebrityBadge.zoneIds.includes(zone.id);
+                          return (
+                            <td key={zone.id} className="acc-matrix__cell">
+                              <button
+                                aria-label={on
+                                  ? tr(`Retirer ${zone.name} à l'Influencer vs Athletes`, `Remove ${zone.name} from Influencer vs Athletes`)
+                                  : tr(`Donner ${zone.name} à l'Influencer vs Athletes`, `Give ${zone.name} to Influencer vs Athletes`)}
+                                aria-pressed={on}
+                                className={`acc-matrix__toggle${on ? " is-on" : ""}`}
+                                style={on ? { background: category?.color } : undefined}
+                                type="button"
+                                onClick={() => updateCelebrityBadge({ zoneIds: toggleZone(celebrityBadge.zoneIds, zone.id) })}
+                              />
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })()}
                 </tbody>
               </table>
             </div>
@@ -2960,6 +3104,7 @@ function AccreditationsPage(props) {
               { id: "press", label: tr("Presse", "Press"), count: acceptedPressRegistrations.length },
               { id: "national", label: tr("Courses nationales", "National races"), count: nationalAthletes.length },
               { id: "businessRace", label: "Business Race", count: businessRunners.length },
+              { id: "celebrity", label: "Influencer vs Athletes", count: celebrityRunners.length },
               { id: "vip", label: "VIP", count: queuedVipBadgeCount },
               { id: "nominless", label: tr("Sans nom (athlètes, coachs)", "Without name (athletes, coaches)"), count: null },
             ].map((type) => (
@@ -3147,6 +3292,84 @@ function AccreditationsPage(props) {
               businessRunners.filter((runner) => canPrintStep(getBadgeStep(getVolunteerOverride(runner.key)))),
               (runner) => runner.key,
               printBusinessRaceBadges,
+            )}
+          </Panel>
+          ) : null}
+
+          {peopleType === "celebrity" ? (
+          <Panel
+            title="Influencer vs Athletes"
+            subtitle={tr(
+              "Badge nominatif des personnes confirmées dans Pré-programme › Influencer vs Athletes (statut « Confirmé »). Sans prénom ni nom, le pseudo s'imprime. Les zones et la couleur se règlent dans Réglages › Zones par rôle.",
+              "Named badge for the people confirmed in Pre-programme › Influencer vs Athletes (status 'Confirmed'). Without a first or last name, the alias is printed. Zones and colour are set in Settings › Zones by role.",
+            )}
+          >
+            <div className="table-wrap">
+              <table className="data-table data-table--admin acc-people-table">
+                <thead>
+                  <tr>
+                    <th className="acc-cb" aria-label={tr("Cocher", "Select")} />
+                    <th>{tr("Personne", "Person")}</th>
+                    <th>{tr("Course", "Race")}</th>
+                    <th>Zones</th>
+                    <th>{tr("Étape", "Step")}</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {celebrityRunners.map((contact) => {
+                    const stepInfo = getBadgeStep(getVolunteerOverride(contact.key));
+                    return (
+                      <tr key={contact.key}>
+                        <td className="acc-cb">
+                          {canPrintStep(stepInfo) ? (
+                            <input
+                              aria-label={tr(`Cocher ${contact.displayName}`, `Select ${contact.displayName}`)}
+                              checked={printSelection.has(contact.key)}
+                              type="checkbox"
+                              onChange={(event) => togglePrintSelection(contact.key, event.target.checked)}
+                            />
+                          ) : null}
+                        </td>
+                        <td>
+                          <span className="acc-people-name">{contact.displayName}</span>
+                          {contact.alias && (contact.firstName || contact.lastName) ? <span className="acc-people-muted"> · {contact.alias}</span> : null}
+                        </td>
+                        <td>{getCelebrityRaceLabel(contact)}</td>
+                        <td>
+                          {celebrityZoneLabels.length ? (
+                            <span className="acc-people-zones">{celebrityZoneLabels.join(", ")}</span>
+                          ) : (
+                            <span className="acc-people-muted">{tr("aucune zone", "no zone")}</span>
+                          )}
+                        </td>
+                        <td>
+                          {stepInfo.step ? <span className={STEP_PILL_CLASS[stepInfo.step]}>{tr(STEP_LABELS[stepInfo.step].fr, STEP_LABELS[stepInfo.step].en)}</span> : null}
+                        </td>
+                        <td className="acc-people-actions">
+                          {stepInfo.step === "done" ? (
+                            <button className="button button--secondary button--small" type="button" onClick={() => markBadgeHandedOver({ id: contact.key })}>
+                              {tr("Remis", "Handed over")}
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!celebrityRunners.length ? (
+                    <tr>
+                      <td colSpan="6" className="acc-people-empty">
+                        {tr("Personne n'est encore confirmé pour l'Influencer vs Athletes.", "Nobody is confirmed for Influencer vs Athletes yet.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            {renderPrintBar(
+              celebrityRunners.filter((contact) => canPrintStep(getBadgeStep(getVolunteerOverride(contact.key)))),
+              (contact) => contact.key,
+              printCelebrityBadges,
             )}
           </Panel>
           ) : null}
@@ -4112,7 +4335,7 @@ function AccreditationsPage(props) {
                         {selectedPrintHistoryBatch.items.length ? (
                           selectedPrintHistoryBatch.items.map((entry) => (
                             <tr key={entry.id}>
-                              <td>{entry.name || "-"}</td>
+                              <td>{entry.name === "Non nominatif" ? tr(entry.name, "Without name") : entry.name || "-"}</td>
                               <td>{entry.roleLabel || "-"}</td>
                               <td>
                                 {Array.isArray(entry.zoneLabels)

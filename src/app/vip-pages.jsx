@@ -21,7 +21,7 @@ import businessRacePhoto from "../assets/site-gallery/preprog-business-1.jpg";
 import { BoxToggle, BusinessRaceBillingSection, BusinessRaceSteps, BusinessRaceTeamsSection, BusinessRaceWelcome } from "./business-race-portal";
 import { useCollapsedState } from "./collapsible-state";
 import { getBusinessRaceCopy } from "./business-race-copy";
-import { RUNNER_VIP_SOURCE, isBusinessRacePortal } from "./business-race-helpers";
+import { RUNNER_VIP_SOURCE, buildWinnerCardPatches, canPresentWinnerCard, getWinnerCardPresenter, isBusinessRacePortal } from "./business-race-helpers";
 import {
   VIP_TOUR_OPTIONS,
   buildVipFullName,
@@ -1137,6 +1137,16 @@ function VipPartnerPortalPage() {
     }
   }
 
+  // Winner Card : une seule personne par portail, parmi les invités VIP.
+  async function chooseWinnerCard(entryId) {
+    const patches = buildWinnerCardPatches(entries, entryId);
+    // Retirer l'ancien d'abord, puis désigner le nouveau.
+    const ordered = [...patches.filter((patch) => !patch.winnerCardPresenter), ...patches.filter((patch) => patch.winnerCardPresenter)];
+    for (const patch of ordered) {
+      if (!(await handleEntryUpdate(patch.id, { winnerCardPresenter: patch.winnerCardPresenter }))) return;
+    }
+  }
+
   function startEdit(entry) {
     setEditingId(entry.id);
     setEditDraft({
@@ -1290,6 +1300,8 @@ function VipPartnerPortalPage() {
   // peut encore modifier les équipes après la date limite.
   const isStaffSession = Boolean(auth.currentUser) && !String(auth.currentUser.uid).startsWith("vip-portal-");
   const businessCopy = getBusinessRaceCopy(language);
+  const winnerCardPresenter = isBusinessRace ? getWinnerCardPresenter(entries) : null;
+  const hasVipGuest = entries.some((entry) => canPresentWinnerCard(entry));
   const offerList = (
     <ul className="vip-portal-offer">
       <li><strong>{p.placeVip}</strong> — {p.offerVip}</li>
@@ -1773,6 +1785,23 @@ function VipPartnerPortalPage() {
                 ) : null}
               </BoxToggle>
               <div className="br-box-body" hidden={Boolean(collapsedBoxes.list)}>
+              {isBusinessRace && !loading ? (
+                <div className={`br-winner-card${winnerCardPresenter ? " is-set" : ""}`}>
+                  <strong>🏆 {businessCopy.winnerCardTitle}</strong>
+                  <p>{businessCopy.winnerCardHint}</p>
+                  <p className="br-winner-card__status">
+                    {winnerCardPresenter
+                      ? businessCopy.winnerCardChosen.replace(
+                          "{name}",
+                          [fullName(winnerCardPresenter.firstName, winnerCardPresenter.lastName) || "—", winnerCardPresenter.jobTitle].filter(Boolean).join(", "),
+                        )
+                      : hasVipGuest
+                        ? businessCopy.winnerCardNone
+                        : businessCopy.winnerCardNoVip}
+                  </p>
+                  {winnerCardPresenter && !winnerCardPresenter.jobTitle ? <p className="br-winner-card__warn">{businessCopy.winnerCardRoleMissing}</p> : null}
+                </div>
+              ) : null}
               {loading ? (
                 <p className="vip-portal-muted">{p.loading}</p>
               ) : entries.length === 0 ? (
@@ -1835,6 +1864,39 @@ function VipPartnerPortalPage() {
                               <strong>{fullName(entry.firstName, entry.lastName) || "—"}</strong>
                               <span className="vip-portal-sub" title={entry.email || ""}>{entry.email || "—"}</span>
                               {entry.notes ? <span className="vip-portal-sub vip-portal-sub--note" title={entry.notes}>“{entry.notes}”</span> : null}
+                              {isBusinessRace && canPresentWinnerCard(entry) ? (
+                                entry.winnerCardPresenter === true ? (
+                                  <>
+                                    <span className="br-winner-tag">
+                                      🏆 {businessCopy.winnerCardTag}
+                                      <button type="button" className="vip-portal-link" onClick={() => chooseWinnerCard("")}>{businessCopy.winnerCardClear}</button>
+                                    </span>
+                                    <label className="br-winner-role">
+                                      <span>{businessCopy.winnerCardRole}</span>
+                                      <input
+                                        key={entry.jobTitle || ""}
+                                        defaultValue={entry.jobTitle || ""}
+                                        placeholder={businessCopy.winnerCardRolePlaceholder}
+                                        className={entry.jobTitle ? "" : "is-missing"}
+                                        onBlur={(event) => {
+                                          const value = event.target.value.trim();
+                                          if (value !== (entry.jobTitle || "")) handleEntryUpdate(entry.id, { jobTitle: value });
+                                        }}
+                                        onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
+                                      />
+                                    </label>
+                                  </>
+                                ) : (
+                                  <button
+                                    type="button"
+                                    className="br-winner-pick"
+                                    title={businessCopy.winnerCardPickTitle}
+                                    onClick={() => chooseWinnerCard(entry.id)}
+                                  >
+                                    🏆 {businessCopy.winnerCardPick}
+                                  </button>
+                                )
+                              ) : null}
                             </td>
                             {showPlaceColumn ? (
                               <td>
