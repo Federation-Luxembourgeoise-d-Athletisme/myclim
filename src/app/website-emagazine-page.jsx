@@ -1340,6 +1340,12 @@ export function WebsiteEmagazinePage({ Panel }) {
       );
     }
 
+    if (page.id === "discovery") {
+      return (
+        <EditorSection title="What is athletics? · Quiz" description="Short editorial, Run / Jump / Throw (from the Athletics Discovery Corner deck), a history timeline, and a button + QR code to the public quiz (/quiz). The text is kept in the app's code: ask for a change." />
+      );
+    }
+
     if (page.id === "clubs") {
       return (
         <EditorSection title="Athletics clubs" description="&quot;Want to discover athletics?&quot;: the FLA clubs with email, website and phone, and the QR code of the 2026 magazine. The list is kept in the app's code (src/data/flaClubs.json): ask for an update when a club changes." />
