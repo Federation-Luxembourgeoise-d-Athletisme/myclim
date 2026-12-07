@@ -98,7 +98,7 @@ export function parseTimetablePaste(text) {
         isField: FIELD_EVENTS.has(discipline),
       });
     } else {
-      entries.push({ id: newId(entries.length), type: "info", time, label });
+      entries.push({ id: newId(entries.length), type: "info", time, label, ...(gender ? { gender } : {}) });
     }
   });
 

@@ -1,4 +1,6 @@
+import { useMemo, useState } from "react";
 import { NavLink, useOutletContext } from "react-router-dom";
+import { buildTimetableSections } from "./timetable-sections";
 import { useSiteEditionYear } from "../app/edition";
 import {
   createPrizeMoneySystemsDraft,
@@ -101,6 +103,18 @@ export function SiteEvent() {
 
   const timetable = Array.isArray(currentEdition?.timetable) ? currentEdition.timetable : [];
   const timetableVisible = currentEdition?.timetableStatus === "visible";
+  const timetableSections = useMemo(
+    () => buildTimetableSections(timetable, { mergeHeatsIn: ["PRE-PROGRAM"] }),
+    [timetable],
+  );
+  // The pre-programme starts folded, the main programme open; a click flips either.
+  const [sectionToggles, setSectionToggles] = useState({});
+  const isSectionOpen = (section) => {
+    const defaultOpen = section.label !== "PRE-PROGRAM";
+    return sectionToggles[section.key] ? !defaultOpen : defaultOpen;
+  };
+  const toggleSection = (section) =>
+    setSectionToggles((prev) => ({ ...prev, [section.key]: !prev[section.key] }));
   const disciplines = Array.isArray(currentEdition?.disciplines) ? currentEdition.disciplines : [];
   const prizeMoneySystems = createPrizeMoneySystemsDraft(currentEdition?.prizeMoneySystems);
   const usedPrizeSystemKeys = Array.from(
@@ -306,30 +320,49 @@ export function SiteEvent() {
             lead={currentEdition?.timetableNote || "Approximate schedule for competition day. Times may be adjusted — please check the official programme closer to the event."}
           />
 
-          {timetableVisible && timetable.length > 0 ? (
+          {timetableVisible && timetableSections.length > 0 ? (
             <div style={{ overflow: "hidden", borderRadius: "var(--site-radius)", border: "1px solid var(--site-border)" }}>
-              {timetable.map((entry, i) =>
-                entry.type === "header" ? (
-                  <div
-                    key={entry.id || i}
-                    style={{
-                      padding: "10px 24px",
-                      background: entry.label === "PRE-PROGRAM" ? "var(--site-red)" : "#1e3a5f",
-                      color: "#fff",
-                      fontWeight: 800,
-                      fontSize: "0.8rem",
-                      letterSpacing: "0.1em",
-                      textTransform: "uppercase",
-                    }}
-                  >
-                    {entry.label}
-                  </div>
-                ) : (
+              {timetableSections.map((section) => {
+                const open = isSectionOpen(section);
+                return (
+                  <div key={section.key}>
+                    {section.label ? (
+                      <button
+                        type="button"
+                        onClick={() => toggleSection(section)}
+                        aria-expanded={open}
+                        style={{
+                          display: "flex",
+                          alignItems: "center",
+                          gap: 12,
+                          width: "100%",
+                          padding: "10px 24px",
+                          border: 0,
+                          cursor: "pointer",
+                          textAlign: "left",
+                          background: section.label === "PRE-PROGRAM" ? "var(--site-red)" : "#1e3a5f",
+                          color: "#fff",
+                          fontWeight: 800,
+                          fontSize: "0.8rem",
+                          letterSpacing: "0.1em",
+                          textTransform: "uppercase",
+                        }}
+                      >
+                        <span style={{ display: "inline-block", width: 10, transition: "transform .15s", transform: open ? "rotate(90deg)" : "none" }}>▸</span>
+                        <span>{section.label}</span>
+                        <span style={{ marginLeft: "auto", fontWeight: 600, letterSpacing: "0.04em", opacity: 0.85, fontVariantNumeric: "tabular-nums" }}>
+                          {section.firstTime}
+                          {section.lastTime && section.lastTime !== section.firstTime ? `–${section.lastTime}` : ""}
+                          {open ? "" : ` · ${section.rows.length} ${section.rows.length > 1 ? "items" : "item"}`}
+                        </span>
+                      </button>
+                    ) : null}
+                    {open && section.rows.map((entry, i) => (
                   <div
                     key={entry.id || i}
                     style={{
                       display: "grid",
-                      gridTemplateColumns: "80px 100px 1fr auto",
+                      gridTemplateColumns: "110px 100px 1fr auto",
                       alignItems: "center",
                       borderBottom: "1px solid var(--site-border)",
                       background: entry.isField ? "#1e3a8a" : "var(--site-card)",
@@ -344,6 +377,7 @@ export function SiteEvent() {
                       borderRight: `2px solid ${entry.isField ? "#3b82f6" : "var(--site-blue)"}`,
                     }}>
                       {entry.time}
+                      {entry.endTime && entry.endTime !== entry.time ? `–${entry.endTime}` : ""}
                     </div>
                     <div style={{
                       padding: "14px 12px",
@@ -377,8 +411,10 @@ export function SiteEvent() {
                       </div>
                     )}
                   </div>
-                )
-              )}
+                    ))}
+                  </div>
+                );
+              })}
             </div>
           ) : (
             <div style={{
