@@ -8,7 +8,7 @@
     "snapshots": [],
     "final": {
       "at": "2024-01-29T10:22:00+01:00",
-      "tickets": 127,
+      "label": "bilan après le meeting",
       "revenue": 1420,
       "orders": 64,
       "byPrice": [
@@ -16,7 +16,57 @@
         { "kind": "regular", "label": "Normalpreis", "price": 12, "tickets": 49, "amount": 588 },
         { "kind": "vip", "label": "VIP (Normalpreis Kat. 2)", "price": 60, "tickets": 4, "amount": 240 }
       ],
-      "source": "Statistik_1706520161.pdf"
+      "spectators": 1406,
+      "source": "Statistik_1706520161.pdf ; spectateurs : RAPPORT - MEETING 2025.pdf"
+    }
+  },
+  "2025": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Luxembourg Indoor Meeting 2025",
+    "eventStart": "2025-01-19T14:00:00+01:00",
+    "venue": "Luxemburg, Coque",
+    "target": null,
+    "snapshots": [],
+    "final": {
+      "at": null,
+      "label": "rapport du meeting (pas de relevé Ticket Regional)",
+      "revenue": null,
+      "orders": null,
+      "byPrice": [
+        { "kind": "earlyBird", "label": "Early birds (regular)", "price": null, "tickets": 57, "amount": null },
+        { "kind": "regular", "label": "E-tickets (regular)", "price": null, "tickets": 83, "amount": null },
+        { "kind": "vip", "label": "VIP (early birds 11 + e-tickets 9)", "price": null, "tickets": 20, "amount": null }
+      ],
+      "spectators": 2576,
+      "source": "RAPPORT - MEETING 2025.pdf (Live presence)"
+    }
+  },
+  "2026": {
+    "provider": "Ticket Regional",
+    "event": "CMCM Luxembourg Indoor Meeting 2026",
+    "eventStart": "2026-01-18T14:00:00+01:00",
+    "venue": "Luxemburg, Coque",
+    "target": null,
+    "snapshots": [],
+    "final": {
+      "at": "2026-01-16T08:30:00+01:00",
+      "label": "prévente à J-2",
+      "revenue": 4739,
+      "netToOrganiser": 4164.42,
+      "fees": 639.58,
+      "orders": 296,
+      "byPrice": [
+        { "kind": "earlyBird", "label": "Early Bird entrée", "price": 8, "tickets": 84, "amount": 672 },
+        { "kind": "regular", "label": "Normalpreis", "price": 12, "tickets": 64, "amount": 768 },
+        { "kind": "regular", "label": "Normalpreis.", "price": 12, "tickets": 228, "amount": 2736 },
+        { "kind": "reduced", "label": "entrée simple -50%", "price": 6, "tickets": 23, "amount": 138 },
+        { "kind": "vipEarlyBird", "label": "Early Bird entrée (Kat. 2)", "price": 50, "tickets": 1, "amount": 50 },
+        { "kind": "vip", "label": "Normalpreis (Kat. 2)", "price": 75, "tickets": 5, "amount": 375 },
+        { "kind": "free", "label": "entrée simple -100%", "price": 0, "tickets": 403, "amount": 0 },
+        { "kind": "free", "label": "Freikarte", "price": 0, "tickets": 60, "amount": 0 }
+      ],
+      "spectators": null,
+      "source": "Statistique prévente 16.01.26.pdf"
     }
   },
   "2027": {
@@ -32,6 +82,7 @@
         "outlets": 3,
         "internet": 164,
         "total": 169,
+        "free": 0,
         "paid": 169,
         "source": "Schnell_Statistik_CMCM_LUXEMBOURG_INDOOR_MEETING_2027_2027-01-17_16-00.pdf"
       }

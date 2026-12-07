@@ -63,58 +63,77 @@ function pickYear(siteEditionYear) {
 }
 
 function money(value) {
-  return `${Math.round(Number(value || 0)).toLocaleString("fr-LU")} €`;
+  return value == null ? "—" : `${Math.round(Number(value || 0)).toLocaleString("fr-LU")} €`;
 }
 
 const PRICE_KIND_LABELS = {
   earlyBird: { fr: "Early-bird", en: "Early-bird" },
   regular: { fr: "Plein tarif", en: "Full price" },
+  reduced: { fr: "Réduit", en: "Reduced" },
+  vipEarlyBird: { fr: "VIP early-bird", en: "VIP early-bird" },
   vip: { fr: "VIP", en: "VIP" },
   under18: { fr: "Moins de 18 ans", en: "Under 18" },
 };
 
-// Bilans finaux des éditions précédentes (relevé Ticket Regional après le meeting).
-function PreviousEditions({ editions, currentYear, currentTotal, tr }) {
+// Billets à 0 € (invitations, billets imprimés par la Coque) : émis, pas vendus.
+function isFreeLine(line) {
+  return line.kind === "free" || line.price === 0;
+}
+
+// Bilan d'une édition passée : payants / gratuits à partir des lignes par tarif.
+function summariseFinal(final) {
+  const lines = final.byPrice || [];
+  const paid = lines.filter((l) => !isFreeLine(l)).reduce((sum, l) => sum + (l.tickets || 0), 0);
+  const free = lines.filter(isFreeLine).reduce((sum, l) => sum + (l.tickets || 0), 0);
+  return { ...final, paid, free };
+}
+
+// Éditions précédentes : prévente payante, gratuits, recette, spectateurs.
+function PreviousEditions({ editions, currentYear, currentSold, tr }) {
   if (!editions.length) return null;
   return (
     <div className="ts-card ts-card--flush">
       <div className="ts-card__head ts-card__head--pad">
         <strong>{tr("Éditions précédentes", "Previous editions")}</strong>
-        <span className="ts-muted">{tr("bilan final Ticket Regional (internet + points de vente, hors caisse sur place)", "Ticket Regional final report (online + box offices, excluding door sales)")}</span>
+        <span className="ts-muted">{tr("prévente Ticket Regional (hors caisse le jour J) · gratuits = billets à 0 €, non comptés comme vendus", "Ticket Regional presale (excluding door sales) · free = 0 € tickets, not counted as sold")}</span>
       </div>
       <div className="ts-tablewrap">
         <table className="ts-table">
           <thead>
             <tr>
               <th>{tr("Édition", "Edition")}</th>
-              <th className="ts-num">{tr("Billets", "Tickets")}</th>
+              <th>{tr("Relevé", "Report")}</th>
+              <th className="ts-num">{tr("Vendus", "Sold")}</th>
+              <th className="ts-num">{tr("Gratuits", "Free")}</th>
               <th className="ts-num">{tr("Recette", "Revenue")}</th>
               <th className="ts-num">{tr("Commandes", "Orders")}</th>
-              <th className="ts-num">{tr("Billets / cde", "Tickets / order")}</th>
               <th>{tr("Par tarif", "By price")}</th>
+              <th className="ts-num">{tr("Spectateurs", "Spectators")}</th>
               <th className="ts-num">{currentYear} vs</th>
             </tr>
           </thead>
           <tbody>
             {editions.map(({ year, data }) => {
-              const f = data.final;
-              const diff = f.tickets ? Math.round(((currentTotal - f.tickets) / f.tickets) * 100) : null;
+              const f = summariseFinal(data.final);
+              const diff = f.paid ? Math.round(((currentSold - f.paid) / f.paid) * 100) : null;
               return (
                 <tr key={year}>
                   <td className="ts-nowrap"><strong>{year}</strong> <span className="ts-muted">{dateLabel(new Date(data.eventStart))}</span></td>
-                  <td className="ts-num"><strong>{num(f.tickets)}</strong></td>
-                  <td className="ts-num">{money(f.revenue)}</td>
-                  <td className="ts-num">{num(f.orders)}</td>
-                  <td className="ts-num">{f.orders ? (f.tickets / f.orders).toFixed(1).replace(".", ",") : "—"}</td>
+                  <td className="ts-muted">{f.at ? `${dateLabel(new Date(f.at))} · ` : ""}{f.label}</td>
+                  <td className="ts-num"><strong>{num(f.paid)}</strong></td>
+                  <td className="ts-num">{f.free ? num(f.free) : "—"}</td>
+                  <td className="ts-num" title={f.netToOrganiser ? `${tr("Net organisateur", "Net to organiser")} : ${money(f.netToOrganiser)}` : undefined}>{money(f.revenue)}</td>
+                  <td className="ts-num">{f.orders == null ? "—" : num(f.orders)}</td>
                   <td>
                     <div className="ts-prices">
                       {(f.byPrice || []).map((p) => (
-                        <span key={`${p.kind}-${p.price}`} className="ts-price" title={`${p.label} · ${money(p.amount)}`}>
-                          {tr(PRICE_KIND_LABELS[p.kind]?.fr || p.label, PRICE_KIND_LABELS[p.kind]?.en || p.label)} {money(p.price)} <strong>×{num(p.tickets)}</strong>
+                        <span key={p.label} className={`ts-price${isFreeLine(p) ? " ts-price--free" : ""}`} title={`${p.label}${p.amount != null ? ` · ${money(p.amount)}` : ""}`}>
+                          {tr(PRICE_KIND_LABELS[p.kind]?.fr || p.label, PRICE_KIND_LABELS[p.kind]?.en || p.label)}{p.price ? ` ${money(p.price)}` : ""} <strong>×{num(p.tickets)}</strong>
                         </span>
                       ))}
                     </div>
                   </td>
+                  <td className="ts-num">{f.spectators ? num(f.spectators) : "—"}</td>
                   <td className={`ts-num ${diff >= 0 ? "ts-up" : "ts-down"}`}>{diff == null ? "—" : `${diff >= 0 ? "+" : ""}${diff} %`}</td>
                 </tr>
               );
@@ -234,7 +253,9 @@ export function TicketSalesPage() {
 
   const view = useMemo(() => {
     const snapshots = [...(data?.snapshots || [])]
-      .map((s) => ({ ...s, date: new Date(s.at) }))
+      // total = billets vendus (payants) ; issued = tout ce que Ticket Regional a émis,
+      // gratuits compris (billets imprimés par la Coque, invitations à 0 €).
+      .map((s) => ({ ...s, date: new Date(s.at), issued: s.total, free: s.free || 0, total: s.total - (s.free || 0) }))
       .sort((a, b) => a.date - b.date)
       .map((s, i, list) => {
         const prev = list[i - 1];
@@ -261,22 +282,23 @@ export function TicketSalesPage() {
   }
 
   const { latest, previous, snapshots } = view;
-  const unpaid = latest.total - latest.paid;
+  const unpaid = latest.issued - latest.paid;
   const daysLeft = Math.ceil((view.eventStart - now) / DAY);
   const maxChannel = Math.max(1, ...CHANNELS.map((c) => latest[c.key] || 0));
   const previousEditions = Object.keys(TICKET_SALES)
-    .filter((y) => y < year && TICKET_SALES[y].final?.tickets)
+    .filter((y) => y < year && TICKET_SALES[y].final)
     .sort((a, b) => b.localeCompare(a))
     .map((y) => ({ year: y, data: TICKET_SALES[y] }));
-  const reference = previousEditions[0] || null;
-  const referenceDiff = reference ? Math.round(((latest.total - reference.data.final.tickets) / reference.data.final.tickets) * 100) : null;
+  // Référence : l'édition précédente la plus récente qui a des ventes payantes.
+  const reference = previousEditions.map((e) => ({ ...e, final: summariseFinal(e.data.final) })).find((e) => e.final.paid) || null;
+  const referenceDiff = reference ? Math.round(((latest.total - reference.final.paid) / reference.final.paid) * 100) : null;
 
   function exportCsv() {
     downloadCsv(`ventes-billets-${year}.csv`, [
       [data.event, data.provider],
       [],
-      [tr("Relevé", "Report"), "Total", tr("Évolution", "Change"), tr("Par jour", "Per day"), ...CHANNELS.map((c) => tr(c.fr, c.en)), tr("Payés", "Paid")],
-      ...snapshots.map((s) => [dateLabel(s.date, true), s.total, s.delta ?? "", s.perDay != null ? s.perDay.toFixed(1) : "", ...CHANNELS.map((c) => s[c.key]), s.paid]),
+      [tr("Relevé", "Report"), tr("Vendus", "Sold"), tr("Gratuits", "Free"), tr("Émis", "Issued"), tr("Évolution", "Change"), tr("Par jour", "Per day"), ...CHANNELS.map((c) => tr(c.fr, c.en)), tr("Encaissés", "Collected")],
+      ...snapshots.map((s) => [dateLabel(s.date, true), s.total, s.free, s.issued, s.delta ?? "", s.perDay != null ? s.perDay.toFixed(1) : "", ...CHANNELS.map((c) => s[c.key]), s.paid]),
     ]);
   }
 
@@ -298,10 +320,14 @@ export function TicketSalesPage() {
         <Kpi
           label={tr("Billets vendus", "Tickets sold")}
           value={num(latest.total)}
-          sub={previous ? `${latest.delta >= 0 ? "+" : ""}${num(latest.delta)} ${tr("depuis le", "since")} ${dateLabel(previous.date)}` : tr("premier relevé", "first report")}
+          sub={`${previous ? `${latest.delta >= 0 ? "+" : ""}${num(latest.delta)} ${tr("depuis le", "since")} ${dateLabel(previous.date)}` : tr("premier relevé", "first report")}${unpaid > 0 ? ` · ${num(unpaid)} ${tr("non encaissés", "not collected")}` : ` · ${tr("tous encaissés", "all collected")}`}`}
           tone="main"
         />
-        <Kpi label={tr("Payés", "Paid")} value={num(latest.paid)} sub={unpaid > 0 ? `${num(unpaid)} ${tr("en attente", "pending")}` : tr("100 % encaissés", "100% collected")} />
+        <Kpi
+          label={tr("Gratuits (0 €)", "Free (0 €)")}
+          value={num(latest.free)}
+          sub={latest.free ? `${num(latest.issued)} ${tr("billets émis au total", "tickets issued in total")}` : tr("billets Coque, invitations : exclus des ventes", "Coque prints, invitations: not counted as sold")}
+        />
         <Kpi label={tr("Rythme moyen", "Average pace")} value={`${view.avgPerDay.toFixed(1).replace(".", ",")} / ${tr("j", "day")}`} sub={`${Math.round(view.daysOpen)} ${tr("jours de vente", "days on sale")}`} />
         <Kpi
           label={tr("Projection au meeting", "Projection at meeting")}
@@ -315,9 +341,9 @@ export function TicketSalesPage() {
         />
         {reference ? (
           <Kpi
-            label={`${tr("Vs bilan final", "Vs final total")} ${reference.year}`}
+            label={`${tr("Vs prévente", "Vs presale")} ${reference.year}`}
             value={`${referenceDiff >= 0 ? "+" : ""}${referenceDiff} %`}
-            sub={`${num(reference.data.final.tickets)} ${tr("billets vendus au total", "tickets sold in total")}`}
+            sub={`${num(reference.final.paid)} ${tr("vendus", "sold")}${reference.final.at ? ` ${tr("au", "on")} ${dateLabel(new Date(reference.final.at))}` : ""} (${reference.final.label})`}
             tone={referenceDiff >= 0 ? "up" : "down"}
           />
         ) : null}
@@ -350,7 +376,7 @@ export function TicketSalesPage() {
                 <div key={c.key} className="ts-channel" title={`${tr(c.fr, c.en)} : ${num(value)}`}>
                   <div className="ts-channel__top">
                     <span>{tr(c.fr, c.en)}</span>
-                    <span><strong>{num(value)}</strong> <span className="ts-muted">{pct(value, latest.total)}</span></span>
+                    <span><strong>{num(value)}</strong> <span className="ts-muted">{pct(value, latest.issued)}</span></span>
                   </div>
                   <div className="ts-bar"><div className="ts-bar__fill" style={{ width: `${(value / maxChannel) * 100}%` }} /></div>
                 </div>
@@ -363,7 +389,7 @@ export function TicketSalesPage() {
         </div>
       </div>
 
-      <PreviousEditions editions={previousEditions} currentYear={year} currentTotal={latest.total} tr={tr} />
+      <PreviousEditions editions={previousEditions} currentYear={year} currentSold={latest.total} tr={tr} />
 
       <div className="ts-card ts-card--flush">
         <div className="ts-card__head ts-card__head--pad">
@@ -375,11 +401,12 @@ export function TicketSalesPage() {
             <thead>
               <tr>
                 <th>{tr("Relevé", "Report")}</th>
-                <th className="ts-num">Total</th>
+                <th className="ts-num">{tr("Vendus", "Sold")}</th>
+                <th className="ts-num">{tr("Gratuits", "Free")}</th>
                 <th className="ts-num">{tr("Évolution", "Change")}</th>
                 <th className="ts-num">{tr("Par jour", "Per day")}</th>
                 {CHANNELS.map((c) => <th key={c.key} className="ts-num">{tr(c.fr, c.en)}</th>)}
-                <th className="ts-num">{tr("Payés", "Paid")}</th>
+                <th className="ts-num">{tr("Encaissés", "Collected")}</th>
               </tr>
             </thead>
             <tbody>
@@ -387,6 +414,7 @@ export function TicketSalesPage() {
                 <tr key={s.at}>
                   <td className="ts-nowrap">{dateLabel(s.date, true)}</td>
                   <td className="ts-num"><strong>{num(s.total)}</strong></td>
+                  <td className="ts-num">{s.free ? num(s.free) : "—"}</td>
                   <td className="ts-num">{s.delta == null ? "—" : `${s.delta >= 0 ? "+" : ""}${num(s.delta)}`}</td>
                   <td className="ts-num">{s.perDay == null ? "—" : s.perDay.toFixed(1).replace(".", ",")}</td>
                   {CHANNELS.map((c) => <td key={c.key} className="ts-num">{num(s[c.key])}</td>)}

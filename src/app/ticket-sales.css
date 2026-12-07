@@ -59,3 +59,4 @@
 .ts-kpi--down .ts-kpi__value, .ts-down { color: #c8102e; }
 .ts-prices { display: flex; flex-wrap: wrap; gap: 4px 6px; }
 .ts-price { font-size: 12px; padding: 2px 7px; border-radius: 4px; background: #f3f5f8; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ts-price--free { background: transparent; border: 1px dashed #c3cad5; color: var(--muted, #667085); }
