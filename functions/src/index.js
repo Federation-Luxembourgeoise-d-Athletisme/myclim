@@ -19,6 +19,7 @@ export {
   notifyVipPlaceRequest,
   notifyVipRegistration,
   notifyVolunteerApplication,
+  notifyVolunteerWithdrawal,
   sendTeamAnnouncement,
   sendTestNotification,
 } from "./notifications.js";

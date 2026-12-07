@@ -1071,6 +1071,18 @@ textarea {
   background: #fbd0d0;
 }
 
+/* Encadré « Me désister » de l'espace bénévole. */
+.volunteer-withdraw { display: grid; gap: 10px; padding: 16px 18px; }
+.volunteer-withdraw__head h2 { margin: 0 0 4px; font-size: 1rem; }
+.volunteer-withdraw__text, .volunteer-withdraw__contact { margin: 0; font-size: 0.86rem; color: #43606b; }
+.volunteer-withdraw__contact a, .volunteer-withdraw__text a { color: #1a4aa1; }
+.volunteer-withdraw .button { justify-self: start; }
+.volunteer-withdraw__form { display: grid; gap: 8px; max-width: 520px; }
+.volunteer-withdraw__field { display: grid; gap: 4px; font-size: 0.8rem; font-weight: 600; color: #17324a; }
+.volunteer-withdraw__field textarea { font: inherit; font-weight: 400; font-size: 0.86rem; padding: 6px 8px; border: 1px solid #c9d6e4; border-radius: 6px; resize: vertical; }
+.volunteer-withdraw__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.sheet-status.sheet-status--withdraw { margin-left: 4px; padding: 1px 7px; font-size: 11px; font-weight: 600; border-radius: 4px; background: #fde3e3; color: #9f2020; }
+
 .button--ghost {
   background: rgba(255, 255, 255, 0.12);
   color: #f7f6f3;

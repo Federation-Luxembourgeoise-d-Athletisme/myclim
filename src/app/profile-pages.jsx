@@ -18,6 +18,7 @@ import { useLanguage } from "./language-context";
 import { getActiveRoles } from "./navigation";
 import { useAuth } from "../context/auth-context";
 import { auth, db } from "../services/firebase";
+import { VolunteerWithdrawPanel } from "./volunteer-withdraw-panel";
 
 function compareAssignmentEditionIds(leftEditionId, rightEditionId) {
   const leftNormalized = normalizeEditionId(leftEditionId);
@@ -571,6 +572,8 @@ function VolunteerProfilePage(props) {
           </div>
         </form>
       </Panel>
+
+      {volunteerApplication ? <VolunteerWithdrawPanel /> : null}
     </div>
   );
 }

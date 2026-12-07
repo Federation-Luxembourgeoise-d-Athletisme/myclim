@@ -301,6 +301,9 @@ function mapVolunteerApplicationToAdminVolunteer(application = {}) {
     lastMailSentTeamRole: String(application?.lastMailSentTeamRole || ""),
     lastMailSentAt: application?.lastMailSentAt || null,
     submittedAt: application?.submittedAt || null,
+    // Demande de désistement envoyée par le bénévole depuis son espace.
+    withdrawalRequestedAt: application?.withdrawalRequestedAt || null,
+    withdrawalReason: String(application?.withdrawalReason || ""),
   };
 }
 
@@ -310,6 +313,7 @@ export {
   buildVolunteerSupportAvailabilityLabel,
   createEmptyVolunteerProfileFormData,
   createVolunteerProfileFormData,
+  deriveVolunteerWorkflowStatus,
   formatRoleLabel,
   formatVolunteerSupportAvailabilityOption,
   getRoleLabel,

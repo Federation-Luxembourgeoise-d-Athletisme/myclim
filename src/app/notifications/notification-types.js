@@ -40,7 +40,7 @@ export const NOTIFICATION_TYPES = [
   },
   {
     id: "volunteer_application",
-    label: { fr: "Inscriptions bénévoles", en: "Volunteer sign-ups" },
+    label: { fr: "Inscriptions et désistements bénévoles", en: "Volunteer sign-ups and withdrawals" },
     roles: MANAGERS,
     defaults: { inApp: true, push: true, email: false },
   },

@@ -11,7 +11,7 @@
 
 import admin from "firebase-admin";
 import { HttpsError, onCall } from "firebase-functions/v2/https";
-import { onDocumentCreated } from "firebase-functions/v2/firestore";
+import { onDocumentCreated, onDocumentUpdated } from "firebase-functions/v2/firestore";
 import { logger } from "firebase-functions";
 
 const REGION = "europe-west1";
@@ -261,6 +261,26 @@ export const notifyVolunteerApplication = onDocumentCreated({ document: "volunte
     title: { fr: "Nouveau bénévole", en: "New volunteer" },
     body: { fr: `${name} vient de s'inscrire comme bénévole.`, en: `${name} just signed up as a volunteer.` },
     path: "/app/candidatures",
+  });
+});
+
+// Un bénévole demande à se désister depuis son espace (encadré « Me désister ») :
+// les admins le confirment ensuite dans la liste des bénévoles.
+export const notifyVolunteerWithdrawal = onDocumentUpdated({ document: "volunteerApplications/{id}", region: REGION }, async (event) => {
+  const before = event.data?.before?.data() || {};
+  const after = event.data?.after?.data() || {};
+  if (!after.withdrawalRequestedAt || before.withdrawalRequestedAt) return;
+  const name = fullName(after);
+  const reason = String(after.withdrawalReason || "").trim();
+  await notifyUsers({
+    users: await usersWithRoles(ADMIN_ROLES),
+    type: "volunteer_application",
+    title: { fr: "Demande de désistement", en: "Withdrawal request" },
+    body: {
+      fr: `${name} ne peut plus venir et demande à se désister.${reason ? ` Motif : ${reason}` : ""}`,
+      en: `${name} can no longer come and asks to withdraw.${reason ? ` Reason: ${reason}` : ""}`,
+    },
+    path: "/app/candidatures/tous",
   });
 });
 
