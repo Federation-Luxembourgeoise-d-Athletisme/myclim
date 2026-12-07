@@ -148,7 +148,7 @@ function parseTimeToMinutes(value) {
 // l'horaire publié de l'édition. Avant la 1re épreuve : les premières à venir.
 function getNowOnTrack(timetable = [], now = new Date(), count = 3) {
   const events = (Array.isArray(timetable) ? timetable : [])
-    .filter((entry) => entry?.type === "event")
+    .filter((entry) => entry?.type === "event" && entry.hidden !== true)
     .map((entry) => ({ ...entry, minutes: parseTimeToMinutes(entry.time) }))
     .filter((entry) => entry.minutes !== null)
     .sort((left, right) => left.minutes - right.minutes);

@@ -4,10 +4,17 @@
 
 const HEAT_RE = /,?\s*heat\s*\d+\s*$/i;
 
-// Rows for the production crew only (sponsor video spots) stay in the
-// timetable for the planning but are not shown to the public.
+// A row can be hidden from the public site while staying in the timetable
+// (for the planning). `hidden` set in Programme horaire wins; otherwise
+// sponsor video spots are hidden by default.
+export function isHiddenTimetableEntry(entry) {
+  if (!entry || entry.type === "header") return false;
+  if (typeof entry.hidden === "boolean") return entry.hidden;
+  return entry.type === "info" && /^spot\s+video\b/i.test(String(entry.label || "").trim());
+}
+
 export function isPublicTimetableEntry(entry) {
-  return !(entry?.type === "info" && /^spot\s+video\b/i.test(String(entry.label || "").trim()));
+  return !isHiddenTimetableEntry(entry);
 }
 
 function heatBase(entry) {
