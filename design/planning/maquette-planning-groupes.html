@@ -1,0 +1,544 @@
+<!doctype html>
+<!--
+  Maquette Planning (24/11/2026) : les colonnes ne sont plus des équipes.
+  - Colonne = rangement de la grille (lieu / chantier), avec des groupes par défaut facultatifs.
+  - Carte = activité ; on lui assigne des groupes (tout cocher puis décocher), un responsable, un lieu.
+  - Briefings par groupe : créés en une fois depuis un tableau (heure, durée, lieu, responsable par groupe).
+  - « Voir comme » : ce que voit un groupe (Mon planning).
+  Rien n'est enregistré. Données d'exemple : équipes réelles 2027, cartes inventées pour le dimanche matin.
+-->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Planning · colonnes et groupes</title>
+<style>
+  :root { --ink:#17324a; --muted:#5d6f80; --line:#dbe3ec; --soft:#f4f7fa; --navy:#17324a; --red:#e30613; --blue:#1d6fd6; --row:22px; }
+  * { box-sizing:border-box; }
+  body { margin:0; font:13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; color:var(--ink); background:#fff; }
+  header { display:flex; align-items:center; gap:14px; padding:10px 16px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  header h1 { font-size:15px; margin:0; font-weight:700; }
+  .tabs { display:flex; gap:2px; }
+  .tabs button { border:0; background:none; padding:6px 10px; font:inherit; color:var(--muted); border-bottom:2px solid transparent; cursor:pointer; }
+  .tabs button.on { color:var(--ink); border-color:var(--ink); font-weight:600; }
+  .spacer { flex:1; }
+  .btn { border:1px solid var(--line); background:#fff; color:var(--ink); border-radius:6px; padding:5px 10px; font:inherit; cursor:pointer; }
+  .btn:hover { background:var(--soft); }
+  .btn.primary { background:var(--navy); color:#fff; border-color:var(--navy); }
+  .btn.small { padding:3px 8px; font-size:12px; }
+  .link { border:0; background:none; color:var(--blue); cursor:pointer; font:inherit; padding:0; }
+  select, input[type=text], input[type=time], input[type=number] { font:inherit; height:30px; border:1px solid var(--line); border-radius:6px; padding:0 8px; color:var(--ink); background:#fff; }
+  label.f { display:block; font-size:10.5px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); margin:10px 0 3px; font-weight:600; }
+  .note { font-size:12px; color:var(--muted); }
+  .bar { display:flex; align-items:center; gap:10px; padding:8px 16px; border-bottom:1px solid var(--line); background:var(--soft); flex-wrap:wrap; }
+  .legend { display:flex; gap:10px; flex-wrap:wrap; font-size:11.5px; color:var(--muted); }
+  .legend i { display:inline-block; width:10px; height:10px; border-radius:2px; margin-right:4px; vertical-align:-1px; }
+  details.help { padding:6px 16px; border-bottom:1px solid var(--line); font-size:12px; color:var(--muted); }
+  details.help summary { cursor:pointer; color:var(--ink); }
+  details.help ul { margin:6px 0 2px 18px; padding:0; }
+
+  .wrap { display:flex; align-items:flex-start; }
+  .grid { flex:1; overflow:auto; padding:0 0 30px; }
+  .cols { display:grid; grid-auto-flow:column; grid-template-columns:52px; grid-auto-columns:minmax(170px,1fr); }
+  .times { position:sticky; left:0; background:#fff; z-index:3; width:52px; }
+  .colhead { position:sticky; top:0; background:#fff; z-index:2; height:58px; border-bottom:1px solid var(--line); border-left:1px solid var(--line); padding:6px 8px; cursor:pointer; }
+  .colhead:hover { background:var(--soft); }
+  .colhead b { display:block; font-size:12.5px; }
+  .colhead .chips { margin-top:3px; }
+  .times .colhead { cursor:default; border-left:0; }
+  .lane { position:relative; border-left:1px solid var(--line); }
+  .slot { height:var(--row); border-bottom:1px dashed #eef2f6; }
+  .slot.h { border-bottom:1px solid #e3e9f0; }
+  .tlabel { height:var(--row); font-size:10.5px; color:var(--muted); text-align:right; padding-right:6px; transform:translateY(-6px); }
+  .card { position:absolute; border-radius:5px; padding:3px 6px; font-size:11.5px; overflow:hidden; cursor:pointer; border-left:3px solid; box-shadow:0 1px 0 rgba(0,0,0,.05); transition:opacity .15s; }
+  .card b { display:block; font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card small { display:block; color:#40566a; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .card.dim { opacity:.18; }
+  .card.sel { outline:2px solid var(--navy); }
+  .card .warn { color:#b3261e; font-weight:700; }
+  .chips { display:flex; flex-wrap:wrap; gap:3px; }
+  .chip { font-size:10.5px; background:#eaf0f6; color:#2a4660; border-radius:10px; padding:1px 7px; white-space:nowrap; }
+  .chip.all { background:#17324a; color:#fff; }
+  .chip.inh { background:none; border:1px dashed #b8c6d4; color:var(--muted); }
+
+  aside { position:fixed; top:0; right:0; width:min(400px,94vw); height:100vh; border-left:1px solid var(--line); overflow:auto; padding:12px 16px 40px; background:#fff; box-shadow:-10px 0 30px rgba(23,50,74,.15); transform:translateX(105%); transition:transform .18s; z-index:10; }
+  aside.open { transform:none; }
+  aside .x { position:absolute; top:8px; right:10px; border:0; background:none; font-size:18px; cursor:pointer; color:var(--muted); }
+  aside h2 { font-size:14px; margin:0 0 4px; }
+  aside { overflow-x:hidden; }
+  aside .row2 { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); gap:8px; }
+  aside input[type=text], aside select, aside input[type=time] { width:100%; min-width:0; }
+  .card.stack { background:repeating-linear-gradient(135deg,#e3edfb 0 8px,#d9e6f8 8px 16px) !important; }
+
+  .picker { border:1px solid var(--line); border-radius:8px; margin-top:4px; }
+  .picker .top { display:flex; gap:6px; padding:8px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
+  .picker .top .btn { font-size:12px; padding:3px 8px; }
+  .picker .search { width:100%; margin-top:6px; }
+  .fam { border-bottom:1px solid var(--line); }
+  .fam:last-child { border-bottom:0; }
+  .famhead { display:flex; align-items:center; gap:8px; padding:6px 8px; background:var(--soft); font-weight:600; font-size:12px; }
+  .famhead .cnt { color:var(--muted); font-weight:400; }
+  .famhead .spacer { flex:1; }
+  .grp { display:flex; align-items:center; gap:8px; padding:3px 8px 3px 10px; }
+  .grp:hover { background:#fafcfe; }
+  .grp .exp { border:0; background:none; cursor:pointer; color:var(--muted); width:16px; padding:0; }
+  .subs { padding:0 8px 4px 36px; display:flex; flex-wrap:wrap; gap:4px 12px; font-size:12px; color:#40566a; }
+  .summary { margin-top:6px; }
+  .inherit { display:flex; gap:8px; align-items:center; margin:6px 0; font-size:12px; }
+
+  .modal-bg { position:fixed; inset:0; background:rgba(23,50,74,.35); display:none; align-items:flex-start; justify-content:center; padding-top:50px; z-index:20; }
+  .modal-bg.on { display:flex; }
+  .modal { background:#fff; border-radius:10px; width:min(980px,96vw); max-height:84vh; overflow:auto; padding:14px 18px; box-shadow:0 20px 50px rgba(0,0,0,.25); }
+  .modal h2 { font-size:15px; margin:0 0 2px; }
+  table.t { width:100%; min-width:820px; border-collapse:collapse; margin-top:10px; font-size:12.5px; }
+  table.t td:last-child { max-width:200px; }
+  table.t th { text-align:left; font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); padding:6px 6px; border-bottom:1px solid var(--line); }
+  table.t td { padding:4px 6px; border-bottom:1px solid #eef2f6; }
+  table.t tr.off td { opacity:.4; }
+  table.t input[type=time] { width:92px; }
+  table.t input[type=number] { width:64px; }
+  table.t input[type=text], table.t select { width:100%; }
+  .bad { color:#b3261e; font-size:11.5px; }
+  .preview { margin-top:12px; border-top:1px solid var(--line); padding-top:10px; }
+  .timeline { list-style:none; margin:6px 0 0; padding:0; }
+  .timeline li { display:grid; grid-template-columns:86px minmax(0,1fr); gap:8px; overflow-wrap:anywhere; padding:6px 0; border-bottom:1px solid #eef2f6; }
+  .timeline time { font-weight:700; }
+  .timeline small { display:block; color:var(--muted); }
+</style>
+</head>
+<body>
+<header>
+  <h1>Planning</h1>
+  <div class="tabs"><button>Ven.</button><button>Sam.</button><button class="on">Dim. · meeting</button></div>
+  <span class="spacer"></span>
+  <label class="note">Voir comme</label>
+  <select id="viewAs"></select>
+  <button class="btn" id="addCol">+ Colonne</button>
+  <button class="btn" id="addCard">+ Activité</button>
+  <button class="btn primary" id="addSeries">+ Briefings par groupe</button>
+</header>
+<details class="help"><summary>Comment ça marche (maquette, rien n'est enregistré)</summary>
+  <ul>
+    <li><b>Une colonne n'est pas une équipe</b> : c'est un rangement (lieu, chantier). Cliquer son titre pour lui donner des groupes par défaut, ou aucun.</li>
+    <li><b>Une activité</b> reprend les groupes de sa colonne, ou a ses propres groupes : « Tous les bénévoles », puis décocher ceux qui ne viennent pas.</li>
+    <li><b>Briefings par groupe</b> : un tableau, une ligne par équipe (heure, durée, lieu, responsable). Le responsable par défaut est le chef d'équipe d'Affectations.</li>
+    <li><b>Voir comme</b> : ce qu'une équipe ou un poste verra dans Mon planning (liste à droite).</li>
+  </ul>
+</details>
+<div class="bar"><div class="legend" id="legend"></div><span class="spacer"></span><span class="note" id="stat"></span></div>
+<div class="wrap">
+  <div class="grid" id="grid"></div>
+  <aside id="side"></aside>
+</div>
+<div class="modal-bg" id="modalBg"><div class="modal" id="modal"></div></div>
+
+<script>
+// ─── Données : équipes réelles 2027 ───────────────────────────────────────
+const VOL = [
+  ["transport","Transport",["Chauffeur entraînement","Runner","Réserve"]],
+  ["infield","Infield",[]],
+  ["tribune","Tribune management",["Tribune S1","Réserve"]],
+  ["runner1214","Runner U12/U14",[]],
+  ["hurdle","Hurdle team",[]],
+  ["patator","Patator team",[]],
+  ["medical","Médical team",[]],
+  ["vipteam","VIP team",["Bar","Runner","Waiters","Réserve"]],
+  ["panier","Porte-panier",[]],
+  ["speaker","Speaker",[]],
+  ["coach1214","Coach U12/U14",[]],
+  ["antidoping","Antidoping",["Chaperon homme","Chaperon femme"]],
+  ["animation","Animation team",["Lux booth","Guidance public & signing zone","Sport adultes","Sport enfants","Warm-up Business Race"]],
+  ["entrance","Entrance",["Drink card","Press-bénévoles","Runner","Desk","Guidance athlete","VIP entrance","Security / free ticket","Pre-sale ticket"]],
+  ["reporter","Young reporter",["Adultes","Enfants"]],
+  ["blocks","Starting block",[]],
+  ["guidesvip","Guides VIP",["Coque","Coulisses"]],
+];
+const ORG = [
+  ["staff","Staff FLA"],["staffmeeting","Staff meeting"],["communication","Communication"],["lunex","Étudiants LUNEX"],
+  ["comite","Comité Directeur FLA"],["athlech","Athle.ch"],["speakers","Speakers (Athle.ch)"],["presentation","Event presentation"],
+  ["tv","TV Production"],["cab","CAB – Buvette"],
+];
+const FAMILIES = [
+  { id:"vol", label:"Bénévoles", groups: VOL.map(([id,name,subs]) => ({ id:"v:"+id, name, subs: subs.map(s => ({ id:"v:"+id+"/"+s, name:s })) })) },
+  { id:"org", label:"Organisation", groups: ORG.map(([id,name]) => ({ id:"o:"+id, name, subs:[] })) },
+];
+const ALL_GROUPS = FAMILIES.flatMap(f => f.groups);
+const GROUP = Object.fromEntries(ALL_GROUPS.flatMap(g => [[g.id,g], ...g.subs.map(s => [s.id,{...s, parent:g}])]));
+const famOf = (id) => id.startsWith("v:") ? FAMILIES[0] : FAMILIES[1];
+const teamName = (id) => GROUP[id]?.parent ? GROUP[id].parent.name + " › " + GROUP[id].name : GROUP[id]?.name || id;
+
+// Responsables possibles : chef d'équipe (Affectations) ou une personne de l'organisation.
+const PEOPLE = ["Margot Laporte","Coordination bénévoles (LUNEX)","Staff FLA – accueil","Médecin du meeting"];
+const leadOf = (groupId) => "Chef·fe " + (GROUP[groupId]?.parent?.name || GROUP[groupId]?.name);
+
+const CATS = {
+  arrival:{label:"Arrivée / accueil", bg:"#eef1f5", bd:"#8391a3"},
+  briefing:{label:"Briefing", bg:"#e3edfb", bd:"#3c6fd1"},
+  accred:{label:"Accréditation & t-shirts", bg:"#efe6fb", bd:"#8a56d6"},
+  setup:{label:"Installation", bg:"#fff2d9", bd:"#d99a1e"},
+  tech:{label:"Technique / tests", bg:"#fde7e9", bd:"#c8314a"},
+  meal:{label:"Repas", bg:"#eaf6f6", bd:"#2f9a9a"},
+  race:{label:"Course / pré-programme", bg:"#e2f4e8", bd:"#2e9a5a"},
+};
+const START = 7*60, END = 13*60, STEP = 15;
+const toMin = (t) => { const [h,m] = t.split(":").map(Number); return h*60+m; };
+const toT = (m) => String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0");
+
+const allVol = () => new Set(FAMILIES[0].groups.map(g => g.id));
+const allOrg = () => new Set(FAMILIES[1].groups.map(g => g.id));
+const without = (set, ...ids) => { const s = new Set(set); ids.forEach(i => s.delete(i)); return s; };
+
+// Colonnes : des rangements, pas des équipes.
+let columns = [
+  { id:"c-accueil", name:"Accueil & général", groups:null },
+  { id:"c-brief", name:"Briefings", groups:null },
+  { id:"c-accred", name:"Accréditations & t-shirts", groups:null },
+  { id:"c-instal", name:"Installation Coque", groups:new Set(["o:lunex","o:staff"]) },
+  { id:"c-entree", name:"Entrée & billetterie", groups:new Set(["v:entrance"]) },
+  { id:"c-tech", name:"Technique & tests", groups:new Set(["o:athlech","o:presentation","o:speakers","o:tv"]) },
+];
+let uid = 0; const nid = () => "a"+(++uid);
+let cards = [
+  { id:nid(), col:"c-accueil", title:"Arrivée de tous les bénévoles", start:"08:15", end:"08:45", cat:"arrival", place:"Hall d'entrée", owner:"Coordination bénévoles (LUNEX)", groups: without(allVol(), "v:transport") },
+  { id:nid(), col:"c-accueil", title:"Briefing général", start:"08:45", end:"09:15", cat:"briefing", place:"Amphithéâtre", owner:"Margot Laporte", groups: new Set([...without(allVol(), "v:transport"), "o:lunex"]) },
+  { id:nid(), col:"c-accueil", title:"Transport : départ navettes athlètes", start:"07:30", end:"08:30", cat:"race", place:"Parking", owner:leadOf("v:transport"), groups: new Set(["v:transport"]) },
+  { id:nid(), col:"c-accred", title:"Retrait accréditations & t-shirts", start:"08:15", end:"08:45", cat:"accred", place:"Zone bénévoles (galerie)", owner:"Staff FLA – accueil", groups: without(allVol(), "v:transport") },
+  { id:nid(), col:"c-accred", title:"Accréditations Transport (en avance)", start:"07:15", end:"07:30", cat:"accred", place:"Parking", owner:"Staff FLA – accueil", groups: new Set(["v:transport"]) },
+  { id:nid(), col:"c-instal", title:"Dernière installation", start:"08:00", end:"09:00", cat:"setup", place:"Coque", owner:"", groups:null },
+  { id:nid(), col:"c-tech", title:"Test son, écrans & lumières", start:"09:30", end:"10:30", cat:"tech", place:"Piste (R-1)", owner:"", groups:null },
+  { id:nid(), col:"c-entree", title:"Ouverture caisses & contrôle", start:"11:30", end:"12:30", cat:"setup", place:"Billetterie", owner:leadOf("v:entrance"), groups:null },
+  { id:nid(), col:"c-accueil", title:"Repas bénévoles (1er service)", start:"12:00", end:"12:45", cat:"meal", place:"Zone bénévoles (galerie)", owner:"", groups: allVol() },
+];
+const PLACES = ["Hall d'entrée","Amphithéâtre","Salle de presse","Zone bénévoles (galerie)","Galerie (R+1)","Échauffement","Call room","Piste (R-1)","Mixed zone","Salon VIP","Billetterie","Parking","Coque"];
+
+// ─── Groupes effectifs et visibilité ──────────────────────────────────────
+const colById = (id) => columns.find(c => c.id === id);
+const effectiveGroups = (card) => card.groups || colById(card.col)?.groups || null;
+function visibleFor(card, viewId) {
+  if (!viewId) return true;
+  const set = effectiveGroups(card); if (!set) return false;
+  if (set.has(viewId)) return true;
+  const g = GROUP[viewId];
+  if (g?.parent) return set.has(g.parent.id);                 // poste : voit ce qui est pour toute l'équipe
+  if (g?.subs?.length) return g.subs.some(s => set.has(s.id)); // équipe : voit aussi ses postes
+  return false;
+}
+// Résumé lisible : « Tous les bénévoles sauf Transport », « Entrance › Desk, LUNEX »…
+function summarize(set) {
+  if (!set || !set.size) return [];
+  if (ALL_GROUPS.every(g => set.has(g.id))) return [{ all:true, text:"Tout le monde" }];
+  const out = [];
+  const allLabel = { vol:"Tous les bénévoles", org:"Toute l'organisation" };
+  FAMILIES.forEach(f => {
+    const ids = f.groups.map(g => g.id);
+    const full = ids.filter(id => set.has(id));
+    const partial = f.groups.filter(g => !set.has(g.id) && g.subs.some(s => set.has(s.id)));
+    if (full.length === ids.length) out.push({ all:true, text:allLabel[f.id] });
+    else if (full.length >= Math.ceil(ids.length*0.6)) {
+      const missing = f.groups.filter(g => !set.has(g.id)).map(g => g.name);
+      out.push({ all:true, text:allLabel[f.id] + " sauf " + missing.join(", ") });
+    } else full.forEach(id => out.push({ text: GROUP[id].name }));
+    partial.forEach(g => g.subs.filter(s => set.has(s.id)).forEach(s => out.push({ text: g.name + " › " + s.name })));
+  });
+  return out;
+}
+const chipsHtml = (set, inherited) => {
+  const items = summarize(set);
+  if (!items.length) return `<span class="chip inh">${inherited ? "groupes de la colonne : aucun" : "aucun groupe"}</span>`;
+  return items.map(i => `<span class="chip ${i.all ? "all" : ""} ${inherited ? "inh" : ""}">${inherited ? "↳ " : ""}${esc(i.text)}</span>`).join("");
+};
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+
+// Conflits : même responsable ou même lieu au même moment.
+function conflictsOf(card) {
+  const a0 = toMin(card.start), a1 = toMin(card.end);
+  return cards.filter(o => o !== card && toMin(o.start) < a1 && a0 < toMin(o.end)).flatMap(o => {
+    const issues = [];
+    if (card.owner && o.owner === card.owner) issues.push(`${card.owner} anime aussi « ${o.title} »`);
+    if (card.place && o.place === card.place && card.cat === "briefing" && o.cat === "briefing") issues.push(`${card.place} déjà pris par « ${o.title} »`);
+    return issues;
+  });
+}
+
+// ─── Rendu ────────────────────────────────────────────────────────────────
+let selected = null; // {type:'card'|'col', id}
+let viewAs = "";
+const ROWH = 22;
+function laneLayout(list) {
+  const lanes = []; const pos = new Map();
+  [...list].sort((a,b) => toMin(a.start)-toMin(b.start)).forEach(c => {
+    let l = lanes.findIndex(end => end <= toMin(c.start)); if (l < 0) { l = lanes.length; lanes.push(0); }
+    lanes[l] = toMin(c.end); pos.set(c.id, l);
+  });
+  return { pos, n: Math.max(1, lanes.length) };
+}
+function render() {
+  const rows = (END-START)/STEP;
+  let html = `<div class="cols"><div class="times"><div class="colhead"></div>`;
+  for (let i=0;i<rows;i++) html += `<div class="tlabel">${(START+i*STEP)%60===0 ? toT(START+i*STEP) : ""}</div>`;
+  html += `</div>`;
+  columns.forEach(col => {
+    // Briefings d'une même série au même horaire : une seule carte « pile »
+    // (sinon 15 briefings en parallèle deviennent illisibles).
+    const own = cards.filter(c => c.col === col.id);
+    const bySlot = {};
+    own.filter(c => c.series).forEach(c => (bySlot[c.start] ||= []).push(c));
+    const list = [
+      ...own.filter(c => !c.series || bySlot[c.start].length === 1),
+      ...Object.entries(bySlot).filter(([, l]) => l.length > 1).map(([start, l]) => ({
+        id:"stack:"+start, stack:true, members:l, col:col.id, start, end: toT(Math.max(...l.map(x => toMin(x.end)))),
+        cat:"briefing", title:`${l.length} briefings par groupe`, place: [...new Set(l.map(x => x.place).filter(Boolean))].length + " lieux", owner:"", groups:null,
+      })),
+    ];
+    const { pos, n } = laneLayout(list);
+    html += `<div><div class="colhead ${selected?.type==="col"&&selected.id===col.id?"sel":""}" data-col="${col.id}"><b>${esc(col.name)}</b><div class="chips">${col.groups ? chipsHtml(col.groups) : '<span class="chip inh">pas de groupe par défaut</span>'}</div></div><div class="lane" style="height:${rows*ROWH}px">`;
+    for (let i=0;i<rows;i++) html += `<div class="slot ${(START+(i+1)*STEP)%60===0?"h":""}"></div>`;
+    list.forEach(c => {
+      const top = (toMin(c.start)-START)/STEP*ROWH, h = Math.max(ROWH-2, (toMin(c.end)-toMin(c.start))/STEP*ROWH-2);
+      const w = 100/n, l = pos.get(c.id)*w, cat = CATS[c.cat];
+      if (c.stack) {
+        const mine = viewAs ? c.members.find(m => visibleFor(m, viewAs)) : null;
+        html += `<div class="card stack ${!viewAs || mine ? "" : "dim"}" data-stack="1" style="top:${top+1}px;height:${h}px;left:calc(${l}% + 2px);width:calc(${w}% - 4px);border-color:${cat.bd}">
+          <b>${mine ? esc(mine.title) : esc(c.title)}</b><small>${c.start}–${c.end} · ${mine ? esc(mine.place) : esc(c.place)}</small>
+          ${h > 50 ? `<small>${mine ? "👤 " + esc(mine.owner) : esc(c.members.map(m => m.title.replace("Briefing ","")).join(", "))}</small>` : ""}</div>`;
+        return;
+      }
+      const eff = effectiveGroups(c); const warn = conflictsOf(c).length;
+      html += `<div class="card ${visibleFor(c,viewAs)?"":"dim"} ${selected?.id===c.id?"sel":""}" data-card="${c.id}" style="top:${top+1}px;height:${h}px;left:calc(${l}% + 2px);width:calc(${w}% - 4px);background:${cat.bg};border-color:${cat.bd}">
+        <b>${warn?'<span class="warn">⚠ </span>':""}${esc(c.title)}</b>
+        <small>${c.start}–${c.end}${c.place?" · "+esc(c.place):""}</small>
+        ${h > 50 ? `<small>${c.owner?"👤 "+esc(c.owner):""}</small><small>${summarize(eff).map(i=>i.text).join(", ") || (c.groups?"":"(groupes de la colonne)")}</small>` : ""}
+      </div>`;
+    });
+    html += `</div></div>`;
+  });
+  html += `</div>`;
+  document.getElementById("grid").innerHTML = html;
+  document.getElementById("legend").innerHTML = Object.values(CATS).map(c => `<span><i style="background:${c.bd}"></i>${c.label}</span>`).join("");
+  const vis = viewAs ? cards.filter(c => visibleFor(c,viewAs)).length : cards.length;
+  document.getElementById("stat").textContent = viewAs ? `${vis} activité(s) pour ${teamName(viewAs)}` : `${cards.length} activités · ${columns.length} colonnes`;
+  renderSide();
+}
+
+function renderSide() {
+  const side = document.getElementById("side");
+  side.classList.toggle("open", Boolean(selected || viewAs));
+  if (selected?.type === "card") renderCardEditor(side, cards.find(c => c.id === selected.id));
+  else if (selected?.type === "col") renderColEditor(side, colById(selected.id));
+  else if (viewAs) renderTimeline(side);
+  else side.innerHTML = "";
+  side.insertAdjacentHTML("afterbegin", `<button class="x" data-x title="Fermer">×</button>`);
+}
+
+function renderTimeline(side) {
+  const list = cards.filter(c => visibleFor(c, viewAs)).sort((a,b) => toMin(a.start)-toMin(b.start));
+  side.innerHTML = `<h2>Mon planning · ${esc(teamName(viewAs))}</h2><p class="note">Ce que verra cette personne sur son téléphone, dimanche.</p>
+  <ul class="timeline">${list.map(c => `<li><time>${c.start}–${c.end}</time><div><b>${esc(c.title)}</b><small>${[c.place, c.owner ? "Responsable : "+c.owner : ""].filter(Boolean).map(esc).join(" · ")}</small></div></li>`).join("") || "<li><span></span><span class='note'>Rien ce jour-là.</span></li>"}</ul>`;
+}
+
+// Sélecteur de groupes partagé (colonne ou activité).
+let pickerOpen = {}; let pickerSearch = "";
+function pickerHtml(set) {
+  const q = pickerSearch.trim().toLowerCase();
+  const match = (g) => !q || g.name.toLowerCase().includes(q) || g.subs.some(s => s.name.toLowerCase().includes(q));
+  return `<div class="picker">
+    <div class="top">
+      <button class="btn" data-pick="everyone">Tout le monde</button>
+      <button class="btn" data-pick="allvol">Tous les bénévoles</button>
+      <button class="btn" data-pick="allorg">Toute l'organisation</button>
+      <button class="btn" data-pick="none">Aucun</button>
+      <input class="search" type="text" placeholder="Rechercher une équipe ou un poste…" value="${esc(pickerSearch)}" data-pick-search>
+    </div>
+    ${FAMILIES.map(f => {
+      const n = f.groups.filter(g => set.has(g.id)).length;
+      return `<div class="fam"><div class="famhead">${f.label} <span class="cnt">${n}/${f.groups.length}</span><span class="spacer"></span>
+        <button class="link" data-pick-fam="${f.id}" data-on="1">tout cocher</button> · <button class="link" data-pick-fam="${f.id}" data-on="0">tout décocher</button></div>
+        ${f.groups.filter(match).map(g => {
+          const partial = !set.has(g.id) && g.subs.some(s => set.has(s.id));
+          const open = pickerOpen[g.id] || (q && g.subs.some(s => s.name.toLowerCase().includes(q)));
+          return `<div class="grp"><button class="exp" data-exp="${g.id}" ${g.subs.length?"":"disabled"}>${g.subs.length ? (open?"▾":"▸") : ""}</button>
+            <label><input type="checkbox" data-g="${g.id}" ${set.has(g.id)?"checked":""} ${partial?'data-partial="1"':""}> ${esc(g.name)}</label>
+            ${partial ? `<span class="note">· ${g.subs.filter(s=>set.has(s.id)).length} poste(s)</span>` : ""}</div>
+            ${open && g.subs.length ? `<div class="subs">${g.subs.map(s => `<label><input type="checkbox" data-g="${s.id}" ${set.has(s.id)||set.has(g.id)?"checked":""} ${set.has(g.id)?"disabled":""}> ${esc(s.name)}</label>`).join("")}</div>` : ""}`;
+        }).join("")}</div>`;
+    }).join("")}
+  </div>
+  <div class="summary chips">${chipsHtml(set)}</div>`;
+}
+function applyPick(set, el) {
+  const s = new Set(set);
+  if (el.dataset.pick === "everyone") { allVol().forEach(i=>s.add(i)); allOrg().forEach(i=>s.add(i)); }
+  if (el.dataset.pick === "allvol") allVol().forEach(i => s.add(i));
+  if (el.dataset.pick === "allorg") allOrg().forEach(i => s.add(i));
+  if (el.dataset.pick === "none") s.clear();
+  if (el.dataset.pickFam) { const fam = FAMILIES.find(f => f.id === el.dataset.pickFam); fam.groups.forEach(g => { g.subs.forEach(x => s.delete(x.id)); el.dataset.on === "1" ? s.add(g.id) : s.delete(g.id); }); }
+  if (el.dataset.g) {
+    const id = el.dataset.g; const g = GROUP[id];
+    if (el.checked) { s.add(id); if (!g.parent) g.subs.forEach(x => s.delete(x.id)); }
+    else s.delete(id);
+    if (g.parent && g.parent.subs.every(x => s.has(x.id))) { g.parent.subs.forEach(x => s.delete(x.id)); s.add(g.parent.id); }
+  }
+  return s;
+}
+
+function renderCardEditor(side, c) {
+  const inherited = !c.groups; const col = colById(c.col);
+  const conflicts = conflictsOf(c);
+  side.innerHTML = `<h2>Activité</h2>
+    <label class="f">Titre</label><input type="text" data-f="title" value="${esc(c.title)}">
+    <div class="row2"><div><label class="f">Début</label><input type="time" step="900" data-f="start" value="${c.start}"></div><div><label class="f">Fin</label><input type="time" step="900" data-f="end" value="${c.end}"></div></div>
+    <div class="row2"><div><label class="f">Colonne</label><select data-f="col">${columns.map(x=>`<option value="${x.id}" ${x.id===c.col?"selected":""}>${esc(x.name)}</option>`).join("")}</select></div>
+    <div><label class="f">Catégorie</label><select data-f="cat">${Object.entries(CATS).map(([k,v])=>`<option value="${k}" ${k===c.cat?"selected":""}>${v.label}</option>`).join("")}</select></div></div>
+    <div class="row2"><div><label class="f">Lieu</label><input type="text" list="places" data-f="place" value="${esc(c.place)}"></div>
+    <div><label class="f">Responsable</label><input type="text" list="people" data-f="owner" value="${esc(c.owner)}" placeholder="Qui anime / gère"></div></div>
+    ${conflicts.length ? `<p class="bad">⚠ ${conflicts.map(esc).join("<br>⚠ ")}</p>` : ""}
+    <label class="f">Pour qui</label>
+    <div class="inherit"><label><input type="radio" name="inh" data-inh="1" ${inherited?"checked":""}> Groupes de la colonne « ${esc(col.name)} »</label></div>
+    <div class="inherit"><label><input type="radio" name="inh" data-inh="0" ${inherited?"":"checked"}> Groupes propres à cette activité</label></div>
+    ${inherited ? `<div class="chips">${col.groups ? chipsHtml(col.groups, true) : '<span class="chip inh">la colonne n\'a pas de groupe : personne ne la voit dans Mon planning</span>'}</div>` : pickerHtml(c.groups)}
+    <div style="display:flex;gap:8px;margin-top:14px"><button class="btn" data-dup>Dupliquer</button><button class="btn" data-del>Supprimer</button><span class="spacer"></span><button class="btn primary" data-close>OK</button></div>
+    <datalist id="places">${PLACES.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
+    <datalist id="people">${[...PEOPLE, ...FAMILIES[0].groups.map(g=>"Chef·fe "+g.name)].map(p=>`<option value="${esc(p)}">`).join("")}</datalist>`;
+}
+function renderColEditor(side, col) {
+  side.innerHTML = `<h2>Colonne</h2><p class="note">Un rangement de la grille (lieu, chantier). Ses groupes par défaut s'appliquent aux activités qui n'ont pas leurs propres groupes.</p>
+    <label class="f">Nom</label><input type="text" data-cf="name" value="${esc(col.name)}">
+    <label class="f">Groupes par défaut</label>
+    <div class="inherit"><label><input type="checkbox" data-colnone ${col.groups?"":"checked"}> Pas de groupe par défaut (chaque activité choisit)</label></div>
+    ${col.groups ? pickerHtml(col.groups) : ""}
+    <p class="note" style="margin-top:10px">${cards.filter(c=>c.col===col.id).length} activité(s) dans cette colonne, dont ${cards.filter(c=>c.col===col.id && !c.groups).length} qui reprennent ces groupes.</p>
+    <div style="display:flex;gap:8px;margin-top:10px"><button class="btn" data-coldel>Supprimer la colonne</button><span class="spacer"></span><button class="btn primary" data-close>OK</button></div>`;
+}
+
+// ─── Briefings par groupe ────────────────────────────────────────────────
+let seriesRows = [];
+function openSeries() {
+  // Exemple : tous à 09:15, chacun à son poste ; quelques équipes plus tard.
+  const PLACE_BY_TEAM = { "v:entrance":"Billetterie", "v:vipteam":"Salon VIP", "v:guidesvip":"Salon VIP", "v:infield":"Piste (R-1)", "v:hurdle":"Piste (R-1)",
+    "v:blocks":"Piste (R-1)", "v:tribune":"Galerie (R+1)", "v:medical":"Salle de presse", "v:antidoping":"Call room", "v:animation":"Hall d'entrée",
+    "v:reporter":"Mixed zone", "v:runner1214":"Échauffement", "v:coach1214":"Échauffement", "v:panier":"Échauffement", "v:patator":"Zone bénévoles (galerie)", "v:speaker":"Amphithéâtre" };
+  const LATER = { "v:vipteam":"10:30", "v:guidesvip":"10:45", "v:medical":"09:30", "v:coach1214":"09:30", "v:panier":"09:45" };
+  seriesRows = FAMILIES[0].groups.map((g) => ({
+    id:g.id, on: g.id !== "v:transport", name:g.name, start: LATER[g.id] || "09:15", dur: 15,
+    place: PLACE_BY_TEAM[g.id] || "", owner: "Chef·fe " + g.name,
+  }));
+  seriesRows.push({ id:"o:lunex", on:true, name:"Étudiants LUNEX", start:"09:15", dur:20, place:"Zone bénévoles (galerie)", owner:"Coordination bénévoles (LUNEX)" });
+  // Série déjà créée : on rouvre le tableau avec ses valeurs.
+  const existing = cards.filter(c => c.series);
+  if (existing.length) seriesRows.forEach(r => {
+    const c = existing.find(x => x.groups.has(r.id));
+    Object.assign(r, c ? { on:true, start:c.start, dur:toMin(c.end)-toMin(c.start), place:c.place, owner:c.owner } : { on:false });
+  });
+  renderSeries(); document.getElementById("modalBg").classList.add("on");
+}
+function seriesIssues() {
+  const on = seriesRows.filter(r => r.on); const issues = {};
+  on.forEach(a => on.forEach(b => {
+    if (a === b) return;
+    const a0 = toMin(a.start), a1 = a0 + Number(a.dur), b0 = toMin(b.start), b1 = b0 + Number(b.dur);
+    if (a0 < b1 && b0 < a1) {
+      if (a.place && a.place === b.place) ((issues[a.id] ||= {}).place ||= []).push(b.name);
+      if (a.owner && a.owner === b.owner) ((issues[a.id] ||= {}).owner ||= []).push(b.name);
+    }
+  }));
+  const short = (list) => list.slice(0, 2).join(", ") + (list.length > 2 ? ` +${list.length - 2}` : "");
+  return Object.fromEntries(Object.entries(issues).map(([id, v]) => [id, [
+    v.place ? `même lieu : ${short(v.place)}` : "", v.owner ? `même responsable : ${short(v.owner)}` : "",
+  ].filter(Boolean)]));
+}
+function renderSeries() {
+  const issues = seriesIssues();
+  document.getElementById("modal").innerHTML = `<h2>Briefings par groupe</h2>
+    <p class="note">Une ligne = un briefing, créé dans la colonne « Briefings » et visible seulement par ce groupe. Responsable par défaut : le chef d'équipe d'Affectations. Plusieurs briefings peuvent avoir lieu en même temps dans des lieux différents.</p>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:8px;flex-wrap:wrap">
+      <span class="note">Pour toutes les lignes cochées :</span>
+      <input type="time" step="900" id="allStart" value="09:15"> <button class="btn small" data-s-all="start">même heure</button>
+      <input type="number" min="5" step="5" id="allDur" value="15"> <button class="btn small" data-s-all="dur">même durée (min)</button>
+      <button class="btn small" data-s-all="stagger">décaler de 15 min</button>
+      <span class="spacer"></span><button class="link" data-s-tick="1">tout cocher</button> · <button class="link" data-s-tick="0">tout décocher</button>
+    </div>
+    <table class="t"><thead><tr><th></th><th>Groupe</th><th>Début</th><th>Durée</th><th>Lieu</th><th>Responsable</th><th></th></tr></thead><tbody>
+    ${seriesRows.map((r,i) => `<tr class="${r.on?"":"off"}"><td><input type="checkbox" data-s="${i}" data-k="on" ${r.on?"checked":""}></td><td><b>${esc(r.name)}</b></td>
+      <td><input type="time" step="900" data-s="${i}" data-k="start" value="${r.start}"></td><td><input type="number" min="5" step="5" data-s="${i}" data-k="dur" value="${r.dur}"></td>
+      <td><input type="text" list="places2" data-s="${i}" data-k="place" value="${esc(r.place)}"></td><td><input type="text" list="people2" data-s="${i}" data-k="owner" value="${esc(r.owner)}"></td>
+      <td>${r.on && issues[r.id] ? `<span class="bad" title="Deux briefings au même endroit en même temps : à vérifier (parfois voulu).">⚠ ${issues[r.id].map(esc).join(" · ")}</span>` : ""}</td></tr>`).join("")}
+    </tbody></table>
+    <datalist id="places2">${PLACES.map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
+    <datalist id="people2">${[...PEOPLE, ...FAMILIES[0].groups.map(g=>"Chef·fe "+g.name)].map(p=>`<option value="${esc(p)}">`).join("")}</datalist>
+    <div style="display:flex;gap:8px;margin-top:12px"><span class="note">${seriesRows.filter(r=>r.on).length} briefing(s) à créer${Object.keys(issues).length ? " · ⚠ à vérifier" : ""}</span><span class="spacer"></span>
+      <button class="btn" data-s-cancel>Annuler</button><button class="btn primary" data-s-create>Créer les briefings</button></div>`;
+}
+
+// ─── Événements ───────────────────────────────────────────────────────────
+document.getElementById("viewAs").innerHTML = `<option value="">— Tout (vue orga) —</option>` + FAMILIES.map(f => `<optgroup label="${f.label}">${f.groups.map(g => `<option value="${g.id}">${esc(g.name)}</option>${g.subs.map(s => `<option value="${s.id}">&nbsp;&nbsp;${esc(g.name)} › ${esc(s.name)}</option>`).join("")}`).join("")}</optgroup>`).join("");
+document.getElementById("viewAs").onchange = (e) => { viewAs = e.target.value; selected = null; render(); };
+document.getElementById("grid").onclick = (e) => {
+  if (e.target.closest("[data-stack]")) return openSeries();
+  const card = e.target.closest("[data-card]"), col = e.target.closest("[data-col]");
+  if (card) selected = { type:"card", id:card.dataset.card }; else if (col) selected = { type:"col", id:col.dataset.col };
+  pickerOpen = {}; pickerSearch = ""; render();
+};
+document.getElementById("addCol").onclick = () => { const c = { id:"c"+Date.now(), name:"Nouvelle colonne", groups:null }; columns.push(c); selected = { type:"col", id:c.id }; render(); };
+document.getElementById("addCard").onclick = () => { const c = { id:nid(), col:columns[0].id, title:"Nouvelle activité", start:"10:00", end:"10:30", cat:"setup", place:"", owner:"", groups:null }; cards.push(c); selected = { type:"card", id:c.id }; render(); };
+document.getElementById("addSeries").onclick = openSeries;
+
+const side = document.getElementById("side");
+side.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.dataset.pickSearch !== undefined) { pickerSearch = el.value; const pos = el.selectionStart; renderSide(); const n = side.querySelector("[data-pick-search]"); n.focus(); n.setSelectionRange(pos,pos); return; }
+  if (selected?.type === "card" && el.dataset.f) { const c = cards.find(x => x.id === selected.id); c[el.dataset.f] = el.value; if (el.tagName !== "INPUT" || el.type === "time") render(); else { refreshGridOnly(); } }
+  if (selected?.type === "col" && el.dataset.cf) { colById(selected.id).name = el.value; refreshGridOnly(); }
+});
+function refreshGridOnly() { const s = side.scrollTop; const active = document.activeElement; const key = active?.dataset?.f || active?.dataset?.cf; const pos = active?.selectionStart; render(); side.scrollTop = s; if (key) { const n = side.querySelector(`[data-f="${key}"],[data-cf="${key}"]`); if (n) { n.focus(); try { n.setSelectionRange(pos,pos); } catch {} } } }
+side.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.dataset.f && (el.tagName === "SELECT" || el.type === "time")) { const c = cards.find(x => x.id === selected.id); c[el.dataset.f] = el.value; render(); }
+  if (el.dataset.inh) { const c = cards.find(x => x.id === selected.id); c.groups = el.dataset.inh === "1" ? null : new Set(colById(c.col).groups || []); render(); }
+  if (el.dataset.colnone !== undefined) { const col = colById(selected.id); col.groups = el.checked ? null : new Set(); render(); }
+  if (el.dataset.g) { updatePick(el); }
+});
+side.addEventListener("click", (e) => {
+  const el = e.target;
+  if (el.dataset.exp) { pickerOpen[el.dataset.exp] = !pickerOpen[el.dataset.exp]; renderSide(); return; }
+  if (el.dataset.pick || el.dataset.pickFam) { updatePick(el); return; }
+  if (el.dataset.close !== undefined) { selected = null; render(); }
+  if (el.dataset.x !== undefined) { if (selected) selected = null; else { viewAs = ""; document.getElementById("viewAs").value = ""; } render(); }
+  if (el.dataset.del !== undefined) { cards = cards.filter(c => c.id !== selected.id); selected = null; render(); }
+  if (el.dataset.dup !== undefined) { const c = cards.find(x => x.id === selected.id); const d = { ...c, id:nid(), title:c.title+" (copie)", groups: c.groups ? new Set(c.groups) : null }; cards.push(d); selected = { type:"card", id:d.id }; render(); }
+  if (el.dataset.coldel !== undefined) { if (cards.some(c => c.col === selected.id)) { alert("Déplacez d'abord ses activités dans une autre colonne."); return; } columns = columns.filter(c => c.id !== selected.id); selected = null; render(); }
+});
+function updatePick(el) {
+  const s = side.scrollTop;
+  if (selected.type === "card") { const c = cards.find(x => x.id === selected.id); c.groups = applyPick(c.groups || new Set(), el); }
+  else { const col = colById(selected.id); col.groups = applyPick(col.groups || new Set(), el); }
+  render(); side.scrollTop = s;
+}
+
+const modal = document.getElementById("modal");
+modal.addEventListener("change", (e) => {
+  const el = e.target; if (el.dataset.s === undefined) return;
+  const r = seriesRows[Number(el.dataset.s)]; r[el.dataset.k] = el.dataset.k === "on" ? el.checked : el.value; renderSeries();
+});
+modal.addEventListener("click", (e) => {
+  const el = e.target;
+  if (el.dataset.sTick) { seriesRows.forEach(r => r.on = el.dataset.sTick === "1"); renderSeries(); }
+  if (el.dataset.sAll) {
+    const on = seriesRows.filter(r => r.on);
+    if (el.dataset.sAll === "start") on.forEach(r => r.start = document.getElementById("allStart").value);
+    if (el.dataset.sAll === "dur") on.forEach(r => r.dur = document.getElementById("allDur").value);
+    if (el.dataset.sAll === "stagger") { const s0 = toMin(document.getElementById("allStart").value); on.forEach((r,i) => r.start = toT(s0 + i*15)); }
+    renderSeries();
+  }
+  if (el.dataset.sCancel !== undefined) document.getElementById("modalBg").classList.remove("on");
+  if (el.dataset.sCreate !== undefined) {
+    cards = cards.filter(c => !c.series);
+    seriesRows.filter(r => r.on).forEach(r => cards.push({ id:nid(), series:true, col:"c-brief", title:"Briefing " + r.name, start:r.start, end:toT(Math.min(END, toMin(r.start)+Number(r.dur))), cat:"briefing", place:r.place, owner:r.owner, groups:new Set([r.id]) }));
+    document.getElementById("modalBg").classList.remove("on"); selected = null; render();
+  }
+});
+document.getElementById("modalBg").addEventListener("click", (e) => { if (e.target.id === "modalBg") e.currentTarget.classList.remove("on"); });
+
+render();
+</script>
+</body>
+</html>

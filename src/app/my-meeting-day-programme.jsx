@@ -3,8 +3,9 @@ import { useTeamConfiguration } from "./config-hooks";
 import { useSiteEditionYear } from "./edition";
 import { useLanguage } from "./language-context";
 import { useMeetingEditions } from "./meeting-history-hooks";
-import { useAllDayProgrammes } from "./meeting-day-programme-hooks";
-import { PLANNING_DAYS, buildProgrammeColumns, getCategory, getVolunteerColumns, getVolunteerTimeline } from "./meeting-day-programme";
+import { useAllDayProgrammes, usePlanningCategories } from "./meeting-day-programme-hooks";
+import { PLANNING_DAYS, getCategory, getTimelineForGroups } from "./meeting-day-programme";
+import { volunteerGroupIds } from "./planning-groups";
 
 const DAY_LABELS_EN = {
   "mon-before": "Monday",
@@ -17,10 +18,10 @@ const DAY_LABELS_EN = {
   "mon-after": "Monday (after)",
 };
 
-// Espace bénévole (Mes affectations) : le planning de ses équipes + les
-// activités générales, en lecture seule. Décision de Margot du 09/11/2026 :
-// « seulement leur équipe et les trucs généraux ». Le dimanche est toujours
-// affiché ; un autre jour seulement si son équipe y a une activité.
+// Espace bénévole (Mes affectations) : les activités assignées à ses équipes
+// ou à son poste (directement ou par leur colonne), en lecture seule. Le
+// dimanche est toujours affiché ; un autre jour seulement si son équipe y a
+// une activité qui ne vise pas tout le monde.
 // assignments : [{ assignedRole, teamRole }] du bénévole connecté.
 export function MyMeetingDayProgramme({ assignments = [] }) {
   const { t, language } = useLanguage();
@@ -30,16 +31,15 @@ export function MyMeetingDayProgramme({ assignments = [] }) {
   const year = siteEditionYear || editions[0]?.year || null;
   const { roles } = useTeamConfiguration();
   const allDays = useAllDayProgrammes(year);
+  const categories = usePlanningCategories(year);
 
   const days = useMemo(() => {
     if (!assignments.length) return [];
-    const teamNames = assignments.map((assignment) => assignment.assignedRole).filter(Boolean);
-    const teamRoles = Object.fromEntries(assignments.map((assignment) => [assignment.assignedRole, assignment.teamRole]));
+    const groupIds = volunteerGroupIds(roles, assignments);
     return PLANNING_DAYS.map((day) => {
       const entry = allDays[day.key];
       if (!entry?.exists || !entry.programme) return null;
-      const columns = getVolunteerColumns(buildProgrammeColumns(roles, entry.programme), teamNames, teamRoles);
-      const timeline = getVolunteerTimeline(entry.programme.activities, columns);
+      const timeline = getTimelineForGroups(entry.programme, groupIds);
       const hasTeamActivity = timeline.some((activity) => !activity.general);
       if (day.key !== "sunday" && !hasTeamActivity) return null;
       return { day, timeline };
@@ -59,7 +59,7 @@ export function MyMeetingDayProgramme({ assignments = [] }) {
           <div className="mdp-timeline">
             {timeline.length === 0 ? <p className="mdp-muted">{t("myProgrammeEmpty")}</p> : null}
             {timeline.map((activity) => {
-              const category = getCategory(activity.category);
+              const category = getCategory(activity.category, categories);
               return (
                 <div key={activity.id} className="mdp-timeline__row">
                   <span className="mdp-timeline__time">
