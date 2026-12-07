@@ -111,7 +111,8 @@
           "label": "Normalpreis.",
           "price": 12,
           "tickets": 228,
-          "amount": 2736
+          "amount": 2736,
+          "uncertain": "catégorie dans laquelle sortent aussi les billets pré-imprimés par la Coque : impossible de distinguer une vraie vente d’une pré-impression (même point de vente 00000, même prix)"
         },
         {
           "kind": "reduced",
@@ -233,7 +234,8 @@
           "kind": "regular",
           "label": "Normalpreis.",
           "price": 12,
-          "tickets": 1145
+          "tickets": 1145,
+          "uncertain": "catégorie dans laquelle sortent aussi les billets pré-imprimés par la Coque : impossible de distinguer une vraie vente d’une pré-impression (même point de vente 00000, même prix)"
         },
         {
           "kind": "reduced",
