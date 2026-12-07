@@ -63,7 +63,11 @@ function pickYear(siteEditionYear) {
 }
 
 function money(value) {
-  return value == null ? "—" : `${Math.round(Number(value || 0)).toLocaleString("fr-LU")} €`;
+  if (value == null) return "—";
+  const amount = Number(value || 0);
+  // Centimes seulement quand il y en a (4,80 €), sinon montant rond.
+  const digits = Number.isInteger(amount) || Math.abs(amount) >= 100 ? 0 : 2;
+  return `${amount.toLocaleString("fr-LU", { minimumFractionDigits: digits, maximumFractionDigits: digits })} €`;
 }
 
 const PRICE_KIND_LABELS = {
@@ -73,6 +77,7 @@ const PRICE_KIND_LABELS = {
   vipEarlyBird: { fr: "VIP early-bird", en: "VIP early-bird" },
   vip: { fr: "VIP", en: "VIP" },
   under18: { fr: "Moins de 18 ans", en: "Under 18" },
+  clubs: { fr: "Clubs FLA -40 %", en: "FLA clubs -40%" },
 };
 
 // Billets à 0 € (invitations, billets imprimés par la Coque) : émis, pas vendus.
@@ -250,6 +255,32 @@ function SalesChart({ points, start, end, earlyBirdEnd, now, projection, target,
   );
 }
 
+function sumTickets(lines) {
+  return lines.reduce((sum, line) => sum + (line.tickets || 0), 0);
+}
+
+// Un relevé : « détaillé » (Besucherstatistik, par tarif) ou « rapide »
+// (Schnell-Statistik, par canal). Seul le détaillé sépare payants et gratuits :
+// pour un rapide, sold reste inconnu (null) sauf si free a été renseigné.
+function normaliseSnapshot(raw) {
+  const lines = raw.byPrice || null;
+  const issued = raw.total ?? (lines ? sumTickets(lines) : 0);
+  let sold = null;
+  let free = null;
+  if (lines) {
+    free = sumTickets(lines.filter(isFreeLine));
+    sold = issued - free;
+  } else if (raw.free != null) {
+    free = raw.free;
+    sold = issued - free;
+  }
+  return { ...raw, date: new Date(raw.at), issued, sold, free, detailed: Boolean(lines) };
+}
+
+function signed(value) {
+  return `${value >= 0 ? "+" : ""}${num(value)}`;
+}
+
 export function TicketSalesPage() {
   const tr = useTr();
   const { siteEditionYear } = useSiteEditionYear();
@@ -258,54 +289,66 @@ export function TicketSalesPage() {
   const data = TICKET_SALES[year];
 
   const view = useMemo(() => {
-    const snapshots = [...(data?.snapshots || [])]
-      // total = billets vendus (payants) ; issued = tout ce que Ticket Regional a émis,
-      // gratuits compris (billets imprimés par la Coque, invitations à 0 €).
-      .map((s) => ({ ...s, date: new Date(s.at), issued: s.total, free: s.free || 0, total: s.total - (s.free || 0) }))
-      .sort((a, b) => a.date - b.date)
-      .map((s, i, list) => {
-        const prev = list[i - 1];
-        const days = prev ? (s.date - prev.date) / DAY : null;
-        return { ...s, delta: prev ? s.total - prev.total : null, perDay: prev && days > 0 ? (s.total - prev.total) / days : null };
-      });
+    const snapshots = (data?.snapshots || []).map(normaliseSnapshot).sort((a, b) => a.date - b.date);
     if (!snapshots.length) return null;
+    // Évolution des ventes : seulement entre relevés où les payants sont connus.
+    const soldSnaps = snapshots
+      .filter((snap) => snap.sold != null)
+      .map((snap, i, list) => {
+        const prev = list[i - 1];
+        const days = prev ? (snap.date - prev.date) / DAY : null;
+        return { ...snap, total: snap.sold, prevDate: prev?.date || null, delta: prev ? snap.sold - prev.sold : null, perDay: prev && days > 0 ? (snap.sold - prev.sold) / days : null };
+      });
+    const byAt = new Map(soldSnaps.map((snap) => [snap.at, snap]));
+    const rows = snapshots.map((snap) => byAt.get(snap.at) || snap);
     const saleOpens = new Date(pricing.saleOpensAt);
     const earlyBirdEnd = new Date(pricing.earlyBirdEndsAt);
     const eventStart = new Date(data.eventStart);
     const latest = snapshots[snapshots.length - 1];
-    const previous = snapshots[snapshots.length - 2] || null;
-    const daysOpen = Math.max(1, (latest.date - saleOpens) / DAY);
-    const avgPerDay = latest.total / daysOpen;
-    const recentPerDay = latest.perDay ?? avgPerDay;
-    const daysToEvent = Math.max(0, (eventStart - latest.date) / DAY);
-    const projection = Math.round(latest.total + recentPerDay * daysToEvent);
-    const points = [{ date: saleOpens, total: 0, isOrigin: true }, ...snapshots];
-    return { snapshots, saleOpens, earlyBirdEnd, eventStart, latest, previous, daysOpen, avgPerDay, recentPerDay, daysToEvent, projection, points };
+    const latestSold = soldSnaps[soldSnaps.length - 1] || null;
+    const latestChannels = [...snapshots].reverse().find((snap) => CHANNELS.some((c) => snap[c.key] != null)) || null;
+    let pace = null;
+    if (latestSold) {
+      const daysOpen = Math.max(1, (latestSold.date - saleOpens) / DAY);
+      const avgPerDay = latestSold.sold / daysOpen;
+      const recentPerDay = latestSold.perDay ?? avgPerDay;
+      const daysToEvent = Math.max(0, (eventStart - latestSold.date) / DAY);
+      pace = { daysOpen, avgPerDay, recentPerDay, projection: Math.round(latestSold.sold + recentPerDay * daysToEvent) };
+    }
+    const points = [{ date: saleOpens, total: 0, isOrigin: true }, ...soldSnaps];
+    return { snapshots, rows, soldSnaps, saleOpens, earlyBirdEnd, eventStart, latest, latestSold, latestChannels, pace, points };
   }, [data, pricing.saleOpensAt, pricing.earlyBirdEndsAt]);
 
   if (!data || !view) {
     return <section className="ts"><div className="ts-card ts-muted">{tr("Aucun relevé de ventes pour cette édition.", "No sales report for this edition yet.")}</div></section>;
   }
 
-  const { latest, previous, snapshots } = view;
-  const unpaid = latest.issued - latest.paid;
+  const { latest, latestSold, latestChannels, pace, rows } = view;
   const daysLeft = Math.ceil((view.eventStart - now) / DAY);
-  const maxChannel = Math.max(1, ...CHANNELS.map((c) => latest[c.key] || 0));
   const previousEditions = Object.keys(TICKET_SALES)
     .filter((y) => y < year && TICKET_SALES[y].final)
     .sort((a, b) => b.localeCompare(a))
     .map((y) => ({ year: y, data: TICKET_SALES[y] }));
   // Référence : l'édition précédente la plus récente qui a des ventes payantes.
   const reference = previousEditions.map((e) => ({ ...e, final: summariseFinal(e.data.final) })).find((e) => e.final.paid) || null;
-  const referenceDiff = reference ? Math.round(((latest.total - reference.final.paid) / reference.final.paid) * 100) : null;
-  const referenceDiffLow = reference?.final.uncertain ? Math.round(((latest.total - reference.final.paidLow) / reference.final.paidLow) * 100) : null;
+  const sold = latestSold?.sold ?? null;
+  const referenceDiff = reference && sold != null ? Math.round(((sold - reference.final.paid) / reference.final.paid) * 100) : null;
+  const referenceDiffLow = reference?.final.uncertain && sold != null ? Math.round(((sold - reference.final.paidLow) / reference.final.paidLow) * 100) : null;
+  const priceLines = latestSold?.byPrice || [];
+  const maxPrice = Math.max(1, ...priceLines.map((line) => line.tickets || 0));
+  const maxChannel = latestChannels ? Math.max(1, ...CHANNELS.map((c) => latestChannels[c.key] || 0)) : 1;
+  const priceName = (line) => tr(PRICE_KIND_LABELS[line.kind]?.fr || line.label, PRICE_KIND_LABELS[line.kind]?.en || line.label);
+  const freeBreakdown = priceLines.filter(isFreeLine).map((line) => `${num(line.tickets)} ${priceName(line)}`).join(", ");
 
   function exportCsv() {
     downloadCsv(`ventes-billets-${year}.csv`, [
       [data.event, data.provider],
       [],
-      [tr("Relevé", "Report"), tr("Vendus", "Sold"), tr("Gratuits", "Free"), tr("Émis", "Issued"), tr("Évolution", "Change"), tr("Par jour", "Per day"), ...CHANNELS.map((c) => tr(c.fr, c.en)), tr("Encaissés", "Collected")],
-      ...snapshots.map((s) => [dateLabel(s.date, true), s.total, s.free, s.issued, s.delta ?? "", s.perDay != null ? s.perDay.toFixed(1) : "", ...CHANNELS.map((c) => s[c.key]), s.paid]),
+      [tr("Relevé", "Report"), tr("Type", "Type"), tr("Vendus", "Sold"), tr("Gratuits", "Free"), tr("Émis", "Issued"), tr("Évolution", "Change"), tr("Par jour", "Per day"), tr("Recette", "Revenue"), tr("Net organisateur", "Net to organiser"), tr("Commandes", "Orders"), ...CHANNELS.map((c) => tr(c.fr, c.en))],
+      ...rows.map((snap) => [dateLabel(snap.date, true), snap.detailed ? tr("détaillé", "detailed") : tr("rapide", "quick"), snap.sold ?? "", snap.free ?? "", snap.issued, snap.delta ?? "", snap.perDay != null ? snap.perDay.toFixed(1) : "", snap.revenue ?? "", snap.netToOrganiser ?? "", snap.orders ?? "", ...CHANNELS.map((c) => snap[c.key] ?? "")]),
+      [],
+      [tr("Tarif", "Price"), tr("Prix", "Price"), tr("Billets", "Tickets"), tr("Montant", "Amount")],
+      ...priceLines.map((line) => [line.label, line.price, line.tickets, line.amount]),
     ]);
   }
 
@@ -323,111 +366,149 @@ export function TicketSalesPage() {
         </div>
       </div>
 
-      <div className="ts-kpis">
-        <Kpi
-          label={tr("Billets vendus", "Tickets sold")}
-          value={num(latest.total)}
-          sub={`${previous ? `${latest.delta >= 0 ? "+" : ""}${num(latest.delta)} ${tr("depuis le", "since")} ${dateLabel(previous.date)}` : tr("premier relevé", "first report")}${unpaid > 0 ? ` · ${num(unpaid)} ${tr("non encaissés", "not collected")}` : ` · ${tr("tous encaissés", "all collected")}`}`}
-          tone="main"
-        />
-        <Kpi
-          label={tr("Gratuits (0 €)", "Free (0 €)")}
-          value={num(latest.free)}
-          sub={latest.free ? `${num(latest.issued)} ${tr("billets émis au total", "tickets issued in total")}` : tr("billets Coque, invitations : exclus des ventes", "Coque prints, invitations: not counted as sold")}
-        />
-        <Kpi label={tr("Rythme moyen", "Average pace")} value={`${view.avgPerDay.toFixed(1).replace(".", ",")} / ${tr("j", "day")}`} sub={`${Math.round(view.daysOpen)} ${tr("jours de vente", "days on sale")}`} />
-        <Kpi
-          label={tr("Projection au meeting", "Projection at meeting")}
-          value={`≈ ${num(view.projection)}`}
-          sub={previous ? tr("au rythme du dernier intervalle", "at the latest interval's pace") : tr("au rythme moyen actuel", "at the current average pace")}
-        />
-        <Kpi
-          label={data.target ? tr("Objectif", "Target") : tr("Avant le meeting", "Until the meeting")}
-          value={data.target ? pct(latest.total, data.target) : `J-${Math.max(0, daysLeft)}`}
-          sub={data.target ? `${num(latest.total)} / ${num(data.target)}` : `${tr("fin early-bird", "early-bird ends")} ${shortDay(view.earlyBirdEnd)}`}
-        />
-        {reference ? (
+      {latestSold ? (
+        <div className="ts-kpis">
           <Kpi
-            label={`${tr("Vs prévente", "Vs presale")} ${reference.year}`}
-            value={`${referenceDiff >= 0 ? "+" : ""}${referenceDiff} %`}
-            sub={reference.final.uncertain
-              ? `${tr("ou", "or")} ${referenceDiffLow >= 0 ? "+" : ""}${referenceDiffLow} % ${tr("si les", "if the")} ${num(reference.final.uncertain)} « Normalpreis. » ${tr("étaient des billets Coque", "were Coque prints")} · ${num(reference.final.paid)} ${tr("vendus au", "sold on")} ${dateLabel(new Date(reference.final.at))}`
-              : `${num(reference.final.paid)} ${tr("vendus", "sold")}${reference.final.at ? ` ${tr("au", "on")} ${dateLabel(new Date(reference.final.at))}` : ""} (${reference.final.label})`}
-            tone={referenceDiff >= 0 ? "up" : "down"}
+            label={tr("Billets vendus", "Tickets sold")}
+            value={num(sold)}
+            sub={latestSold.delta != null
+              ? `${signed(latestSold.delta)} ${tr("depuis le", "since")} ${dateLabel(latestSold.prevDate)}`
+              : `${tr("payants, au", "paid, on")} ${dateLabel(latestSold.date)}`}
+            tone="main"
           />
-        ) : null}
-      </div>
+          <Kpi
+            label={tr("Recette", "Revenue")}
+            value={money(latestSold.revenue)}
+            sub={latestSold.netToOrganiser != null ? `${money(latestSold.netToOrganiser)} ${tr("net pour la FLA", "net to FLA")} · ${num(latestSold.orders)} ${tr("commandes", "orders")}` : null}
+          />
+          <Kpi
+            label={tr("Gratuits (0 €)", "Free (0 €)")}
+            value={num(latestSold.free)}
+            sub={freeBreakdown ? `${freeBreakdown} · ${num(latestSold.issued)} ${tr("émis au total", "issued in total")}` : tr("exclus des ventes", "not counted as sold")}
+          />
+          <Kpi label={tr("Rythme moyen", "Average pace")} value={`${pace.avgPerDay.toFixed(1).replace(".", ",")} / ${tr("j", "day")}`} sub={`${num(Math.round(pace.daysOpen))} ${tr("jours de vente", "days on sale")}`} />
+          <Kpi
+            label={tr("Projection au meeting", "Projection at meeting")}
+            value={`≈ ${num(pace.projection)}`}
+            sub={latestSold.perDay != null ? tr("au rythme du dernier intervalle", "at the latest interval's pace") : tr("au rythme moyen actuel", "at the current average pace")}
+          />
+          <Kpi
+            label={data.target ? tr("Objectif", "Target") : tr("Avant le meeting", "Until the meeting")}
+            value={data.target ? pct(sold, data.target) : `J-${Math.max(0, daysLeft)}`}
+            sub={data.target ? `${num(sold)} / ${num(data.target)}` : `${tr("fin early-bird", "early-bird ends")} ${shortDay(view.earlyBirdEnd)}`}
+          />
+          {reference ? (
+            <Kpi
+              label={`${tr("Vs prévente", "Vs presale")} ${reference.year}`}
+              value={`${referenceDiff >= 0 ? "+" : ""}${referenceDiff} %`}
+              sub={reference.final.uncertain
+                ? `${tr("ou", "or")} ${referenceDiffLow >= 0 ? "+" : ""}${referenceDiffLow} % ${tr("si les", "if the")} ${num(reference.final.uncertain)} « Normalpreis. » ${tr("étaient des billets Coque", "were Coque prints")} · ${num(reference.final.paid)} ${tr("vendus au", "sold on")} ${dateLabel(new Date(reference.final.at))}`
+                : `${num(reference.final.paid)} ${tr("vendus", "sold")}${reference.final.at ? ` ${tr("au", "on")} ${dateLabel(new Date(reference.final.at))}` : ""} (${reference.final.label})`}
+              tone={referenceDiff >= 0 ? "up" : "down"}
+            />
+          ) : null}
+        </div>
+      ) : (
+        <div className="ts-card ts-muted">{tr("Pas encore de relevé détaillé par tarif : les billets payants ne sont pas connus.", "No detailed report by price yet: paid tickets are unknown.")}</div>
+      )}
 
       <div className="ts-row">
         <div className="ts-card ts-card--grow">
           <div className="ts-card__head">
             <strong>{tr("Billets vendus cumulés", "Cumulative tickets sold")}</strong>
-            <span className="ts-muted">{tr("depuis l'ouverture le", "since opening on")} {shortDay(view.saleOpens)} · {tr("pointillés : projection", "dashed: projection")}</span>
+            <span className="ts-muted">{tr("payants seulement, depuis l'ouverture le", "paid only, since opening on")} {shortDay(view.saleOpens)} · {tr("pointillés : projection", "dashed: projection")}</span>
           </div>
-          <SalesChart
-            points={view.points}
-            start={view.saleOpens}
-            end={view.eventStart}
-            earlyBirdEnd={view.earlyBirdEnd}
-            now={now}
-            projection={view.projection}
-            target={data.target}
-            tr={tr}
-          />
+          {latestSold ? (
+            <SalesChart
+              points={view.points}
+              start={view.saleOpens}
+              end={view.eventStart}
+              earlyBirdEnd={view.earlyBirdEnd}
+              now={now}
+              projection={pace.projection}
+              target={data.target}
+              tr={tr}
+            />
+          ) : null}
         </div>
 
         <div className="ts-card ts-card--side">
-          <div className="ts-card__head"><strong>{tr("Par canal de vente", "By sales channel")}</strong></div>
-          <div className="ts-channels">
-            {CHANNELS.map((c) => {
-              const value = latest[c.key] || 0;
-              return (
-                <div key={c.key} className="ts-channel" title={`${tr(c.fr, c.en)} : ${num(value)}`}>
-                  <div className="ts-channel__top">
-                    <span>{tr(c.fr, c.en)}</span>
-                    <span><strong>{num(value)}</strong> <span className="ts-muted">{pct(value, latest.issued)}</span></span>
+          {priceLines.length ? (
+            <>
+              <div className="ts-card__head">
+                <strong>{tr("Par tarif", "By price")}</strong>
+                <span className="ts-muted">{tr("au", "on")} {dateLabel(latestSold.date)}</span>
+              </div>
+              <div className="ts-channels">
+                {priceLines.map((line) => (
+                  <div key={line.label} className={`ts-channel${isFreeLine(line) ? " ts-channel--free" : ""}`} title={`${line.label} · ${money(line.amount)}`}>
+                    <div className="ts-channel__top">
+                      <span>{priceName(line)} <span className="ts-muted">{isFreeLine(line) ? tr("gratuit", "free") : money(line.price)}</span></span>
+                      <span><strong>{num(line.tickets)}</strong> <span className="ts-muted">{money(line.amount)}</span></span>
+                    </div>
+                    <div className="ts-bar"><div className="ts-bar__fill" style={{ width: `${(line.tickets / maxPrice) * 100}%` }} /></div>
                   </div>
-                  <div className="ts-bar"><div className="ts-bar__fill" style={{ width: `${(value / maxChannel) * 100}%` }} /></div>
-                </div>
-              );
-            })}
-          </div>
-          <div className="ts-note ts-muted">
-            {tr("Points de vente : prévente Ticket Regional. Organisateur : billets saisis par nos soins.", "Box offices: Ticket Regional outlets. Organiser: tickets booked by us.")}
-          </div>
+                ))}
+              </div>
+            </>
+          ) : null}
+          {latestChannels ? (
+            <>
+              <div className={`ts-card__head${priceLines.length ? " ts-card__head--sep" : ""}`}>
+                <strong>{tr("Par canal", "By channel")}</strong>
+                <span className="ts-muted">{tr("relevé rapide du", "quick report of")} {dateLabel(latestChannels.date)} · {tr("gratuits compris", "free included")}</span>
+              </div>
+              <div className="ts-channels">
+                {CHANNELS.map((c) => {
+                  const value = latestChannels[c.key] || 0;
+                  return (
+                    <div key={c.key} className="ts-channel">
+                      <div className="ts-channel__top">
+                        <span>{tr(c.fr, c.en)}</span>
+                        <span><strong>{num(value)}</strong> <span className="ts-muted">{pct(value, latestChannels.issued)}</span></span>
+                      </div>
+                      <div className="ts-bar ts-bar--muted"><div className="ts-bar__fill" style={{ width: `${(value / maxChannel) * 100}%` }} /></div>
+                    </div>
+                  );
+                })}
+              </div>
+            </>
+          ) : null}
         </div>
       </div>
 
-      <PreviousEditions editions={previousEditions} currentYear={year} currentSold={latest.total} tr={tr} />
+      <PreviousEditions editions={previousEditions} currentYear={year} currentSold={sold ?? 0} tr={tr} />
 
       <div className="ts-card ts-card--flush">
         <div className="ts-card__head ts-card__head--pad">
           <strong>{tr("Relevés", "Reports")}</strong>
-          <span className="ts-muted">{snapshots.length} · {tr("Schnell-Statistik Ticket Regional", "Ticket Regional quick statistics")}</span>
+          <span className="ts-muted">{rows.length} · {tr("détaillé = par tarif (payants / gratuits) ; rapide = par canal, gratuits compris", "detailed = by price (paid / free); quick = by channel, free included")}</span>
         </div>
         <div className="ts-tablewrap">
           <table className="ts-table">
             <thead>
               <tr>
                 <th>{tr("Relevé", "Report")}</th>
+                <th>{tr("Type", "Type")}</th>
                 <th className="ts-num">{tr("Vendus", "Sold")}</th>
                 <th className="ts-num">{tr("Gratuits", "Free")}</th>
+                <th className="ts-num">{tr("Émis", "Issued")}</th>
                 <th className="ts-num">{tr("Évolution", "Change")}</th>
-                <th className="ts-num">{tr("Par jour", "Per day")}</th>
-                {CHANNELS.map((c) => <th key={c.key} className="ts-num">{tr(c.fr, c.en)}</th>)}
-                <th className="ts-num">{tr("Encaissés", "Collected")}</th>
+                <th className="ts-num">{tr("Recette", "Revenue")}</th>
+                <th className="ts-num">{tr("Commandes", "Orders")}</th>
               </tr>
             </thead>
             <tbody>
-              {[...snapshots].reverse().map((s) => (
-                <tr key={s.at}>
-                  <td className="ts-nowrap">{dateLabel(s.date, true)}</td>
-                  <td className="ts-num"><strong>{num(s.total)}</strong></td>
-                  <td className="ts-num">{s.free ? num(s.free) : "—"}</td>
-                  <td className="ts-num">{s.delta == null ? "—" : `${s.delta >= 0 ? "+" : ""}${num(s.delta)}`}</td>
-                  <td className="ts-num">{s.perDay == null ? "—" : s.perDay.toFixed(1).replace(".", ",")}</td>
-                  {CHANNELS.map((c) => <td key={c.key} className="ts-num">{num(s[c.key])}</td>)}
-                  <td className="ts-num">{num(s.paid)}</td>
+              {[...rows].reverse().map((snap) => (
+                <tr key={snap.at}>
+                  <td className="ts-nowrap">{dateLabel(snap.date, true)}</td>
+                  <td className="ts-muted">{snap.detailed ? tr("détaillé", "detailed") : tr("rapide", "quick")}</td>
+                  <td className="ts-num">{snap.sold == null ? <span className="ts-muted" title={tr("Relevé rapide : ne sépare pas payants et gratuits", "Quick report: paid and free not separated")}>?</span> : <strong>{num(snap.sold)}</strong>}</td>
+                  <td className="ts-num">{snap.free == null ? "?" : snap.free ? num(snap.free) : "—"}</td>
+                  <td className="ts-num">{num(snap.issued)}</td>
+                  <td className="ts-num">{snap.delta == null ? "—" : signed(snap.delta)}</td>
+                  <td className="ts-num">{money(snap.revenue)}</td>
+                  <td className="ts-num">{snap.orders == null ? "—" : num(snap.orders)}</td>
                 </tr>
               ))}
             </tbody>

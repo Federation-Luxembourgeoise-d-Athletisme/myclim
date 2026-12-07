@@ -83,9 +83,27 @@
         "outlets": 3,
         "internet": 164,
         "total": 169,
-        "free": 0,
         "paid": 169,
         "source": "Schnell_Statistik_CMCM_LUXEMBOURG_INDOOR_MEETING_2027_2027-01-17_16-00.pdf"
+      },
+      {
+        "at": "2026-12-07T11:00:00+01:00",
+        "total": 338,
+        "revenue": 2013.6,
+        "netToOrganiser": 1780.51,
+        "fees": 263.8,
+        "orders": 74,
+        "external": 186,
+        "internal": 152,
+        "byPrice": [
+          { "kind": "earlyBird", "label": "Early Bird", "price": 8, "tickets": 89, "amount": 712 },
+          { "kind": "vipEarlyBird", "label": "Early Bird (Kat. 2)", "price": 60, "tickets": 19, "amount": 1140 },
+          { "kind": "clubs", "label": "Early Bird FLA für Vereine 40 % Ermäßigt", "price": 4.8, "tickets": 32, "amount": 153.6 },
+          { "kind": "clubs", "label": "FLA für Vereine 40 % Ermäßigt alt", "price": 8, "tickets": 1, "amount": 8 },
+          { "kind": "under18", "label": "Early Bird Unter 18 Jahren", "price": 0, "tickets": 46, "amount": 0 },
+          { "kind": "free", "label": "Freikarte", "price": 0, "tickets": 151, "amount": 0 }
+        ],
+        "source": "Situation prévente CMCM Meeting, 07.12.2026.pdf"
       }
     ]
   }
