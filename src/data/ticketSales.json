@@ -342,13 +342,21 @@
     "coquePreprinted": {
       "printed": 700,
       "faceValue": 8400,
-      "unsold": null,
-      "note": "700 billets à 12 € pré-imprimés par la Coque (ventes internes 8 400 €, absentes des virements Ticket Regional) : combien vendus au guichet, inconnu. Frais liés : 749 € de prévente (700 × 1,07 €) + 175 € système (700 × 0,25 €, retenus sur les virements FLA)",
+      "unsold": 322,
+      "note": "700 billets à 12 € pré-imprimés par la Coque, vendus aux caisses d’entrée le jour J. Recette réelle 4 532 € (espèces 2 060 € + SumUp 2 472 €) ≈ 378 billets à 12 € → ≈ 322 invendus (estimation : moins si des billets réduits ont été vendus à la caisse)",
       "fees": {
         "presale": 749,
         "system": 175,
         "systemDeductedFromTransfers": true
-      }
+      },
+      "dayOfTakings": {
+        "cashDesk1": 978,
+        "cashDesk2": 1082,
+        "sumup": 2472,
+        "total": 4532,
+        "note": "caisse 1 : 2 278 − 1 300 fonds de caisse ; caisse 2 : 2 352 − 1 270 ; SumUp 2 472 € (fiches 18_1 caisse1/caisse2, Margot)"
+      },
+      "estimated": true
     }
   },
   "2027": {
