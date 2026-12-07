@@ -5289,18 +5289,9 @@
 }
 
 .site-emag-page .site-emag-discovery__what {
+  flex: 1;
   margin: 12px 14px 6px;
   font-weight: 700;
-}
-
-.site-emag-page .site-emag-discovery__card ul {
-  flex: 1;
-  margin: 0;
-  padding: 0 14px 0 30px;
-}
-
-.site-emag-page .site-emag-discovery__card li {
-  margin: 2px 0;
 }
 
 .site-emag-page .site-emag-discovery__try {
@@ -5311,6 +5302,30 @@
 
 .site-emag-page .site-emag-discovery__try strong {
   color: #e53742;
+}
+
+.site-emag-page .site-emag-discovery__corner {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 44px;
+  padding: 14px 20px;
+  border: 2px dashed #009dda;
+  border-radius: 14px;
+  background: #f2f7fb;
+  font-size: 0.95rem;
+  line-height: 1.4;
+}
+
+.site-emag-page .site-emag-discovery__corner strong {
+  flex: none;
+  color: #e53742;
+  font-size: 1.3rem;
+  font-weight: 800;
+}
+
+.site-emag-page .site-emag-discovery__corner b {
+  color: #106d9e;
 }
 
 .site-emag-page .site-emag-discovery__timeline {

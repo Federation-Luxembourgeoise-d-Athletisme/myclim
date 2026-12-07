@@ -369,24 +369,21 @@ const DISCOVERY_DISCIPLINES = [
     label: "Run",
     picto: pictoRun,
     what: "Moving quickly, with lots of energy, on two legs.",
-    rules: ["Stay in your lane", "Start only on “Go”", "Run all the way through the finish line"],
-    tryIt: "Run 30 metres as fast as you can!",
+    challenge: "30 metres, as fast as you can",
   },
   {
     id: "jump",
     label: "Jump",
     picto: pictoJump,
     what: "Pushing off with your legs to get as far as possible.",
-    rules: ["Push off with one foot", "Land on two feet", "Wait until the person before you has finished"],
-    tryIt: "Jump from the line as far as you can!",
+    challenge: "From the line, as far as you can",
   },
   {
     id: "throw",
     label: "Throw",
     picto: pictoThrow,
     what: "Sending an object as far as you can.",
-    rules: ["Throw only when the area is clear", "Use power, but stay in control", "Fetch the ball only when everyone has finished"],
-    tryIt: "Throw the ball as far as you can!",
+    challenge: "The ball, as far as you can",
   },
 ];
 
@@ -444,12 +441,16 @@ function DiscoveryPage() {
               <h3>{discipline.label}</h3>
             </div>
             <p className="site-emag-discovery__what">{discipline.what}</p>
-            <ul>
-              {discipline.rules.map((rule) => <li key={rule}>{rule}</li>)}
-            </ul>
-            <p className="site-emag-discovery__try"><strong>Try it!</strong> {discipline.tryIt}</p>
+            <p className="site-emag-discovery__try"><strong>Your challenge</strong> {discipline.challenge}</p>
           </article>
         ))}
+      </div>
+
+      <div className="site-emag-discovery__corner">
+        <strong>Want to try?</strong>
+        <span>
+          Meet us at the <b>Athletics Discovery Corner</b> during the meeting: run, jump and throw with our team.
+        </span>
       </div>
 
       <ol className="site-emag-discovery__timeline">
