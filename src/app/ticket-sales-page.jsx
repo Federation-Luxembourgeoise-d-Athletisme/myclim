@@ -3,6 +3,7 @@ import TICKET_SALES from "../data/ticketSales.json";
 import { useSiteEditionYear } from "./edition";
 import { useTr } from "./use-tr";
 import { useTicketing } from "../site/use-ticketing";
+import { FinalCount } from "./ticket-sales-final-count";
 import "./ticket-sales.css";
 
 // Ventes de billets (Ticket Regional). Chaque « Schnell-Statistik » reçue est un
@@ -115,6 +116,7 @@ function PreviousEditions({ editions, currentYear, currentSold, tr }) {
               <th className="ts-num">{tr("Recette", "Revenue")}</th>
               <th className="ts-num">{tr("Commandes", "Orders")}</th>
               <th>{tr("Par tarif", "By price")}</th>
+              <th className="ts-num" title={tr("Rapport Ticket Regional après le meeting, guichets du jour J compris", "Ticket Regional report after the meeting, day-of box office included")}>{tr("Bilan complet", "Full report")}</th>
               <th className="ts-num">{tr("Entrées jour J", "Day-of entries")}</th>
               <th className="ts-num">{currentYear} vs</th>
             </tr>
@@ -142,6 +144,9 @@ function PreviousEditions({ editions, currentYear, currentSold, tr }) {
                       ))}
                     </div>
                   </td>
+                  <td className="ts-num" title={data.afterEvent ? `${data.afterEvent.label} · ${money(data.afterEvent.revenue)} · ${num(data.afterEvent.orders)} ${tr("commandes", "orders")} · ${tr("internet", "online")} ${num(data.afterEvent.external)}, ${tr("interne", "internal")} ${num(data.afterEvent.internal)}` : undefined}>
+                    {data.afterEvent ? <><strong>{num(data.afterEvent.paid)}</strong> <span className="ts-muted">+ {num(data.afterEvent.free)} {tr("grat.", "free")}</span></> : "—"}
+                  </td>
                   <td className="ts-num" title={f.dayOf ? `${num(f.dayOf.scannedTickets)} ${tr("billets scannés", "tickets scanned")} + ${num(f.dayOf.accredited)} ${tr("accrédités", "accredited")} (${f.dayOf.note})` : undefined}>
                     {f.spectators ? num(f.spectators) : f.dayOf ? <>{num(f.dayOf.scannedTickets + f.dayOf.accredited)} <span className="ts-muted">({num(f.dayOf.scannedTickets)} {tr("scannés", "scanned")} + {num(f.dayOf.accredited)} {tr("accr.", "accr.")})</span></> : "—"}
                   </td>
@@ -167,14 +172,15 @@ function Kpi({ label, value, sub, tone }) {
 }
 
 // Courbe cumulée : un point par relevé, projection en pointillés jusqu'au meeting.
-function SalesChart({ points, start, end, earlyBirdEnd, now, projection, target, tr }) {
+function SalesChart({ points, start, end, earlyBirdEnd, now, projection, target, reference, tr }) {
   const [hover, setHover] = useState(null);
   const W = 760;
   const H = 250;
   const M = { top: 16, right: 64, bottom: 28, left: 44 };
   const iw = W - M.left - M.right;
   const ih = H - M.top - M.bottom;
-  const yMax = niceMax(Math.max(10, ...points.map((p) => p.total), projection || 0, target || 0) * 1.08);
+  const refPoints = (reference?.points || []).filter((p) => p.date >= start && p.date <= end);
+  const yMax = niceMax(Math.max(10, ...points.map((p) => p.total), ...refPoints.map((p) => p.total), projection || 0, target || 0) * 1.08);
   const x = (date) => M.left + ((date - start) / (end - start)) * iw;
   const y = (value) => M.top + ih - (value / yMax) * ih;
   const ticks = Array.from({ length: 5 }, (_, i) => (yMax / 4) * i);
@@ -230,6 +236,13 @@ function SalesChart({ points, start, end, earlyBirdEnd, now, projection, target,
           </g>
         ) : null}
         <path d={area} className="ts-area" />
+        {refPoints.length > 1 ? (
+          <g>
+            <path d={refPoints.map((p, i) => `${i ? "L" : "M"}${x(p.date).toFixed(1)},${y(p.total).toFixed(1)}`).join(" ")} className="ts-ref" />
+            {refPoints.map((p, i) => (i ? <circle key={i} cx={x(p.date)} cy={y(p.total)} r="2.5" className="ts-ref-dot" /> : null))}
+            <text x={x(refPoints[refPoints.length - 1].date) + 6} y={y(refPoints[refPoints.length - 1].total) + 4} className="ts-axis">{reference.year} · {num(refPoints[refPoints.length - 1].total)}</text>
+          </g>
+        ) : null}
         {projection != null && last.date < end ? (
           <g>
             <line x1={x(last.date)} y1={y(last.total)} x2={x(end)} y2={y(projection)} className="ts-proj" />
@@ -249,6 +262,7 @@ function SalesChart({ points, start, end, earlyBirdEnd, now, projection, target,
           <div className="ts-tip__date">{hp.isOrigin ? tr("Ouverture de la vente", "Sale opens") : dateLabel(hp.date, true)}</div>
           <div><strong>{num(hp.total)}</strong> {tr("billets", "tickets")}</div>
           {hp.delta != null ? <div className="ts-muted">+{num(hp.delta)} {tr("depuis le relevé précédent", "since previous report")}</div> : null}
+          {reference && valueAt(reference.points, hp.date) != null ? <div className="ts-muted">{reference.year} {tr("à date égale", "same date")} : {num(valueAt(reference.points, hp.date))}</div> : null}
         </div>
       ) : null}
     </div>
@@ -275,6 +289,36 @@ function normaliseSnapshot(raw) {
     sold = issued - free;
   }
   return { ...raw, date: new Date(raw.at), issued, sold, free, detailed: Boolean(lines) };
+}
+
+// Courbe d'une édition passée (avis de paiement par période), recalée sur le
+// meeting suivi : même nombre de jours avant le meeting (2026 et 2027 tombent
+// tous deux un dimanche, à 364 jours d'écart).
+function buildReferenceCurve(currentYear, currentEventStart) {
+  const year = Object.keys(TICKET_SALES)
+    .filter((y) => y < currentYear && TICKET_SALES[y].history?.points?.length)
+    .sort()
+    .pop();
+  if (!year) return null;
+  const ref = TICKET_SALES[year];
+  const offset = currentEventStart - new Date(ref.eventStart);
+  const shift = (at) => new Date(new Date(at).getTime() + offset);
+  const points = [
+    ...(ref.saleOpens ? [{ date: shift(ref.saleOpens), total: 0, refDate: new Date(ref.saleOpens) }] : []),
+    ...ref.history.points.map((p) => ({ date: shift(p.at), total: p.paid, refDate: new Date(p.at) })),
+  ];
+  return { year, points, eventStart: new Date(ref.eventStart), presale: ref.final ? summariseFinal(ref.final) : null };
+}
+
+// Valeur de la courbe à une date (interpolation linéaire entre deux relevés).
+function valueAt(points, date) {
+  if (!points.length || date < points[0].date) return null;
+  for (let i = 1; i < points.length; i += 1) {
+    const a = points[i - 1];
+    const b = points[i];
+    if (date <= b.date) return a.total + ((b.total - a.total) * (date - a.date)) / (b.date - a.date || 1);
+  }
+  return null;
 }
 
 function signed(value) {
@@ -324,6 +368,10 @@ export function TicketSalesPage() {
   }
 
   const { latest, latestSold, latestChannels, pace, rows } = view;
+  const referenceCurve = buildReferenceCurve(year, view.eventStart);
+  const refAtDate = referenceCurve && latestSold ? valueAt(referenceCurve.points, latestSold.date) : null;
+  const sameDateDiff = refAtDate ? Math.round(((latestSold.sold - refAtDate) / refAtDate) * 100) : null;
+  const daysBefore = latestSold ? Math.ceil((view.eventStart - latestSold.date) / DAY) : null;
   const daysLeft = Math.ceil((view.eventStart - now) / DAY);
   const previousEditions = Object.keys(TICKET_SALES)
     .filter((y) => y < year && TICKET_SALES[y].final)
@@ -397,7 +445,14 @@ export function TicketSalesPage() {
             value={data.target ? pct(sold, data.target) : `J-${Math.max(0, daysLeft)}`}
             sub={data.target ? `${num(sold)} / ${num(data.target)}` : `${tr("fin early-bird", "early-bird ends")} ${shortDay(view.earlyBirdEnd)}`}
           />
-          {reference ? (
+          {sameDateDiff != null ? (
+            <Kpi
+              label={`${tr("Vs", "Vs")} ${referenceCurve.year} ${tr("à date égale", "same date")}`}
+              value={`${sameDateDiff >= 0 ? "+" : ""}${sameDateDiff} %`}
+              sub={`${num(refAtDate)} ${tr("vendus à J-", "sold at D-")}${daysBefore} ${tr("en", "in")} ${referenceCurve.year}${referenceCurve.presale ? ` · ${tr("prévente finale", "final presale")} ${num(referenceCurve.presale.paid)}` : ""}`}
+              tone={sameDateDiff >= 0 ? "up" : "down"}
+            />
+          ) : reference ? (
             <Kpi
               label={`${tr("Vs prévente", "Vs presale")} ${reference.year}`}
               value={`${referenceDiff >= 0 ? "+" : ""}${referenceDiff} %`}
@@ -416,7 +471,7 @@ export function TicketSalesPage() {
         <div className="ts-card ts-card--grow">
           <div className="ts-card__head">
             <strong>{tr("Billets vendus cumulés", "Cumulative tickets sold")}</strong>
-            <span className="ts-muted">{tr("payants seulement, depuis l'ouverture le", "paid only, since opening on")} {shortDay(view.saleOpens)} · {tr("pointillés : projection", "dashed: projection")}</span>
+            <span className="ts-muted">{tr("payants seulement, depuis l'ouverture le", "paid only, since opening on")} {shortDay(view.saleOpens)} · {tr("pointillés : projection", "dashed: projection")}{referenceCurve ? ` · ${tr("gris", "grey")} : ${referenceCurve.year} ${tr("au même nombre de jours du meeting", "same number of days before the meeting")}` : ""}</span>
           </div>
           {latestSold ? (
             <SalesChart
@@ -427,6 +482,7 @@ export function TicketSalesPage() {
               now={now}
               projection={pace.projection}
               target={data.target}
+              reference={referenceCurve}
               tr={tr}
             />
           ) : null}
@@ -476,6 +532,11 @@ export function TicketSalesPage() {
           ) : null}
         </div>
       </div>
+
+      {(() => {
+        const prevYear = Object.keys(TICKET_SALES).filter((y) => y < year && TICKET_SALES[y].final?.dayOf?.breakdown).sort().pop();
+        return <FinalCount year={year} latestSold={latestSold} previousYear={prevYear} previous={prevYear ? TICKET_SALES[prevYear] : null} tr={tr} />;
+      })()}
 
       <PreviousEditions editions={previousEditions} currentYear={year} currentSold={sold ?? 0} tr={tr} />
 

@@ -12,9 +12,27 @@
       "revenue": 1420,
       "orders": 64,
       "byPrice": [
-        { "kind": "earlyBird", "label": "Early Bird Ticket", "price": 8, "tickets": 74, "amount": 592 },
-        { "kind": "regular", "label": "Normalpreis", "price": 12, "tickets": 49, "amount": 588 },
-        { "kind": "vip", "label": "VIP (Normalpreis Kat. 2)", "price": 60, "tickets": 4, "amount": 240 }
+        {
+          "kind": "earlyBird",
+          "label": "Early Bird Ticket",
+          "price": 8,
+          "tickets": 74,
+          "amount": 592
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis",
+          "price": 12,
+          "tickets": 49,
+          "amount": 588
+        },
+        {
+          "kind": "vip",
+          "label": "VIP (Normalpreis Kat. 2)",
+          "price": 60,
+          "tickets": 4,
+          "amount": 240
+        }
       ],
       "spectators": 1406,
       "source": "Statistik_1706520161.pdf ; spectateurs : RAPPORT - MEETING 2025.pdf"
@@ -33,9 +51,27 @@
       "revenue": null,
       "orders": null,
       "byPrice": [
-        { "kind": "earlyBird", "label": "Early birds (regular)", "price": null, "tickets": 57, "amount": null },
-        { "kind": "regular", "label": "E-tickets (regular)", "price": null, "tickets": 83, "amount": null },
-        { "kind": "vip", "label": "VIP (early birds 11 + e-tickets 9)", "price": null, "tickets": 20, "amount": null }
+        {
+          "kind": "earlyBird",
+          "label": "Early birds (regular)",
+          "price": null,
+          "tickets": 57,
+          "amount": null
+        },
+        {
+          "kind": "regular",
+          "label": "E-tickets (regular)",
+          "price": null,
+          "tickets": 83,
+          "amount": null
+        },
+        {
+          "kind": "vip",
+          "label": "VIP (early birds 11 + e-tickets 9)",
+          "price": null,
+          "tickets": 20,
+          "amount": null
+        }
       ],
       "spectators": 2576,
       "source": "RAPPORT - MEETING 2025.pdf (Live presence)"
@@ -56,18 +92,187 @@
       "fees": 639.58,
       "orders": 296,
       "byPrice": [
-        { "kind": "earlyBird", "label": "Early Bird entrée", "price": 8, "tickets": 84, "amount": 672 },
-        { "kind": "regular", "label": "Normalpreis", "price": 12, "tickets": 64, "amount": 768 },
-        { "kind": "regular", "label": "Normalpreis.", "price": 12, "tickets": 228, "amount": 2736, "uncertain": "peut-être des billets imprimés par la Coque, pas vendus (non confirmé)" },
-        { "kind": "reduced", "label": "entrée simple -50%", "price": 6, "tickets": 23, "amount": 138 },
-        { "kind": "vipEarlyBird", "label": "Early Bird entrée (Kat. 2)", "price": 50, "tickets": 1, "amount": 50 },
-        { "kind": "vip", "label": "Normalpreis (Kat. 2)", "price": 75, "tickets": 5, "amount": 375 },
-        { "kind": "free", "label": "entrée simple -100%", "price": 0, "tickets": 403, "amount": 0 },
-        { "kind": "free", "label": "Freikarte", "price": 0, "tickets": 60, "amount": 0 }
+        {
+          "kind": "earlyBird",
+          "label": "Early Bird entrée",
+          "price": 8,
+          "tickets": 84,
+          "amount": 672
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis",
+          "price": 12,
+          "tickets": 64,
+          "amount": 768
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis.",
+          "price": 12,
+          "tickets": 228,
+          "amount": 2736
+        },
+        {
+          "kind": "reduced",
+          "label": "entrée simple -50%",
+          "price": 6,
+          "tickets": 23,
+          "amount": 138
+        },
+        {
+          "kind": "vipEarlyBird",
+          "label": "Early Bird entrée (Kat. 2)",
+          "price": 50,
+          "tickets": 1,
+          "amount": 50
+        },
+        {
+          "kind": "vip",
+          "label": "Normalpreis (Kat. 2)",
+          "price": 75,
+          "tickets": 5,
+          "amount": 375
+        },
+        {
+          "kind": "free",
+          "label": "entrée simple -100%",
+          "price": 0,
+          "tickets": 403,
+          "amount": 0
+        },
+        {
+          "kind": "free",
+          "label": "Freikarte",
+          "price": 0,
+          "tickets": 60,
+          "amount": 0
+        }
       ],
       "spectators": null,
-      "dayOf": { "scannedTickets": 1800, "accredited": 654, "vip": 278, "note": "bénévoles 141, LOC 47, presse 35, juges 55, VIP 278…" },
-      "source": "Statistique prévente 16.01.26.pdf ; jour J : tickets 2026 décompte jour j.pdf"
+      "dayOf": {
+        "scannedTickets": 1800,
+        "accredited": 654,
+        "breakdown": {
+          "volunteers": 141,
+          "loc": 47,
+          "press": 35,
+          "judges": 55,
+          "vip": 278,
+          "preprogramme": 64,
+          "races": 20,
+          "cheer": 14
+        },
+        "note": "bénévoles 141, LOC 47, presse 35, cheer 14, courses 12+8, pré-programme 64, juges 55, VIP 278"
+      },
+      "source": "Statistique prévente 16.01.26.pdf ; jour J : tickets 2026 décompte jour j.pdf ; avis de paiement par période : RE__Statistiques_entrées_2026"
+    },
+    "saleOpens": "2025-11-17T00:00:00+01:00",
+    "history": {
+      "note": "payants cumulés, recalculés depuis les avis de paiement Ticket Regional par période",
+      "source": "RE__Statistiques_entrées_2026 (17.11.25 → 25.01.26)",
+      "points": [
+        {
+          "at": "2025-11-30T23:59:00+01:00",
+          "paid": 56,
+          "free": 15
+        },
+        {
+          "at": "2025-12-07T23:59:00+01:00",
+          "paid": 71,
+          "free": 235
+        },
+        {
+          "at": "2025-12-14T23:59:00+01:00",
+          "paid": 102,
+          "free": 243
+        },
+        {
+          "at": "2025-12-28T23:59:00+01:00",
+          "paid": 147
+        },
+        {
+          "at": "2025-12-31T23:59:00+01:00",
+          "paid": 151
+        },
+        {
+          "at": "2026-01-11T23:59:00+01:00",
+          "paid": 290
+        },
+        {
+          "at": "2026-01-16T08:30:00+01:00",
+          "paid": 405,
+          "free": 463
+        }
+      ]
+    },
+    "afterEvent": {
+      "at": "2026-01-25T23:59:00+01:00",
+      "label": "bilan complet (guichets jour J compris)",
+      "tickets": 2507,
+      "paid": 1324,
+      "free": 1183,
+      "revenue": 15893,
+      "orders": 427,
+      "external": 827,
+      "internal": 1680,
+      "byPrice": [
+        {
+          "kind": "earlyBird",
+          "label": "Early Bird entrée",
+          "price": 8,
+          "tickets": 84
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis",
+          "price": 12,
+          "tickets": 64
+        },
+        {
+          "kind": "regular",
+          "label": "Normalpreis.",
+          "price": 12,
+          "tickets": 1145
+        },
+        {
+          "kind": "reduced",
+          "label": "entrée simple -50%",
+          "price": 6,
+          "tickets": 23
+        },
+        {
+          "kind": "vipEarlyBird",
+          "label": "Early Bird entrée (Kat. 2)",
+          "price": 50,
+          "tickets": 1
+        },
+        {
+          "kind": "vip",
+          "label": "Normalpreis (Kat. 2)",
+          "price": 75,
+          "tickets": 7
+        },
+        {
+          "kind": "free",
+          "label": "entrée simple -100%",
+          "price": 0,
+          "tickets": 403
+        },
+        {
+          "kind": "free",
+          "label": "Freikarte",
+          "price": 0,
+          "tickets": 778
+        },
+        {
+          "kind": "free",
+          "label": "VIP Freikarte",
+          "price": 0,
+          "tickets": 2
+        }
+      ],
+      "source": "Prévente.pdf (Veranstaltungsrapport)"
     }
   },
   "2027": {
@@ -96,12 +301,48 @@
         "external": 186,
         "internal": 152,
         "byPrice": [
-          { "kind": "earlyBird", "label": "Early Bird", "price": 8, "tickets": 89, "amount": 712 },
-          { "kind": "vipEarlyBird", "label": "Early Bird (Kat. 2)", "price": 60, "tickets": 19, "amount": 1140 },
-          { "kind": "clubs", "label": "Early Bird FLA für Vereine 40 % Ermäßigt", "price": 4.8, "tickets": 32, "amount": 153.6 },
-          { "kind": "clubs", "label": "FLA für Vereine 40 % Ermäßigt alt", "price": 8, "tickets": 1, "amount": 8 },
-          { "kind": "under18", "label": "Early Bird Unter 18 Jahren", "price": 0, "tickets": 46, "amount": 0 },
-          { "kind": "free", "label": "Freikarte", "price": 0, "tickets": 151, "amount": 0 }
+          {
+            "kind": "earlyBird",
+            "label": "Early Bird",
+            "price": 8,
+            "tickets": 89,
+            "amount": 712
+          },
+          {
+            "kind": "vipEarlyBird",
+            "label": "Early Bird (Kat. 2)",
+            "price": 60,
+            "tickets": 19,
+            "amount": 1140
+          },
+          {
+            "kind": "clubs",
+            "label": "Early Bird FLA für Vereine 40 % Ermäßigt",
+            "price": 4.8,
+            "tickets": 32,
+            "amount": 153.6
+          },
+          {
+            "kind": "clubs",
+            "label": "FLA für Vereine 40 % Ermäßigt alt",
+            "price": 8,
+            "tickets": 1,
+            "amount": 8
+          },
+          {
+            "kind": "under18",
+            "label": "Early Bird Unter 18 Jahren",
+            "price": 0,
+            "tickets": 46,
+            "amount": 0
+          },
+          {
+            "kind": "free",
+            "label": "Freikarte",
+            "price": 0,
+            "tickets": 151,
+            "amount": 0
+          }
         ],
         "source": "Situation prévente CMCM Meeting, 07.12.2026.pdf"
       }
