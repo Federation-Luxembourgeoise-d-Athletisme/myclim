@@ -325,13 +325,30 @@
         ],
         "note": "virements Ticket Regional reçus par la FLA (Margot, 07.12.2026) ; brut 7 493 € − frais 1 295,14 €"
       },
-      "note": "15 893 € de recette = 7 493 € payés en ligne (virés à la FLA) + 8 400 € de ventes internes = 700 « Normalpreis. » pré-imprimés par la Coque"
+      "note": "15 893 € de recette = 7 493 € payés en ligne (virés à la FLA) + 8 400 € de ventes internes = 700 « Normalpreis. » pré-imprimés par la Coque",
+      "fees": {
+        "presale": {
+          "external": 668.39,
+          "internal": 749
+        },
+        "system": {
+          "external": 206.75,
+          "internal": 420
+        },
+        "deductedFromTransfers": 1295.14,
+        "note": "retenus sur les virements : prévente externe 668,39 € + système de tous les billets 626,75 € (dont 420 € pour les 1 680 billets internes : 700 Coque + 980 gratuits FLA)"
+      }
     },
     "coquePreprinted": {
       "printed": 700,
       "faceValue": 8400,
       "unsold": null,
-      "note": "700 billets à 12 € pré-imprimés par la Coque (ventes internes 8 400 €, absentes des virements Ticket Regional) : combien vendus au guichet, inconnu"
+      "note": "700 billets à 12 € pré-imprimés par la Coque (ventes internes 8 400 €, absentes des virements Ticket Regional) : combien vendus au guichet, inconnu. Frais liés : 749 € de prévente (700 × 1,07 €) + 175 € système (700 × 0,25 €, retenus sur les virements FLA)",
+      "fees": {
+        "presale": 749,
+        "system": 175,
+        "systemDeductedFromTransfers": true
+      }
     }
   },
   "2027": {
