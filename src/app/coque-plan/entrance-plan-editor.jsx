@@ -35,7 +35,7 @@ const KIND_TITLES = {
   line: ["Ligne", "Line"],
   furniture: ["Mobilier", "Furniture"],
 };
-const LEGEND_LINE_LABELS = { barrier: ["Barrière", "Barrier"], separation: ["Séparation", "Separation"], rope: ["Corde", "Rope"], flow: ["Sens de passage", "Walking direction"] };
+const LEGEND_LINE_LABELS = { barrier: ["Barrière", "Barrier"], separation: ["Séparation", "Separation"], rope: ["Corde", "Rope"], flow: ["Sens de passage", "Walking direction"], door: ["Porte", "Door"] };
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const isTyping = (target) => target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -325,6 +325,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
             <button type="button" className="cpe-btn" onClick={() => addItem("mark")}>{tr("Accueil / repère", "Desk / marker")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("line")}>{tr("Barrière", "Barrier")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("line", { style: "flow", color: "#0f8a5f" })}>{tr("Flèche", "Arrow")}</button>
+            <button type="button" className="cpe-btn" onClick={() => addItem("line", { style: "door", color: "#0f8a5f", label: tr("Porte", "Door"), dx: 12, dy: 0 })}>{tr("Porte", "Door")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("line", { style: "rope", color: "#c8102e" })}>{tr("Corde", "Rope")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("furniture", { type: "table" })}>{tr("Table", "Table")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("furniture", { type: "chair", count: 2 })}>{tr("Chaises", "Chairs")}</button>
