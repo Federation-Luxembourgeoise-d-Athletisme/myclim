@@ -1,0 +1,328 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Accueil MyCLIM — maquette</title>
+<style>
+:root{
+  --ink:#17324a;--muted:#627788;--dim:#8aa0b0;--line:rgba(130,148,166,.24);
+  --bg:#eef2f6;--card:#fff;--soft:#f6f9fc;--blue:#1a4aa1;--blue-soft:#eaf1fb;--red:#d3182e;
+  --green:#0f7a4a;--green-soft:#e5f5ec;--amber:#a15c00;--amber-soft:#fff3dc;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);line-height:1.45;font-size:14px}
+.wrap{max-width:1180px;margin:0 auto;padding:18px 16px 60px}
+.note{font-size:13px;color:var(--muted);margin:0 0 10px}
+.roles{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:16px}
+.roles button{border:1px solid #c5d9f1;border-radius:999px;padding:5px 13px;font:600 13px inherit;font-family:inherit;background:#fff;color:var(--ink);cursor:pointer}
+.roles button.on{background:var(--ink);border-color:var(--ink);color:#fff}
+
+/* Hero */
+.hero{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(120deg,#0f2747 0%,#1a4aa1 62%,#2b63c4 100%);color:#fff;padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.hero::after{content:"";position:absolute;right:-60px;bottom:-90px;width:320px;height:320px;border-radius:50%;border:38px solid rgba(255,255,255,.06)}
+.hero .hi{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;font-weight:700}
+.hero h1{margin:4px 0 6px;font-size:25px;font-weight:700}
+.hero p{margin:0;max-width:640px;opacity:.9}
+.hero .meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;opacity:.95}
+.hero .meta span{display:inline-flex;gap:6px;align-items:center}
+.hero .meta svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
+.count{position:relative;z-index:1;text-align:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 18px;min-width:132px}
+.count b{display:block;font-size:34px;line-height:1;font-weight:800}
+.count small{font-size:12px;opacity:.8}
+.tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:rgba(255,255,255,.16)}
+@media (max-width:720px){.hero{grid-template-columns:1fr}.count{justify-self:start}}
+
+/* Grid */
+.grid{display:grid;grid-template-columns:1.6fr 1fr;gap:14px;margin-top:14px}
+@media (max-width:900px){.grid{grid-template-columns:1fr}}
+.col{display:grid;gap:14px;align-content:start}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
+.card h2{margin:0;font-size:15px;display:flex;align-items:center;gap:8px}
+.card .sub{margin:2px 0 10px;font-size:12.5px;color:var(--muted)}
+.card-h{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.link{font-size:12.5px;font-weight:600;color:var(--blue);text-decoration:none;white-space:nowrap}
+
+/* KPI strip */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-top:14px}
+@media (max-width:720px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.kpi b{display:block;font-size:21px;line-height:1.1}
+.kpi span{font-size:12px;color:var(--muted)}
+.kpi.warn b{color:var(--red)} .kpi.ok b{color:var(--green)}
+
+/* Status pill */
+.pill{font-size:11px;font-weight:700;border-radius:999px;padding:2px 9px;white-space:nowrap}
+.pill.ok{background:var(--green-soft);color:var(--green)}
+.pill.wait{background:var(--amber-soft);color:var(--amber)}
+.pill.info{background:var(--blue-soft);color:var(--blue)}
+
+/* Child / mission card */
+.focus{display:grid;grid-template-columns:44px 1fr auto;gap:12px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.focus:first-of-type{border-top:0}
+.avatar{width:44px;height:44px;border-radius:50%;background:var(--blue-soft);color:var(--blue);display:grid;place-items:center;font-weight:800}
+.focus .n{font-weight:700}
+.focus .m{font-size:12.5px;color:var(--muted)}
+
+/* Steps */
+.steps{list-style:none;margin:8px 0 0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+@media (max-width:720px){.steps{grid-template-columns:1fr 1fr}}
+.steps li{position:relative;padding:8px 10px 8px 30px;border-radius:10px;background:var(--soft);font-size:12.5px}
+.steps li::before{content:"";position:absolute;left:10px;top:11px;width:12px;height:12px;border-radius:50%;border:2px solid var(--dim);background:#fff}
+.steps li.done::before{background:var(--green);border-color:var(--green)}
+.steps li.now{background:var(--blue-soft)} .steps li.now::before{border-color:var(--blue);box-shadow:0 0 0 3px rgba(26,74,161,.18)}
+.steps b{display:block;font-size:12.5px}
+.steps span{color:var(--muted);font-size:11.5px}
+
+/* Lists */
+.list{list-style:none;margin:0;padding:0}
+.list li{display:flex;gap:10px;align-items:center;padding:7px 0;border-top:1px solid var(--line);font-size:13px}
+.list li:first-child{border-top:0}
+.list .d{flex:0 0 76px;font-weight:700;font-size:12px;color:var(--blue)}
+.list .d.late{color:var(--red)}
+.list .grow{flex:1}
+
+/* Infos */
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;margin:0;font-size:13px}
+.facts dt{color:var(--muted)} .facts dd{margin:0;font-weight:600}
+
+/* Shortcuts */
+.short{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.short a{display:flex;gap:8px;align-items:center;padding:9px 10px;border:1px solid var(--line);border-radius:10px;color:var(--ink);text-decoration:none;font-weight:600;font-size:13px;background:var(--soft)}
+.short a:hover{border-color:#b9cde6;background:#fff}
+.short svg{width:17px;height:17px;stroke:var(--blue);fill:none;stroke-width:1.8;flex:0 0 auto}
+
+/* Contact */
+.contact{display:flex;gap:10px;align-items:center}
+.contact .avatar{width:36px;height:36px;font-size:13px}
+.contact small{display:block;color:var(--muted)}
+
+/* Soft invite */
+.invite{background:linear-gradient(135deg,#fff7ef,#fff);border:1px solid #f3dcc4}
+.invite h2{color:#8a3b12}
+.btn{display:inline-block;border:1px solid var(--blue);background:var(--blue);color:#fff;border-radius:999px;padding:6px 14px;font:600 13px inherit;font-family:inherit;text-decoration:none;margin-top:8px}
+.btn.ghost{background:#fff;color:var(--blue);border-color:#c5d9f1}
+.quote{font-size:12.5px;color:var(--muted);font-style:italic;margin-top:8px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <p class="note"><b>Maquette — accueil MyCLIM.</b> Même structure pour tout le monde : un bandeau d'accueil avec le compte à rebours, le bloc « ce qui me concerne » selon le rôle, puis les échéances, les infos pratiques, les contacts et les raccourcis. Les noms sont fictifs ; les dates, le lieu et le label viendront des réglages de l'édition.</p>
+  <div class="roles" id="roles">
+    <button data-r="parent" class="on">Parent</button>
+    <button data-r="benevole">Bénévole</button>
+    <button data-r="chef">Chef d'équipe</button>
+    <button data-r="gest">Gestionnaire</button>
+    <button data-r="admin">Admin</button>
+  </div>
+
+  <!-- HERO -->
+  <section class="hero">
+    <div>
+      <div class="hi" id="hiLine">Espace parent</div>
+      <h1 id="hello">Bonsoir Claire,</h1>
+      <p id="heroText">Merci d'accompagner votre enfant au CMCM Luxembourg Indoor Meeting. Vous trouverez ici son inscription, son horaire de passage et tout ce qu'il faut savoir pour le jour J.</p>
+      <div class="meta">
+        <span><svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/></svg>Dimanche 17 janvier 2027</span>
+        <span><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>Coque, Luxembourg-Kirchberg</span>
+        <span class="tag">World Athletics Indoor Tour · Silver</span>
+      </div>
+    </div>
+    <div class="count"><b id="days">J-40</b><small>avant le meeting</small></div>
+  </section>
+
+  <!-- KPI strip (staff roles) -->
+  <div class="kpis" id="kpis" hidden></div>
+
+  <div class="grid">
+    <div class="col">
+      <!-- PARENT -->
+      <section class="card" data-role="parent">
+        <div class="card-h"><h2>Mes enfants</h2><a class="link" href="#">Gérer mes enfants →</a></div>
+        <p class="sub">Inscriptions pour l'édition 2027.</p>
+        <div class="focus">
+          <div class="avatar">LM</div>
+          <div><div class="n">Léo Martin</div><div class="m">U12 Garçons · 60 m · club CAB</div></div>
+          <span class="pill ok">Sélectionné</span>
+        </div>
+        <ol class="steps">
+          <li class="done"><b>Inscription</b><span>reçue le 14 nov.</span></li>
+          <li class="done"><b>Sélection</b><span>confirmée le 2 déc.</span></li>
+          <li class="now"><b>Horaire de passage</b><span>envoyé début janvier</span></li>
+          <li><b>Jour J</b><span>17 janvier</span></li>
+        </ol>
+        <div class="focus">
+          <div class="avatar">EM</div>
+          <div><div class="n">Emma Martin</div><div class="m">U16 · porte-panier</div></div>
+          <span class="pill wait">En attente</span>
+        </div>
+        <ol class="steps">
+          <li class="done"><b>Inscription</b><span>reçue le 20 nov.</span></li>
+          <li class="now"><b>Sélection</b><span>réponse avant le 20 déc.</span></li>
+          <li><b>Horaire de passage</b><span>début janvier</span></li>
+          <li><b>Jour J</b><span>17 janvier</span></li>
+        </ol>
+      </section>
+
+      <!-- BENEVOLE -->
+      <section class="card" data-role="benevole" hidden>
+        <div class="card-h"><h2>Ma mission</h2><span class="pill ok">Affecté</span></div>
+        <p class="sub">Ce que vous ferez le jour du meeting.</p>
+        <div class="focus">
+          <div class="avatar">🏁</div>
+          <div><div class="n">Chambre d'appel</div><div class="m">Équipe de 8 · chef d'équipe : Paul Weber</div></div>
+          <a class="link" href="#">Voir l'équipe →</a>
+        </div>
+        <dl class="facts" style="margin-top:6px">
+          <dt>Arrivée</dt><dd>12:30 · entrée bénévoles, côté parking P2</dd>
+          <dt>Briefing</dt><dd>13:00 · salle de réunion, niveau 1</dd>
+          <dt>Fin prévue</dt><dd>19:30</dd>
+          <dt>Repas</dt><dd>Lunch offert 12:30–13:00</dd>
+        </dl>
+      </section>
+
+      <!-- CHEF -->
+      <section class="card" data-role="chef" hidden>
+        <div class="card-h"><h2>Mon équipe · Chambre d'appel</h2><a class="link" href="#">Ouvrir l'équipe →</a></div>
+        <p class="sub">8 places · briefing 13:00.</p>
+        <ul class="list">
+          <li><span class="pill ok">7 / 8</span><span class="grow">membres affectés — 1 place à pourvoir</span><a class="link" href="#">Compléter</a></li>
+          <li><span class="pill info">2</span><span class="grow">remplaçants identifiés</span></li>
+          <li><span class="pill info">3</span><span class="grow">documents disponibles pour l'équipe</span></li>
+          <li><span class="pill wait">Jour J</span><span class="grow">pointer les départs de votre équipe</span></li>
+        </ul>
+      </section>
+
+      <!-- GESTIONNAIRE / ADMIN : à traiter -->
+      <section class="card" data-role="gest admin" hidden>
+        <div class="card-h"><h2>À traiter</h2><span class="sub" style="margin:0" id="todoSub">Trié par urgence</span></div>
+        <ul class="list" id="todoList"></ul>
+      </section>
+
+      <!-- Échéances (tous) -->
+      <section class="card">
+        <div class="card-h"><h2>Prochaines échéances</h2><a class="link" href="#">Planning →</a></div>
+        <ul class="list" id="deadlines"></ul>
+      </section>
+    </div>
+
+    <div class="col">
+      <!-- Infos pratiques -->
+      <section class="card">
+        <h2>Infos pratiques</h2>
+        <p class="sub">Pour le jour du meeting.</p>
+        <dl class="facts" id="facts"></dl>
+        <a class="btn ghost" href="#">Plan d'accès</a>
+      </section>
+
+      <!-- Contact -->
+      <section class="card">
+        <h2>Une question ?</h2>
+        <p class="sub" id="contactSub">L'équipe d'organisation vous répond.</p>
+        <div class="contact" id="contact">
+          <div class="avatar">PP</div>
+          <div><b>Pré-programme jeunes</b><small>preprogramme@… · réponse sous 48 h</small></div>
+        </div>
+      </section>
+
+      <!-- Raccourcis -->
+      <section class="card">
+        <h2>Accès rapides</h2>
+        <p class="sub">Vos modules.</p>
+        <div class="short" id="shortcuts"></div>
+      </section>
+
+      <!-- Invitation bénévole (parent) -->
+      <section class="card invite" data-role="parent">
+        <h2>Envie de vivre le meeting de l'intérieur ?</h2>
+        <p class="sub" style="margin-bottom:0">Plus de 150 bénévoles font tourner la journée. Choisissez une mission qui vous laisse voir la course de votre enfant.</p>
+        <a class="btn" href="#">Devenir bénévole</a>
+      </section>
+    </div>
+  </div>
+</div>
+
+<script>
+const ICON = {
+  cal:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16"/>',
+  kid:'<circle cx="12" cy="7" r="3.5"/><path d="M5 21a7 7 0 0 1 14 0"/>',
+  doc:'<path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z"/><path d="M14 3v5h5"/>',
+  team:'<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20a6 6 0 0 1 12 0M15 20a4.5 4.5 0 0 1 6.5-4"/>',
+  check:'<path d="m5 12 4 4 10-10"/>',
+  euro:'<path d="M17 6a7 7 0 1 0 0 12M4 10h9M4 14h9"/>',
+  badge:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/>',
+  map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/>',
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+};
+const sc = (list) => list.map(([i,l]) => `<a href="#"><svg viewBox="0 0 24 24">${ICON[i]}</svg>${l}</a>`).join("");
+
+const R = {
+  parent:{
+    hi:"Espace parent", name:"Claire",
+    text:"Merci d'accompagner votre enfant au CMCM Luxembourg Indoor Meeting. Vous trouverez ici son inscription, son horaire de passage et tout ce qu'il faut savoir pour le jour J.",
+    deadlines:[["20 déc.","Réponse pour les inscriptions en attente"],["début janv.","Envoi des horaires de passage par e-mail"],["17 janv.","Jour du meeting — arrivée 45 min avant l'appel"]],
+    facts:[["Lieu","Coque, 2 rue Léon Hengen, Kirchberg"],["Entrée jeunes","Entrée athlètes, côté piste d'échauffement"],["Arrivée","45 min avant l'heure d'appel"],["À prévoir","Licence, tenue du club, pointes 6 mm"],["Accompagnant","1 entrée gratuite par enfant"]],
+    contact:["PP","Pré-programme jeunes","preprogramme@… · réponse sous 48 h"],
+    shortcuts:[["kid","Mes enfants"],["doc","Règlement jeunes"],["map","Plan de la Coque"],["cal","Programme horaire"]]
+  },
+  benevole:{
+    hi:"Espace bénévole", name:"Julien",
+    text:"Merci de faire partie de l'équipe du meeting ! Votre mission, vos horaires et les documents utiles sont réunis ici.",
+    deadlines:[["15 déc.","Confirmer vos disponibilités"],["10 janv.","Réunion d'information bénévoles (facultative)"],["17 janv.","Jour du meeting — arrivée 12:30"]],
+    facts:[["Lieu","Coque, 2 rue Léon Hengen, Kirchberg"],["Entrée","Entrée bénévoles, côté parking P2"],["Accréditation","À retirer à l'accueil bénévoles"],["Tenue","T-shirt fourni, pantalon sombre"],["Parking","P2 gratuit sur présentation du badge"]],
+    contact:["PW","Paul Weber · chef d'équipe","Chambre d'appel · via MyCLIM"],
+    shortcuts:[["cal","Mes affectations"],["doc","Mes documents"],["kid","Mon dossier"],["map","Plan de la Coque"]]
+  },
+  chef:{
+    hi:"Espace chef d'équipe", name:"Paul",
+    text:"Votre équipe est presque au complet. Voici où elle en est et ce qu'il reste à boucler avant le meeting.",
+    deadlines:[["20 déc.","Équipe complète et remplaçants nommés"],["10 janv.","Briefing chefs d'équipe"],["17 janv.","Jour du meeting — briefing équipe 13:00"]],
+    facts:[["Lieu","Coque, 2 rue Léon Hengen, Kirchberg"],["Arrivée chefs","12:00"],["Briefing équipe","13:00 · salle de réunion niveau 1"],["Radio","Canal 3 · à retirer à la régie"]],
+    contact:["OR","Organisation · bénévoles","benevoles@… · 06h–22h le jour J"],
+    shortcuts:[["team","Mon équipe"],["check","Présences"],["doc","Documents"],["map","Plan de la Coque"]]
+  },
+  gest:{
+    hi:"Gestion du meeting", name:"Sarah",
+    text:"Voici l'état de la préparation et ce qui attend une action de votre part.",
+    kpis:[["162","bénévoles affectés"],["4","équipes incomplètes","warn"],["38","jeunes sélectionnés","ok"],["2 140","billets vendus"]],
+    todo:[["wait","12","candidatures bénévoles à traiter"],["wait","4","équipes incomplètes"],["info","9","accréditations à valider"],["info","3","tâches com' cette semaine"]],
+    deadlines:[["late","5 déc.","Envoyer la newsletter de décembre"],["","12 déc.","Validation des accréditations presse"],["","20 déc.","Réponses pré-programme"],["","17 janv.","Jour du meeting — édition 2027"]],
+    facts:[["Lieu","Coque, Kirchberg"],["Ouverture des portes","14:00"],["1re épreuve","14:30 · pré-programme"],["Programme principal","17:00–19:30"]],
+    contact:["DI","Direction du meeting","via MyCLIM ou téléphone"],
+    shortcuts:[["team","Affectations"],["badge","Accréditations"],["kid","Pré-programme"],["cal","Planning"],["chart","Statistiques"],["map","Plans"]]
+  },
+  admin:{
+    hi:"Administration", name:"Margot",
+    text:"Vue d'ensemble de l'édition 2027 : ce qui avance, ce qui coince, et les prochaines échéances.",
+    kpis:[["162 / 180","bénévoles affectés"],["4","équipes incomplètes","warn"],["38","jeunes sélectionnés","ok"],["2 140","billets vendus"]],
+    todo:[["wait","12","candidatures bénévoles à traiter"],["wait","7","demandes pré-programme reçues"],["wait","4","équipes incomplètes"],["info","6","factures à classer"],["info","9","accréditations à valider"]],
+    deadlines:[["late","5 déc.","Envoyer la newsletter de décembre"],["","12 déc.","Validation des accréditations presse"],["","20 déc.","Réponses pré-programme"],["","17 janv.","Jour du meeting — édition 2027"]],
+    facts:[["Lieu","Coque, Kirchberg"],["Ouverture des portes","14:00"],["1re épreuve","14:30 · pré-programme"],["Programme principal","17:00–19:30"]],
+    contact:["DI","Direction du meeting","via MyCLIM ou téléphone"],
+    shortcuts:[["team","Affectations"],["badge","Accréditations"],["kid","Pré-programme"],["euro","Budget"],["cal","Planning"],["chart","Statistiques"]]
+  }
+};
+
+function greet(){ const h=new Date().getHours(); return h<12?"Bonjour":h<18?"Bon après-midi":"Bonsoir"; }
+const days = Math.round((new Date(2027,0,17) - new Date(new Date().toDateString()))/864e5);
+document.getElementById("days").textContent = days>0 ? "J-"+days : "Jour J";
+
+function show(role){
+  const r = R[role];
+  document.querySelectorAll("#roles button").forEach(b=>b.classList.toggle("on",b.dataset.r===role));
+  document.querySelectorAll("[data-role]").forEach(el=>el.hidden=!el.dataset.role.split(" ").includes(role));
+  hiLine.textContent=r.hi; hello.textContent=`${greet()} ${r.name},`; heroText.textContent=r.text;
+  kpis.hidden=!r.kpis;
+  kpis.innerHTML=(r.kpis||[]).map(([v,l,c])=>`<div class="kpi ${c||""}"><b>${v}</b><span>${l}</span></div>`).join("");
+  todoList.innerHTML=(r.todo||[]).map(([c,n,l])=>`<li><span class="pill ${c}">${n}</span><span class="grow">${l}</span><a class="link" href="#">Ouvrir</a></li>`).join("");
+  deadlines.innerHTML=r.deadlines.map(d=>{const [cls,date,label]=d.length===3?d:["",d[0],d[1]];return `<li><span class="d ${cls}">${date}</span><span class="grow">${label}</span>${cls==="late"?'<span class="pill wait">en retard</span>':""}</li>`}).join("");
+  facts.innerHTML=r.facts.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("");
+  contact.innerHTML=`<div class="avatar">${r.contact[0]}</div><div><b>${r.contact[1]}</b><small>${r.contact[2]}</small></div>`;
+  shortcuts.innerHTML=sc(r.shortcuts);
+}
+roles.addEventListener("click",e=>{if(e.target.dataset.r)show(e.target.dataset.r)});
+show("parent");
+</script>
+</body>
+</html>
