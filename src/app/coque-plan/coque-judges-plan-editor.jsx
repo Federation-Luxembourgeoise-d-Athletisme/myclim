@@ -7,6 +7,7 @@ import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judge
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
 import { RotationField, ScaleField } from "./coque-plan-editor";
 import { PlanMarker } from "./coque-plan-view";
+import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 import "./coque-plan.css";
 import "./coque-judges-plan.css";
 
@@ -76,6 +77,9 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   const patchTeam = (id, values) => changeTeams((list) => list.map((t) => (t.id === id ? { ...t, ...values } : t)));
   const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
+  // Listes de gauche : glisser une ligne pour la déplacer (juges dans leur équipe, repères entre eux).
+  const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
+
   function addJudge(teamId) {
     const mates = elements.filter((el) => el.kind === "judge" && el.team === teamId);
     const last = mates[mates.length - 1];
@@ -109,7 +113,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   }
   function duplicate(el) {
     const id = newId(el.kind === "judge" ? "j" : el.kind);
-    change((list) => [...list, { ...el, id, x: Math.min(97, el.x + 3) }]);
+    change((list) => insertAfter(list, el.id, { ...el, id, x: Math.min(97, el.x + 3) }));
     setSelected({ type: "el", id });
   }
   function removeEl(el) {
@@ -301,7 +305,14 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
                   </button>
                 </div>
                 {rows.map((el) => (
-                  <div key={el.id} className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""}`} onClick={() => setSelected({ type: "el", id: el.id })}>
+                  <div
+                    key={el.id}
+                    className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""} ${reorder.rowClass(el.id)}`}
+                    title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+                    onClick={() => setSelected({ type: "el", id: el.id })}
+                    {...reorder.rowProps(el.id, `team:${team.id}`)}
+                  >
+                    <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
                     <span className="cp-judge cp-judge--chip" style={{ background: team.color }}>{jText(el, "label", lang)}</span>
                     <span className="cpe-row__name">{jText(el, "desc", lang) || <em>{tr("rôle à préciser", "role to set")}</em>}</span>
                   </div>
@@ -325,7 +336,14 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
 
           <h3 className="jpe-h3">{tr("Repères", "Markers")}</h3>
           {others.map((el) => (
-            <div key={el.id} className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""}`} onClick={() => setSelected({ type: "el", id: el.id })}>
+            <div
+              key={el.id}
+              className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""} ${reorder.rowClass(el.id)}`}
+              title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+              onClick={() => setSelected({ type: "el", id: el.id })}
+              {...reorder.rowProps(el.id, "markers")}
+            >
+              <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
               {el.kind === "mark" && PLAN_ICONS[el.icon] ? (
                 <span className="cpe-chip" style={{ background: el.color }} dangerouslySetInnerHTML={{ __html: planIconSvg(el.icon) }} />
               ) : (

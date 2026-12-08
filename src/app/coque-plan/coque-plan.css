@@ -423,3 +423,5 @@
 .cpe-row.is-drop-before { box-shadow: inset 0 2px 0 #1a4aa1; }
 .cpe-row.is-drop-after { box-shadow: inset 0 -2px 0 #1a4aa1; }
 .cpe-row[draggable="true"] { grid-template-columns: 8px 18px 1fr repeat(4, 20px); }
+.cpe-handle--edge { border-radius: 50%; background: #fff; border-color: #1a4aa1; }
+.ep-row[draggable="true"] { grid-template-columns: 8px 18px 1fr; }

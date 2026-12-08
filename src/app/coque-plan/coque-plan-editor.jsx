@@ -20,7 +20,9 @@ import {
   planLabel,
   planPictoBg,
   planShowsText,
-  PLAN_SCALABLE_KINDS,
+  planScalable,
+  areaEdgeAxis,
+  dragAreaEdge,
   PLAN_SCALE,
   planScale,
 } from "./coque-plan-data";
@@ -28,6 +30,7 @@ import { saveCoquePlan, useCoquePlan } from "./coque-plan-hooks";
 import { syncPlanZones } from "./plan-zone-sync";
 import { ICON_FILE_TYPES, processIconFile } from "./coque-plan-icon-upload";
 import { PlanCanvas, PlanLegend } from "./coque-plan-view";
+import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 
 // Libellés FR / EN de l'éditeur
 const GROUPS = [
@@ -119,18 +122,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
 
   // Liste de gauche : glisser une ligne pour la déplacer dans son groupe (ex. mettre les WC ensemble).
   // L'ordre est enregistré ; il sert aussi d'ordre de la légende.
-  const [listDrag, setListDrag] = useState(null); // { id, overId, after }
-  function moveInList(id, targetId, after) {
-    if (!id || !targetId || id === targetId) return;
-    change((list) => {
-      const moving = list.find((el) => el.id === id);
-      const rest = list.filter((el) => el.id !== id);
-      const index = rest.findIndex((el) => el.id === targetId);
-      if (!moving || index < 0) return list;
-      rest.splice(after ? index + 1 : index, 0, moving);
-      return rest;
-    });
-  }
+  const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
 
   function addElement(kind) {
     const id = `${kind}-${Date.now().toString(36)}`;
@@ -200,8 +192,27 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
     handleRef.current = { id: el.id, ox: X - sign * el.dx, oy: Y - sign * el.dy, sign };
     canvasRef.current?.setPointerCapture?.(event.pointerId);
   }
+  // Bords d'un stand : tirer un côté, le côté opposé ne bouge pas
+  function onEdgePointerDown(event, el, axis, sign) {
+    event.preventDefault();
+    event.stopPropagation();
+    handleRef.current = { edge: true, id: el.id, axis, sign, cx: (el.x / 100) * PLAN_W, cy: (el.y / 100) * PLAN_H, w: el.w, h: el.h, rot: el.rot || 0 };
+    canvasRef.current?.setPointerCapture?.(event.pointerId);
+  }
   function onPointerMove(event) {
     const handle = handleRef.current;
+    if (handle?.edge && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const px = ((event.clientX - rect.left) / rect.width) * PLAN_W;
+      const py = ((event.clientY - rect.top) / rect.height) * PLAN_H;
+      const next = dragAreaEdge(handle, handle.axis, handle.sign, px, py);
+      patch(handle.id, {
+        x: Math.round((next.cx / PLAN_W) * 10000) / 100,
+        y: Math.round((next.cy / PLAN_H) * 10000) / 100,
+        [handle.axis === "x" ? "w" : "h"]: next.size,
+      });
+      return;
+    }
     if (handle && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
       const px = Math.min(PLAN_W, Math.max(0, ((event.clientX - rect.left) / rect.width) * PLAN_W));
@@ -279,33 +290,10 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
                 {rows.map((el) => (
                   <div
                     key={el.id}
-                    className={[
-                      "cpe-row",
-                      el.id === selectedId ? "is-selected" : "",
-                      listDrag?.id === el.id ? "is-moving" : "",
-                      listDrag?.overId === el.id ? (listDrag.after ? "is-drop-after" : "is-drop-before") : "",
-                    ].join(" ")}
-                    draggable
+                    className={`cpe-row ${el.id === selectedId ? "is-selected" : ""} ${reorder.rowClass(el.id)}`}
                     title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
                     onClick={() => setSelectedId(el.id)}
-                    onDragStart={(event) => {
-                      event.dataTransfer.effectAllowed = "move";
-                      event.dataTransfer.setData("text/plain", el.id);
-                      setListDrag({ id: el.id, kind, overId: null, after: false });
-                    }}
-                    onDragOver={(event) => {
-                      if (!listDrag || listDrag.kind !== kind) return;
-                      event.preventDefault();
-                      const rect = event.currentTarget.getBoundingClientRect();
-                      const after = event.clientY > rect.top + rect.height / 2;
-                      if (listDrag.overId !== el.id || listDrag.after !== after) setListDrag({ ...listDrag, overId: el.id, after });
-                    }}
-                    onDrop={(event) => {
-                      event.preventDefault();
-                      if (listDrag?.kind === kind) moveInList(listDrag.id, el.id, listDrag.after);
-                      setListDrag(null);
-                    }}
-                    onDragEnd={() => setListDrag(null)}
+                    {...reorder.rowProps(el.id, kind)}
                   >
                     <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
                     {planHasIcon(el) ? (
@@ -375,6 +363,23 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
                     />
                   ))
                 : null}
+              {selected?.kind === "area" && !selected.shape
+                ? [["x", -1], ["x", 1], ["y", -1], ["y", 1]].map(([axis, sign]) => {
+                    const { ux, uy } = areaEdgeAxis(selected.rot || 0, axis);
+                    const half = (axis === "x" ? selected.w : selected.h) / 2;
+                    const X = (selected.x / 100) * PLAN_W + sign * half * ux;
+                    const Y = (selected.y / 100) * PLAN_H + sign * half * uy;
+                    return (
+                      <span
+                        key={`${axis}${sign}`}
+                        className="cpe-handle cpe-handle--edge"
+                        title={tr("Tirer ce bord pour agrandir ou rétrécir le stand", "Drag this edge to make the stand bigger or smaller")}
+                        style={{ left: `${(X / PLAN_W) * 100}%`, top: `${(Y / PLAN_H) * 100}%` }}
+                        onPointerDown={(event) => onEdgePointerDown(event, selected, axis, sign)}
+                      />
+                    );
+                  })
+                : null}
             </PlanCanvas>
           </div>
           <div className="cpe-legend">
@@ -405,11 +410,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
               onDuplicate={() => {
                 // Même texte, légende, couleur, icône, niveau, taille : une seule ligne dans la légende.
                 const id = `${selected.kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-                change((list) => {
-                  const copy = { ...list.find((el) => el.id === selected.id), id, x: Math.min(98, selected.x + 2), y: Math.min(98, selected.y + 1) };
-                  const index = list.findIndex((el) => el.id === selected.id);
-                  return [...list.slice(0, index + 1), copy, ...list.slice(index + 1)];
-                });
+                change((list) => insertAfter(list, selected.id, { ...list.find((el) => el.id === selected.id), id, x: Math.min(98, selected.x + 2), y: Math.min(98, selected.y + 1) }));
                 setSelectedId(id);
               }}
               onDelete={() => {
@@ -685,8 +686,8 @@ function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon
       {el.kind === "mark" ? (
         <IconPicker el={el} icons={icons} onPatch={onPatch} onAddIcon={onAddIcon} onPatchIcon={onPatchIcon} onDeleteIcon={onDeleteIcon} />
       ) : null}
-      {planShowsText(el) ? <RotationField value={el.rot || 0} onChange={(rot) => onPatch({ rot })} /> : null}
-      {PLAN_SCALABLE_KINDS.includes(el.kind) ? <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} /> : null}
+      {planShowsText(el) || (el.kind === "area" && !el.shape) ? <RotationField value={el.rot || 0} onChange={(rot) => onPatch({ rot })} /> : null}
+      {planScalable(el) ? <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} /> : null}
       {el.kind === "area" && !el.shape ? (
         <div className="cpe-field">
           <span>{tr("Taille", "Size")} <small>{tr("unités du plan (la piste fait ~380 de large)", "map units (the track is ~380 wide)")}</small></span>

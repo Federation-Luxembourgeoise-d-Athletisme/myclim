@@ -99,7 +99,8 @@ export const planPictoBg = (el, color) => (el.iconImg && !el.iconImg.mono ? "#ff
 // Rotation d'une étiquette de texte (degrés, -180 à 180) ; les icônes et le reste restent droits.
 // Icône + texte : l'icône dans l'étiquette (showText sur un repère qui a une icône).
 export const planShowsText = (el) => el.kind === "mark" && (!planHasIcon(el) || Boolean(el.showText));
-export const planRotation = (el) => (planShowsText(el) ? el.rot || 0 : 0);
+// Stands rectangulaires (zone de stand) : rotation aussi.
+export const planRotation = (el) => (planShowsText(el) || (el.kind === "area" && !el.shape) ? el.rot || 0 : 0);
 // Icône à gauche dans l'étiquette (HTML) : blanche sur la couleur, ou image en couleurs sur un rond blanc.
 export const planPillIconHtml = (el) =>
   `<span class="cp-pill__ico${el.iconImg && !el.iconImg.mono ? " is-img" : ""}">${planIconHtml(el)}</span>`;
@@ -111,7 +112,22 @@ export const normalizePlanScale = (value) => {
   if (!Number.isFinite(n) || n <= 0) return 1;
   return Math.round(Math.min(PLAN_SCALE.max, Math.max(PLAN_SCALE.min, n)) * 100) / 100;
 };
-export const planScale = (el) => (PLAN_SCALABLE_KINDS.includes(el?.kind) ? normalizePlanScale(el.scale ?? 1) : 1);
+export const planScalable = (el) => PLAN_SCALABLE_KINDS.includes(el?.kind);
+export const planScale = (el) => (planScalable(el) ? normalizePlanScale(el.scale ?? 1) : 1);
+// Bords d'un stand rectangulaire tourné : axe x (largeur) ou y (hauteur), côté -1 / +1.
+export function areaEdgeAxis(rot = 0, axis = "x") {
+  const a = (rot * Math.PI) / 180;
+  return axis === "x" ? { ux: Math.cos(a), uy: Math.sin(a) } : { ux: -Math.sin(a), uy: Math.cos(a) };
+}
+// Tirer un bord : le bord opposé reste en place. Renvoie { cx, cy, size } (unités du plan).
+export function dragAreaEdge({ cx, cy, w, h, rot = 0 }, axis, sign, px, py, min = 20) {
+  const { ux, uy } = areaEdgeAxis(rot, axis);
+  const half = (axis === "x" ? w : h) / 2;
+  const fx = cx - sign * half * ux;
+  const fy = cy - sign * half * uy;
+  const size = Math.max(min, sign * ((px - fx) * ux + (py - fy) * uy));
+  return { cx: fx + (sign * size * ux) / 2, cy: fy + (sign * size * uy) / 2, size: Math.round(size) };
+}
 export const planElTransform = (el) => {
   const rot = planRotation(el);
   const scale = planScale(el);
@@ -293,6 +309,8 @@ export function normalizePlanElement(raw = {}, index = 0) {
     } else {
       element.w = Math.max(20, num(raw.w, 140));
       element.h = Math.max(20, num(raw.h, 90));
+      const rot = Math.round(num(raw.rot, 0));
+      if (rot) element.rot = ((((rot + 180) % 360) + 360) % 360) - 180;
     }
   }
   return element;

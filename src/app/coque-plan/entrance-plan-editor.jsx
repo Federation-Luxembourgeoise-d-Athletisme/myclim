@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
 import { PLAN_ICONS, planIconSvg } from "./coque-plan-data";
 import { ScaleField } from "./coque-plan-editor";
+import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 import {
   barrierCount,
   ENTRANCE_COLORS,
@@ -73,6 +74,8 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
   const selected = items.find((item) => item.id === selectedId) || null;
   const totals = useMemo(() => entranceTotals(items), [items]);
 
+  // Liste de gauche : glisser une ligne pour la déplacer dans son groupe.
+  const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
   function change(updater) {
     setItems((current) => updater(current));
     setDirty(true);
@@ -97,7 +100,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
 
   function duplicate(item) {
     const id = `${item.kind}-${Date.now().toString(36)}`;
-    change((list) => [...list, normalizeEntranceItem({ ...item, id, x: item.x + 6, y: item.y + 6 })]);
+    change((list) => insertAfter(list, item.id, normalizeEntranceItem({ ...item, id, x: item.x + 6, y: item.y + 6 })));
     setSelectedId(id);
   }
 
@@ -289,7 +292,14 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
               <div key={kind}>
                 <div className="cpe-group ep-group"><span>{tr(fr, en)}</span><b>{rows.length}</b></div>
                 {rows.map((item) => (
-                  <div key={item.id} className={`cpe-row ep-row ${item.id === selectedId ? "is-selected" : ""}`} onClick={() => setSelectedId(item.id)}>
+                  <div
+                    key={item.id}
+                    className={`cpe-row ep-row ${item.id === selectedId ? "is-selected" : ""} ${reorder.rowClass(item.id)}`}
+                    title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+                    onClick={() => setSelectedId(item.id)}
+                    {...reorder.rowProps(item.id, kind)}
+                  >
+                    <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
                     <ItemChip item={item} />
                     <span className="cpe-row__name">{rowName(item)}</span>
                   </div>
