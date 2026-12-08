@@ -90,9 +90,9 @@ function useVolunteerDuplicates(teams) {
   return { duplicates, keepAsOrganisation };
 }
 
-function volunteerSummary(user) {
+function volunteerSummary(user, tr = (fr) => fr) {
   const teams = Array.isArray(user.assignedRoles) && user.assignedRoles.length ? user.assignedRoles : [user.assignedRole].filter(Boolean);
-  return teams.length ? `affecté·e à ${teams.join(", ")}` : "candidature bénévole";
+  return teams.length ? tr(`affecté·e à ${teams.join(", ")}`, `assigned to ${teams.join(", ")}`) : tr("candidature bénévole", "volunteer application");
 }
 
 

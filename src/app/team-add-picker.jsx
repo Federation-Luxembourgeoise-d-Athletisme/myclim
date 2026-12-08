@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { searchUserAccounts } from "./organisation-hooks";
+import { useTr } from "./use-tr";
 import { platformRoleOptions } from "./seed-data";
 
 // « Ajouter quelqu'un » dans une carte d'équipe (Affectations). Margot,
@@ -44,6 +45,7 @@ function roleWarnings(userTypes = [], teamName = "") {
 }
 
 export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVolunteer, onAddAccount }) {
+  const tr = useTr();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");
   const [accounts, setAccounts] = useState({ needle: "", users: [] });
@@ -115,8 +117,8 @@ export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVol
         const roleNames = (user.userTypes || []).filter((role) => teamRoles.includes(role)).map((role) => ROLE_LABELS[role] || role);
         const others = volunteer ? getAssignedTeams(volunteer) : [];
         return volunteer
-          ? { key: `v:${volunteer.id}`, kind: "volunteer", person: volunteer, holder: roleNames, warnings: others.length ? [`déjà dans ${others.join(", ")}`] : [] }
-          : { key: `u:${user.id}`, kind: "account", person: user, holder: roleNames, warnings: ["pas de candidature bénévole", ...roleWarnings(user.userTypes || [], teamName).map((role) => `rôle ${role}`)] };
+          ? { key: `v:${volunteer.id}`, kind: "volunteer", person: volunteer, holder: roleNames, warnings: others.length ? [tr(`déjà dans ${others.join(", ")}`, `already in ${others.join(", ")}`)] : [] }
+          : { key: `u:${user.id}`, kind: "account", person: user, holder: roleNames, warnings: [tr("pas de candidature bénévole", "no volunteer application"), ...roleWarnings(user.userTypes || [], teamName).map((role) => tr(`rôle ${role}`, `role ${role}`))] };
       });
     const holderKeys = new Set(holders.map((item) => item.key));
     if (needle.length < 2) {
@@ -132,7 +134,7 @@ export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVol
     const known = new Set(volunteers.flatMap((volunteer) => [volunteer.uid, normalize(volunteer.email)]).filter(Boolean));
     const fromVolunteers = matching.map((volunteer) => {
       const teams = getAssignedTeams(volunteer);
-      return { key: `v:${volunteer.id}`, kind: "volunteer", person: volunteer, warnings: teams.length ? [`déjà dans ${teams.join(", ")}`] : [] };
+      return { key: `v:${volunteer.id}`, kind: "volunteer", person: volunteer, warnings: teams.length ? [tr(`déjà dans ${teams.join(", ")}`, `already in ${teams.join(", ")}`)] : [] };
     });
     const fromAccounts = (accounts.needle === needle ? accounts.users : [])
       .filter((user) => !known.has(user.id) && !known.has(normalize(user.email)))
@@ -142,11 +144,11 @@ export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVol
           key: `u:${user.id}`,
           kind: "account",
           person: user,
-          warnings: ["pas de candidature bénévole", ...(roles.length ? [`rôle ${roles.join(", ")}`] : [])],
+          warnings: [tr("pas de candidature bénévole", "no volunteer application"), ...(roles.length ? [tr(`rôle ${roles.join(", ")}`, `role ${roles.join(", ")}`)] : [])],
         };
       });
     return [...fromVolunteers, ...fromAccounts].slice(0, 40);
-  }, [accounts, getAssignedTeams, needle, roleHolders, teamName, teamRoles, volunteers]);
+  }, [accounts, getAssignedTeams, needle, roleHolders, teamName, teamRoles, tr, volunteers]);
 
   function choose(item) {
     // Une personne déjà dans une équipe, ou avec un rôle : on confirme d'abord.
@@ -168,9 +170,9 @@ export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVol
   return (
     <div className="assign-pick" ref={boxRef}>
       <input
-        aria-label={`Ajouter quelqu'un à ${teamName}`}
+        aria-label={tr(`Ajouter quelqu'un à ${teamName}`, `Add someone to ${teamName}`)}
         className="assign-pick__input"
-        placeholder="Ajouter quelqu'un… (tapez un nom pour chercher partout)"
+        placeholder={tr("Ajouter quelqu'un… (tapez un nom pour chercher partout)", "Add someone… (type a name to search everywhere)")}
         value={text}
         onChange={(event) => {
           setText(event.target.value);
@@ -188,31 +190,31 @@ export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVol
       {open ? (
         <div className="assign-pick__menu" role="listbox">
           <p className="assign-pick__hint">
-            {needle.length < 2 ? (items.some((item) => item.holder?.length) ? "Rôle de l'équipe à relier, puis bénévoles pas encore affectés" : "Bénévoles pas encore affectés") : searching ? "Recherche dans tous les comptes…" : "Bénévoles et comptes MyCLIM"}
+            {needle.length < 2 ? (items.some((item) => item.holder?.length) ? tr("Rôle de l'équipe à relier, puis bénévoles pas encore affectés", "Team role holders to link, then unassigned volunteers") : tr("Bénévoles pas encore affectés", "Unassigned volunteers")) : searching ? tr("Recherche dans tous les comptes…", "Searching all accounts…") : tr("Bénévoles et comptes MyCLIM", "Volunteers and MyCLIM accounts")}
           </p>
           {items.length === 0 && !searching ? (
             <p className="assign-pick__empty">
-              {needle.length < 2 ? "Tout le monde est affecté. Tapez un nom pour chercher partout." : "Personne. Pour quelqu'un sans compte : « + Personne sans candidature »."}
+              {needle.length < 2 ? tr("Tout le monde est affecté. Tapez un nom pour chercher partout.", "Everyone is assigned. Type a name to search everywhere.") : tr("Personne. Pour quelqu'un sans compte : « + Personne sans candidature ».", "No one. For someone without an account: “+ Person without application”.")}
             </p>
           ) : null}
           {items.map((item) => (
             <div key={item.key} className={`assign-pick__item${pending?.key === item.key ? " assign-pick__item--pending" : ""}`}>
               <button type="button" onClick={() => choose(item)}>
                 <strong>{fullName(item.person)}</strong>
-                {item.kind === "account" ? <span className="assign-pick__tag">compte</span> : null}
-                {item.holder?.length ? <span className="assign-pick__tag assign-pick__tag--role">{item.holder.join(", ")} · pas dans l'équipe</span> : null}
+                {item.kind === "account" ? <span className="assign-pick__tag">{tr("compte", "account")}</span> : null}
+                {item.holder?.length ? <span className="assign-pick__tag assign-pick__tag--role">{item.holder.join(", ")} · {tr("pas dans l'équipe", "not in the team")}</span> : null}
                 {item.warnings.length ? <small>{item.warnings.join(" · ")}</small> : null}
               </button>
               {pending?.key === item.key ? (
                 <div className="assign-pick__confirm">
                   <span>
-                    Attention : {item.warnings.join(", ")}. L'ajouter quand même à {teamName} ?
+                    {tr(`Attention : ${item.warnings.join(", ")}. L'ajouter quand même à ${teamName} ?`, `Warning: ${item.warnings.join(", ")}. Add them to ${teamName} anyway?`)}
                   </span>
                   <button className="assign-pick__ok" type="button" onClick={() => choose(item)}>
-                    Ajouter
+                    {tr("Ajouter", "Add")}
                   </button>
                   <button className="assign-pick__cancel" type="button" onClick={() => setPending(null)}>
-                    Annuler
+                    {tr("Annuler", "Cancel")}
                   </button>
                 </div>
               ) : null}

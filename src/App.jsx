@@ -278,22 +278,22 @@ const SETTINGS_TABS = [
 ];
 
 const MY_ASSIGNMENTS_TABS = [
-  { to: "/app/mes-affectations", end: true, label: "Mes missions" },
-  { to: "/app/mes-affectations/mon-dossier", label: "Mon dossier bénévole" },
+  { to: "/app/mes-affectations", end: true, labelKey: "tabMyMissions", label: "Mes missions" },
+  { to: "/app/mes-affectations/mon-dossier", labelKey: "navMyVolunteerFile", label: "Mon dossier bénévole" },
 ];
 
 const APPLICATIONS_TABS = [
-  { to: "/app/candidatures", end: true, label: "À traiter" },
-  { to: "/app/candidatures/tous", label: "Tous les bénévoles" },
-  { to: "/app/candidatures/alertes", label: "Alertes" },
+  { to: "/app/candidatures", end: true, labelKey: "tabApplicationsToProcess", label: "À traiter" },
+  { to: "/app/candidatures/tous", labelKey: "tabApplicationsAll", label: "Tous les bénévoles" },
+  { to: "/app/candidatures/alertes", labelKey: "tabApplicationsAlerts", label: "Alertes" },
 ];
 
 const TEAMS_TABS = [
-  { to: "/app/equipes", end: true, label: "Équipes bénévoles" },
-  { to: "/app/equipes/organisation", label: "Équipes organisation" },
-  { to: "/app/equipes/affectations", label: "Affectations" },
-  { to: "/app/equipes/recapitulatif", label: "Récapitulatif" },
-  { to: "/app/equipes/autour-du-meeting", label: "Autour du meeting" },
+  { to: "/app/equipes", end: true, labelKey: "tabTeamsVolunteer", label: "Équipes bénévoles" },
+  { to: "/app/equipes/organisation", labelKey: "tabTeamsOrganisation", label: "Équipes organisation" },
+  { to: "/app/equipes/affectations", labelKey: "tabTeamsAssignments", label: "Affectations" },
+  { to: "/app/equipes/recapitulatif", labelKey: "tabTeamsOverview", label: "Récapitulatif" },
+  { to: "/app/equipes/autour-du-meeting", labelKey: "tabTeamsSupport", label: "Autour du meeting" },
 ];
 
 function AppShell() {

@@ -993,6 +993,7 @@ function TeamsPage(props) {
   // view : "configuration", "overview" ou "support" quand la page est un
   // onglet d'Équipes & affectations ; sans view, elle garde ses onglets.
   const { AuthFormField, DataTable, Panel, view } = props;
+  const tr = useTr();
   const {
     applications: volunteerApplications,
     loading: volunteerApplicationsLoading,
@@ -1109,7 +1110,7 @@ function TeamsPage(props) {
       () => {
         teamsReadyRef.current = true;
         setTeamsLoading(false);
-        setTeamsStatus("Impossible de synchroniser les équipes pour le moment.");
+        setTeamsStatus("syncError");
       },
     );
 
@@ -1142,7 +1143,7 @@ function TeamsPage(props) {
 
     let cancelled = false;
 
-    setTeamsStatus("Enregistrement des équipes...");
+    setTeamsStatus("saving");
 
     setDoc(
       doc(db, ...TEAM_CONFIGURATION_DOC_PATH),
@@ -1155,13 +1156,13 @@ function TeamsPage(props) {
       .then(() => {
         if (cancelled) return;
         lastPersistedTeamsRef.current = serializedPayload;
-        setTeamsStatus("Équipes enregistrées.");
+        setTeamsStatus("saved");
         // Les noms d'équipes (sans données personnelles) sont recopiés sur le
         // document public par l'effet ci-dessus, qui suit `roles`.
       })
       .catch(() => {
         if (cancelled) return;
-        setTeamsStatus("L'enregistrement des équipes a échoué. Réessayez dans un instant.");
+        setTeamsStatus("saveError");
       });
 
     return () => {
@@ -1188,10 +1189,6 @@ function TeamsPage(props) {
           replacements,
           remaining,
           leadGap,
-          status:
-            remaining === 0 && leadGap === 0
-              ? "Objectif idéal atteint"
-              : `${remaining} pers. et ${leadGap} chef(s) manquants à l'idéal`,
         };
       }),
     [roles, teamAssignments],
@@ -1201,6 +1198,36 @@ function TeamsPage(props) {
     () => teamAssignments.filter((member) => member.assignedRoleId === selectedRole?.id),
     [selectedRole, teamAssignments],
   );
+
+  // Statut stocké sous forme de clé, traduit au rendu (les effets ne
+  // dépendent ainsi pas de tr).
+  const teamsStatusLabels = {
+    syncError: tr("Impossible de synchroniser les équipes pour le moment.", "Unable to sync teams right now."),
+    saving: tr("Enregistrement des équipes...", "Saving teams..."),
+    saved: tr("Équipes enregistrées.", "Teams saved."),
+    saveError: tr(
+      "L'enregistrement des équipes a échoué. Réessayez dans un instant.",
+      "Saving teams failed. Please try again in a moment.",
+    ),
+  };
+  const teamsStatusText = teamsStatusLabels[teamsStatus] || teamsStatus;
+  const overviewRows = roleStats.map((stats) => ({
+    ...stats,
+    status:
+      stats.remaining === 0 && stats.leadGap === 0
+        ? tr("Objectif idéal atteint", "Target reached")
+        : tr(
+            `${stats.remaining} pers. et ${stats.leadGap} chef(s) manquants à l'idéal`,
+            `${stats.remaining} people and ${stats.leadGap} lead(s) short of target`,
+          ),
+  }));
+  // Les langues restent stockées en français ; seul le libellé est traduit.
+  const languageLabels = {
+    Français: tr("Français", "French"),
+    Anglais: tr("Anglais", "English"),
+    Allemand: tr("Allemand", "German"),
+    Luxembourgeois: tr("Luxembourgeois", "Luxembourgish"),
+  };
 
   function updateRole(field, value) {
     setRoles((current) =>
@@ -1317,10 +1344,12 @@ function TeamsPage(props) {
       <section className="page-header">
         <div>
           <p className="eyebrow">Admin</p>
-          <h1>Gestion des équipes</h1>
+          <h1>{tr("Gestion des équipes", "Team management")}</h1>
           <p>
-            Paramétrez ici chaque rôle opérationnel: besoin, langues, horaires et informations à
-            transmettre à l'équipe.
+            {tr(
+              "Paramétrez ici chaque rôle opérationnel: besoin, langues, horaires et informations à transmettre à l'équipe.",
+              "Set up each operational role here: headcount, languages, times and information to pass on to the team.",
+            )}
           </p>
         </div>
       </section>
@@ -1331,21 +1360,21 @@ function TeamsPage(props) {
           type="button"
           onClick={() => setActiveTeamTab("configuration")}
         >
-          Paramétrage & composition
+          {tr("Paramétrage & composition", "Setup & composition")}
         </button>
         <button
           className={`admin-subtab ${activeTeamTab === "overview" ? "admin-subtab--active" : ""}`}
           type="button"
           onClick={() => setActiveTeamTab("overview")}
         >
-          Récapitulatif équipes
+          {tr("Récapitulatif équipes", "Team overview")}
         </button>
         <button
           className={`admin-subtab ${activeTeamTab === "support" ? "admin-subtab--active" : ""}`}
           type="button"
           onClick={() => setActiveTeamTab("support")}
         >
-          Autour du meeting
+          {tr("Autour du meeting", "Around the meeting")}
         </button>
       </div>
 
@@ -1354,26 +1383,28 @@ function TeamsPage(props) {
           <section className="teams-pro">
             {teamsLoading || volunteerApplicationsLoading || teamsStatus ? (
               <p className="teams-pro__status">
-                {teamsLoading || volunteerApplicationsLoading ? "Chargement des équipes…" : teamsStatus}
+                {teamsLoading || volunteerApplicationsLoading ? tr("Chargement des équipes…", "Loading teams…") : teamsStatusText}
               </p>
             ) : null}
             <div className="teams-pro__layout">
               <aside className="teams-pro__list">
                 <div className="teams-pro__head">
                   <h3>
-                    Équipes <span className="teams-pro__count">{roles.length}</span>
+                    {tr("Équipes", "Teams")} <span className="teams-pro__count">{roles.length}</span>
                   </h3>
                   <button className="teams-pro__add" type="button" onClick={addRole}>
-                    + Ajouter
+                    {tr("+ Ajouter", "+ Add")}
                   </button>
                 </div>
                 <table className="data-table data-table--sheet teams-pro__table">
                   <thead>
                     <tr>
-                      <th>Équipe</th>
-                      <th title="Bénévoles placés / besoin (hors remplaçants)">Placés</th>
-                      <th title="Chefs d'équipe placés / attendus">Chefs</th>
-                      <th>Poste</th>
+                      <th>{tr("Équipe", "Team")}</th>
+                      <th title={tr("Bénévoles placés / besoin (hors remplaçants)", "Volunteers assigned / needed (excluding replacements)")}>
+                        {tr("Placés", "Assigned")}
+                      </th>
+                      <th title={tr("Chefs d'équipe placés / attendus", "Team leads assigned / expected")}>{tr("Chefs", "Leads")}</th>
+                      <th>{tr("Poste", "Shift")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1406,22 +1437,22 @@ function TeamsPage(props) {
 
               <div className="teams-pro__detail">
                 <div className="teams-pro__head">
-                  <h3>{selectedRole.roleName || "Équipe sans nom"}</h3>
+                  <h3>{selectedRole.roleName || tr("Équipe sans nom", "Unnamed team")}</h3>
                   <span className="sheet-muted">
                     {selectedRoleMembers.filter((member) => member.teamRole !== "Remplaçant").length}/
-                    {selectedRole.neededCount} placés ·{" "}
+                    {selectedRole.neededCount} {tr("placés", "assigned")} ·{" "}
                     {selectedRoleMembers.filter((member) => member.teamRole === "Chef d'équipe").length}/
-                    {selectedRole.expectedLeadCount} chef(s)
+                    {selectedRole.expectedLeadCount} {tr("chef(s)", "lead(s)")}
                   </span>
                 </div>
 
                 <div className="teams-pro__form">
                   <label className="teams-pro__field teams-pro__field--wide">
-                    <span>Nom de l'équipe</span>
+                    <span>{tr("Nom de l'équipe", "Team name")}</span>
                     <input value={selectedRole.roleName} onChange={(event) => updateRoleName(event.target.value)} />
                   </label>
                   <label className="teams-pro__field">
-                    <span>Besoin (pers.)</span>
+                    <span>{tr("Besoin (pers.)", "Needed (people)")}</span>
                     <input
                       min="0"
                       type="number"
@@ -1430,7 +1461,7 @@ function TeamsPage(props) {
                     />
                   </label>
                   <label className="teams-pro__field">
-                    <span>Chefs attendus</span>
+                    <span>{tr("Chefs attendus", "Expected leads")}</span>
                     <input
                       min="0"
                       type="number"
@@ -1447,7 +1478,7 @@ function TeamsPage(props) {
                     />
                   </label>
                   <label className="teams-pro__field">
-                    <span>Mise en place</span>
+                    <span>{tr("Mise en place", "Setup")}</span>
                     <input
                       type="time"
                       value={selectedRole.setupTime}
@@ -1455,7 +1486,7 @@ function TeamsPage(props) {
                     />
                   </label>
                   <label className="teams-pro__field">
-                    <span>Début du poste</span>
+                    <span>{tr("Début du poste", "Shift start")}</span>
                     <input
                       type="time"
                       value={String(selectedRole.shiftTime || "").split(" - ")[0] || ""}
@@ -1463,7 +1494,7 @@ function TeamsPage(props) {
                     />
                   </label>
                   <label className="teams-pro__field">
-                    <span>Fin du poste</span>
+                    <span>{tr("Fin du poste", "Shift end")}</span>
                     <input
                       type="time"
                       value={String(selectedRole.shiftTime || "").split(" - ")[1] || ""}
@@ -1471,7 +1502,7 @@ function TeamsPage(props) {
                     />
                   </label>
                   <div className="teams-pro__field teams-pro__field--full">
-                    <span>Langues demandées</span>
+                    <span>{tr("Langues demandées", "Required languages")}</span>
                     <div className="teams-pro__checks">
                       {["Français", "Anglais", "Allemand", "Luxembourgeois"].map((language) => (
                         <label key={language}>
@@ -1480,19 +1511,19 @@ function TeamsPage(props) {
                             type="checkbox"
                             onChange={() => toggleRoleLanguage(language)}
                           />
-                          {language}
+                          {languageLabels[language] || language}
                         </label>
                       ))}
                     </div>
                   </div>
                   <div className="teams-pro__field teams-pro__field--full">
-                    <span>Sous-rôles (repère, ne bloque aucune affectation)</span>
+                    <span>{tr("Sous-rôles (repère, ne bloque aucune affectation)", "Sub-roles (for reference, never blocks an assignment)")}</span>
                     <div className="teams-pro__subroles">
                       {selectedRole.subRoles.map((subRole) => (
                         <button
                           key={`${selectedRole.id}-${subRole}`}
                           className="teams-pro__tag"
-                          title="Retirer ce sous-rôle"
+                          title={tr("Retirer ce sous-rôle", "Remove this sub-role")}
                           type="button"
                           onClick={() => removeSubRole(subRole)}
                         >
@@ -1500,7 +1531,7 @@ function TeamsPage(props) {
                         </button>
                       ))}
                       <input
-                        placeholder="+ sous-rôle (Entrée pour ajouter)"
+                        placeholder={tr("+ sous-rôle (Entrée pour ajouter)", "+ sub-role (Enter to add)")}
                         value={subRoleDraft}
                         onBlur={addSubRole}
                         onChange={(event) => setSubRoleDraft(event.target.value)}
@@ -1514,9 +1545,9 @@ function TeamsPage(props) {
                     </div>
                   </div>
                   <label className="teams-pro__field teams-pro__field--full">
-                    <span>Informations pour l'équipe</span>
+                    <span>{tr("Informations pour l'équipe", "Information for the team")}</span>
                     <textarea
-                      placeholder={selectedRole.teamInfoPlaceholder || "Informations générales pour l'équipe"}
+                      placeholder={selectedRole.teamInfoPlaceholder || tr("Informations générales pour l'équipe", "General information for the team")}
                       rows="3"
                       value={selectedRole.teamInfo}
                       onChange={(event) => updateRole("teamInfo", event.target.value)}
@@ -1526,29 +1557,29 @@ function TeamsPage(props) {
 
                 <div className="teams-pro__head teams-pro__head--section">
                   <h3>
-                    Composition <span className="teams-pro__count">{selectedRoleMembers.length}</span>
+                    {tr("Composition", "Members")} <span className="teams-pro__count">{selectedRoleMembers.length}</span>
                   </h3>
                   <NavLink className="sheet-toolbar-link" to="/app/equipes/affectations">
-                    Modifier dans Affectations →
+                    {tr("Modifier dans Affectations →", "Edit in Assignments →")}
                   </NavLink>
                 </div>
                 <div className="table-wrap table-wrap--sheet">
                   <table className="data-table data-table--sheet">
                     <thead>
                       <tr>
-                        <th>Membre</th>
-                        <th>Fonction</th>
-                        <th>Statut</th>
-                        <th>E-mail</th>
-                        <th>Téléphone</th>
-                        <th>Langues</th>
+                        <th>{tr("Membre", "Member")}</th>
+                        <th>{tr("Fonction", "Role")}</th>
+                        <th>{tr("Statut", "Status")}</th>
+                        <th>{tr("E-mail", "Email")}</th>
+                        <th>{tr("Téléphone", "Phone")}</th>
+                        <th>{tr("Langues", "Languages")}</th>
                       </tr>
                     </thead>
                     <tbody>
                       {selectedRoleMembers.length === 0 ? (
                         <tr>
                           <td className="sheet-muted" colSpan={6}>
-                            Personne dans cette équipe pour l'instant.
+                            {tr("Personne dans cette équipe pour l'instant.", "No one in this team yet.")}
                           </td>
                         </tr>
                       ) : null}
@@ -1588,36 +1619,42 @@ function TeamsPage(props) {
       ) : activeTeamTab === "overview" ? (
         <section>
           <Panel
-            title="Récapitulatif des équipes"
-            subtitle="Vue rapide des objectifs idéaux, des personnes déjà affectées et des écarts restants."
+            title={tr("Récapitulatif des équipes", "Team overview")}
+            subtitle={tr(
+              "Vue rapide des objectifs idéaux, des personnes déjà affectées et des écarts restants.",
+              "Quick view of target headcounts, people already assigned and remaining gaps.",
+            )}
           >
             <DataTable
               columns={[
-                { key: "roleName", label: "Equipe" },
-                { key: "neededCount", label: "Pers. idéales" },
-                { key: "expectedLeadCount", label: "Chefs idéaux" },
-                { key: "activeMembers", label: "Affectés" },
-                { key: "leaders", label: "Chefs réels" },
-                { key: "replacements", label: "Remplaçants" },
-                { key: "remaining", label: "Écart pers." },
-                { key: "leadGap", label: "Écart chefs" },
-                { key: "status", label: "Statut" },
+                { key: "roleName", label: tr("Équipe", "Team") },
+                { key: "neededCount", label: tr("Pers. idéales", "Target people") },
+                { key: "expectedLeadCount", label: tr("Chefs idéaux", "Target leads") },
+                { key: "activeMembers", label: tr("Affectés", "Assigned") },
+                { key: "leaders", label: tr("Chefs réels", "Actual leads") },
+                { key: "replacements", label: tr("Remplaçants", "Replacements") },
+                { key: "remaining", label: tr("Écart pers.", "People gap") },
+                { key: "leadGap", label: tr("Écart chefs", "Lead gap") },
+                { key: "status", label: tr("Statut", "Status") },
               ]}
-              rows={roleStats}
+              rows={overviewRows}
             />
           </Panel>
         </section>
       ) : (
         <section className="admin-stack">
-          {teamsLoading ? <p className="status-note">Chargement des tâches autour du meeting...</p> : null}
-          {teamsStatus ? <p className="status-note">{teamsStatus}</p> : null}
+          {teamsLoading ? <p className="status-note">{tr("Chargement des tâches autour du meeting...", "Loading tasks around the meeting...")}</p> : null}
+          {teamsStatus ? <p className="status-note">{teamsStatusText}</p> : null}
           <Panel
-            title="Tâches autour du meeting"
-            subtitle="Paramétrez ici les créneaux de support avant, pendant ou après le meeting : jour, plage horaire et tâche."
+            title={tr("Tâches autour du meeting", "Tasks around the meeting")}
+            subtitle={tr(
+              "Paramétrez ici les créneaux de support avant, pendant ou après le meeting : jour, plage horaire et tâche.",
+              "Set up support slots before, during or after the meeting: day, time range and task.",
+            )}
           >
             <div className="support-config-toolbar">
               <button className="button button--primary" type="button" onClick={addSupportTask}>
-                Ajouter un créneau
+                {tr("Ajouter un créneau", "Add a slot")}
               </button>
             </div>
 
@@ -1625,10 +1662,10 @@ function TeamsPage(props) {
               <table className="data-table data-table--admin support-config-table">
                 <thead>
                   <tr>
-                    <th>Jour</th>
-                    <th>Début</th>
-                    <th>Fin</th>
-                    <th>Intitulé de la tâche</th>
+                    <th>{tr("Jour", "Day")}</th>
+                    <th>{tr("Début", "Start")}</th>
+                    <th>{tr("Fin", "End")}</th>
+                    <th>{tr("Intitulé de la tâche", "Task")}</th>
                     <th>Action</th>
                   </tr>
                 </thead>
@@ -1640,7 +1677,7 @@ function TeamsPage(props) {
                           value={task.day}
                           onChange={(event) => updateSupportTaskConfig(task.id, "day", event.target.value)}
                         >
-                          <option value="">Choisir</option>
+                          <option value="">{tr("Choisir", "Choose")}</option>
                           {supportTaskDayOptions.map((day) => (
                             <option key={`${task.id}-${day}`}>{day}</option>
                           ))}
@@ -1664,7 +1701,7 @@ function TeamsPage(props) {
                         <input
                           list={`support-task-suggestions-${task.id}`}
                           value={task.taskLabel}
-                          placeholder="Décrire la tâche"
+                          placeholder={tr("Décrire la tâche", "Describe the task")}
                           onChange={(event) => updateSupportTaskConfig(task.id, "taskLabel", event.target.value)}
                         />
                         <datalist id={`support-task-suggestions-${task.id}`}>
@@ -1679,7 +1716,7 @@ function TeamsPage(props) {
                           type="button"
                           onClick={() => removeSupportTask(task.id)}
                         >
-                          Supprimer
+                          {tr("Supprimer", "Delete")}
                         </button>
                       </td>
                     </tr>

@@ -1,5 +1,6 @@
 import { BADGE_CATEGORIES } from "./accreditation-config";
 import { NO_BADGE, NO_BADGE_CATEGORY, categoryOf, toggle, zoneNumber } from "./organisation-badges";
+import { useTr } from "./use-tr";
 
 // Badges de l'organisation, réglés depuis Équipes organisation (maquette
 // design/accreditation/maquette-equipes-orga-badges.html, validée par Margot le
@@ -7,15 +8,16 @@ import { NO_BADGE, NO_BADGE_CATEGORY, categoryOf, toggle, zoneNumber } from "./o
 
 // Barre « Badge de l'équipe » : couleur, libellé par défaut, zones.
 function TeamBadgeBar({ team, zones, onChange }) {
+  const tr = useTr();
   const category = categoryOf(team.badgeCategory);
   const hasBadge = team.badgeCategory !== NO_BADGE_CATEGORY;
   const zoneNames = zones.filter((zone) => team.badgeZoneIds.includes(zone.id)).map((zone) => zone.name);
   return (
     <div className="orgb-bar">
-      <span className="orgb-bar__title">Badge de l'équipe</span>
+      <span className="orgb-bar__title">{tr("Badge de l'équipe", "Team badge")}</span>
       <span className="orgb-cat">
         <span className="orgb-dot" style={{ background: category.color }} />
-        <select aria-label="Catégorie du badge" value={team.badgeCategory} onChange={(event) => onChange({ badgeCategory: event.target.value })}>
+        <select aria-label={tr("Catégorie du badge", "Badge category")} value={team.badgeCategory} onChange={(event) => onChange({ badgeCategory: event.target.value })}>
           {BADGE_CATEGORIES.map((item) => (
             <option key={item.key} value={item.key}>
               {item.label}
@@ -27,7 +29,7 @@ function TeamBadgeBar({ team, zones, onChange }) {
       {hasBadge ? (
         <>
           <label className="orgb-bar__label">
-            Libellé par défaut
+            {tr("Libellé par défaut", "Default label")}
             <input placeholder={team.name} value={team.badgeLabel} onChange={(event) => onChange({ badgeLabel: event.target.value })} />
           </label>
           <span className="orgb-bar__zones">
@@ -51,10 +53,10 @@ function TeamBadgeBar({ team, zones, onChange }) {
               })}
             </span>
           </span>
-          <span className="orgb-muted">{zoneNames.length ? zoneNames.join(", ") : "aucune zone (accès public)"}</span>
+          <span className="orgb-muted">{zoneNames.length ? zoneNames.join(", ") : tr("aucune zone (accès public)", "no zone (public access)")}</span>
         </>
       ) : (
-        <span className="orgb-muted">Les membres de cette équipe n'ont pas de badge.</span>
+        <span className="orgb-muted">{tr("Les membres de cette équipe n'ont pas de badge.", "Members of this team have no badge.")}</span>
       )}
     </div>
   );
@@ -109,6 +111,7 @@ function BadgePreview({ holder, zones }) {
 // bénévoles. `member` est sa ligne dans l'équipe affichée ; les zones perso et
 // les équipes bénévoles s'enregistrent sur cette ligne.
 function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles, onChangeMember }) {
+  const tr = useTr();
   if (!member) return null;
   const name = [member.firstName, member.lastName].filter(Boolean).join(" ") || "—";
   if (!holder) {
@@ -116,7 +119,7 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
       <section className="orgb-panel">
         <h4>{name}</h4>
         <p className="orgb-muted">
-          {team.badgeCategory === NO_BADGE_CATEGORY ? "Son équipe est réglée sur « Pas de badge »." : "Ajoutez un prénom et un nom pour préparer son badge."}
+          {team.badgeCategory === NO_BADGE_CATEGORY ? tr("Son équipe est réglée sur « Pas de badge ».", "Their team is set to “No badge”.") : tr("Ajoutez un prénom et un nom pour préparer son badge.", "Add a first and last name to prepare their badge.")}
         </p>
       </section>
     );
@@ -128,7 +131,7 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
         <h4>{name}</h4>
         {status ? <span className={status.className}>{status.label}</span> : null}
         <span className="orgb-muted">
-          {holder.teamNames.length > 1 ? `Un seul badge pour ses équipes : ${holder.teamNames.join(", ")}` : ""}
+          {holder.teamNames.length > 1 ? tr(`Un seul badge pour ses équipes : ${holder.teamNames.join(", ")}`, `One badge for all their teams: ${holder.teamNames.join(", ")}`) : ""}
         </span>
       </div>
       <div className="orgb-panel__grid">
@@ -136,13 +139,13 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
         <div className="orgb-panel__settings">
           <label className="orgb-field">
             <span>
-              Libellé badge <small>vide = « {holder.defaultLabel} »</small>
+              {tr("Libellé badge", "Badge label")} <small>{tr(`vide = « ${holder.defaultLabel} »`, `empty = “${holder.defaultLabel}”`)}</small>
             </span>
             <input placeholder={holder.defaultLabel} value={member.role} onChange={(event) => onChangeMember({ role: event.target.value })} />
           </label>
           <div className="orgb-field">
             <span>
-              Zones <small>{holder.zoneIds.length}/{zones.length} · cliquer = exception pour cette personne seulement</small>
+              Zones <small>{holder.zoneIds.length}/{zones.length} · {tr("cliquer = exception pour cette personne seulement", "click = exception for this person only")}</small>
             </span>
             <div className="orgb-zonegrid">
               {zones.map((zone, index) => {
@@ -163,7 +166,7 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
                   >
                     <i style={on ? { background: color } : undefined}>{zoneNumber(zone, index)}</i>
                     <span>{zone.name}</span>
-                    <small>{plus ? "+ perso" : minus ? "− perso" : inherited.has(zone.id) ? "équipe" : ""}</small>
+                    <small>{plus ? tr("+ perso", "+ personal") : minus ? tr("− perso", "− personal") : inherited.has(zone.id) ? tr("équipe", "team") : ""}</small>
                   </button>
                 );
               })}
@@ -171,7 +174,7 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
           </div>
           <div className="orgb-field">
             <span>
-              Chef·fe de (équipes bénévoles) <small>sans devenir bénévole</small>
+              {tr("Chef·fe de (équipes bénévoles)", "Lead of (volunteer teams)")} <small>{tr("sans devenir bénévole", "without becoming a volunteer")}</small>
             </span>
             <div className="orgb-chips">
               {volunteerRoles.map((role) => {

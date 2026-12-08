@@ -27,6 +27,7 @@ import { useAccreditationConfiguration, useTeamConfiguration } from "./config-ho
 import { sortAccreditationZones } from "./accreditation-helpers";
 import { MemberBadgePanel, TeamBadgeBar } from "./organisation-badges-ui";
 import { getHolderStatus, useVolunteerDuplicates, volunteerSummary } from "./organisation-badges";
+import { useTr } from "./use-tr";
 
 // Équipes & affectations › Équipes organisation : le staff, la communication,
 // les étudiants LUNEX, Apex, la TV… (décision de Margot du 09/11/2026 :
@@ -46,27 +47,59 @@ function newId(prefix) {
 const EMPTY_MEMBER = { firstName: "", lastName: "", email: "", phone: "", access: "" };
 
 const STATUS_LABELS = {
-  active: "Compte actif",
-  "missing-role": "Compte sans cet accès",
-  invited: "Lien envoyé",
-  none: "Pas encore de compte",
-  "no-access": "—",
+  active: { fr: "Compte actif", en: "Active account" },
+  "missing-role": { fr: "Compte sans cet accès", en: "Account lacks this access" },
+  invited: { fr: "Lien envoyé", en: "Link sent" },
+  none: { fr: "Pas encore de compte", en: "No account yet" },
+  "no-access": { fr: "—", en: "—" },
 };
+
+// Libellés anglais des options d'accès / modules (organisation-teams.js garde le
+// français, aussi utilisé ailleurs) : choisis à l'affichage selon la langue.
+const ACCESS_LABELS_EN = {
+  none: { label: "No account" },
+  organisation: { label: "Organisation", help: "Own planning, deadlines and expense claims" },
+  staff: { label: "FLA Staff", help: "Manager: all management except the budget" },
+  lunex: { label: "LUNEX Student", help: "Manager: all management except the budget" },
+};
+const MODULE_LABELS_EN = {
+  animation: {
+    label: "Commentary",
+    help: "Per-event sheets for the speaker, edition figures and Bronze / Silver comparisons (read only).",
+  },
+};
+// Statuts d'impression des badges (organisation-badges.js), par libellé français.
+const BADGE_STATUS_EN = {
+  "À imprimer": "To print",
+  Imprimé: "Printed",
+  Remis: "Handed out",
+  "À réimprimer": "To reprint",
+  "À traiter": "To review",
+};
+
+function accessLabel(tr, option) {
+  return tr(option.label, ACCESS_LABELS_EN[option.value]?.label || option.label);
+}
+function accessHelp(tr, option) {
+  return option.help ? tr(option.help, ACCESS_LABELS_EN[option.value]?.help || option.help) : "";
+}
 
 // État du compte d'un membre, et l'action qui va avec (admin seulement).
 function MemberAccountCell({ status, isAdmin, busy, onGrant, onSend }) {
-  if (status === "no-email") return <span className="orgt-muted">E-mail manquant</span>;
+  const tr = useTr();
+  if (status === "no-email") return <span className="orgt-muted">{tr("E-mail manquant", "Email missing")}</span>;
+  const statusLabel = STATUS_LABELS[status];
   return (
     <>
-      <span className={`orgt-status orgt-status--${status}`}>{STATUS_LABELS[status]}</span>
+      <span className={`orgt-status orgt-status--${status}`}>{statusLabel ? tr(statusLabel.fr, statusLabel.en) : ""}</span>
       {isAdmin && status === "missing-role" ? (
         <button className="ath-link" disabled={busy} type="button" onClick={onGrant}>
-          Donner l'accès
+          {tr("Donner l'accès", "Grant access")}
         </button>
       ) : null}
       {isAdmin && (status === "none" || status === "invited") ? (
         <button className="ath-link" disabled={busy} type="button" onClick={onSend}>
-          {status === "invited" ? "Renvoyer" : "Envoyer le lien"}
+          {status === "invited" ? tr("Renvoyer", "Resend") : tr("Envoyer le lien", "Send link")}
         </button>
       ) : null}
     </>
@@ -75,6 +108,7 @@ function MemberAccountCell({ status, isAdmin, busy, onGrant, onSend }) {
 
 export function OrganisationTeamsPage() {
   const { userProfile } = useAuth();
+  const tr = useTr();
   const isAdmin = getActiveRoles(userProfile).includes("admin");
   const { teams: remoteTeams, exists, loading, error } = useOrganisationTeams(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -115,7 +149,17 @@ export function OrganisationTeamsPage() {
   function keepAsVolunteer(member) {
     const key = organisationPersonKey(member);
     const teamNames = teams.filter((team) => team.members.some((item) => organisationPersonKey(item) === key)).map((team) => team.name);
-    if (!window.confirm(`Garder ${memberDisplayName(member)} en bénévole ? Elle / il sera retiré·e de : ${teamNames.join(", ")}. Son badge viendra de son rôle bénévole.`)) return;
+    const name = memberDisplayName(member);
+    const list = teamNames.join(", ");
+    if (
+      !window.confirm(
+        tr(
+          `Garder ${name} en bénévole ? Elle / il sera retiré·e de : ${list}. Son badge viendra de son rôle bénévole.`,
+          `Keep ${name} as a volunteer? They will be removed from: ${list}. Their badge will come from their volunteer role.`,
+        ),
+      )
+    )
+      return;
     update((current) => current.map((team) => ({ ...team, members: team.members.filter((item) => organisationPersonKey(item) !== key) })));
   }
   const accounts = useMemberAccounts((selected?.members || []).map((member) => member.email), { canReadInvitations: isAdmin, refreshKey });
@@ -148,8 +192,21 @@ export function OrganisationTeamsPage() {
 
   async function sendLink(member) {
     const option = getAccessOption(member.access);
-    const warning = option.role === "gestionnaire" ? `\n\n${option.label} = gestionnaire : accès à toute la gestion sauf le budget.` : "";
-    if (!window.confirm(`Envoyer un lien d'activation à ${memberDisplayName(member)} (${member.email}), accès « ${option.label} » ?${warning}`)) return;
+    const label = accessLabel(tr, option);
+    const warning =
+      option.role === "gestionnaire"
+        ? tr(`\n\n${label} = gestionnaire : accès à toute la gestion sauf le budget.`, `\n\n${label} = manager: access to all management except the budget.`)
+        : "";
+    const name = memberDisplayName(member);
+    if (
+      !window.confirm(
+        tr(
+          `Envoyer un lien d'activation à ${name} (${member.email}), accès « ${label} » ?${warning}`,
+          `Send an activation link to ${name} (${member.email}) with "${label}" access?${warning}`,
+        ),
+      )
+    )
+      return;
     setBusyMemberId(member.id);
     try {
       const result = await sendMemberInvitation(member, accounts.invitationsByEmail[member.email]);
@@ -157,7 +214,7 @@ export function OrganisationTeamsPage() {
       setRefreshKey((value) => value + 1);
     } catch (sendError) {
       console.error(sendError);
-      setInviteResult({ error: "L'invitation n'a pas pu être créée. Réessayez dans un instant.", name: memberDisplayName(member) });
+      setInviteResult({ error: tr("L'invitation n'a pas pu être créée. Réessayez dans un instant.", "The invitation could not be created. Please try again shortly."), name: memberDisplayName(member) });
     } finally {
       setBusyMemberId("");
     }
@@ -166,15 +223,20 @@ export function OrganisationTeamsPage() {
   async function giveAccess(member) {
     const option = getAccessOption(member.access);
     const user = accounts.usersByEmail[member.email];
-    const warning = option.role === "gestionnaire" ? ` ${option.label} = gestionnaire : accès à toute la gestion sauf le budget.` : "";
-    if (!window.confirm(`Ajouter l'accès « ${option.label} » au compte de ${memberDisplayName(member)} ?${warning}`)) return;
+    const label = accessLabel(tr, option);
+    const warning =
+      option.role === "gestionnaire"
+        ? tr(` ${label} = gestionnaire : accès à toute la gestion sauf le budget.`, ` ${label} = manager: access to all management except the budget.`)
+        : "";
+    const name = memberDisplayName(member);
+    if (!window.confirm(tr(`Ajouter l'accès « ${label} » au compte de ${name} ?${warning}`, `Add "${label}" access to ${name}'s account?${warning}`))) return;
     setBusyMemberId(member.id);
     try {
       await grantMemberAccess(user, member);
       setRefreshKey((value) => value + 1);
     } catch (grantError) {
       console.error(grantError);
-      window.alert("Le rôle n'a pas pu être ajouté.");
+      window.alert(tr("Le rôle n'a pas pu être ajouté.", "The role could not be added."));
     } finally {
       setBusyMemberId("");
     }
@@ -197,7 +259,7 @@ export function OrganisationTeamsPage() {
   function update(mutator) {
     const next = mutator(structuredClone(teams));
     setDraft(next);
-    setSaveState("Enregistrement…");
+    setSaveState(tr("Enregistrement…", "Saving…"));
     saveVersion.current += 1;
     const version = saveVersion.current;
     window.clearTimeout(saveTimer.current);
@@ -205,11 +267,11 @@ export function OrganisationTeamsPage() {
       try {
         await saveOrganisationTeams(next);
         if (version !== saveVersion.current) return;
-        setSaveState("Enregistré");
+        setSaveState(tr("Enregistré", "Saved"));
         setDraft(null);
       } catch (saveError) {
         console.error("Impossible d'enregistrer les équipes de l'organisation.", saveError);
-        setSaveState("L'enregistrement a échoué. Réessayez dans un instant.");
+        setSaveState(tr("L'enregistrement a échoué. Réessayez dans un instant.", "Saving failed. Please try again shortly."));
       }
     }, SAVE_DELAY_MS);
   }
@@ -226,7 +288,7 @@ export function OrganisationTeamsPage() {
 
   function addTeam() {
     const id = newId("org");
-    update((current) => [...current, { id, name: "Nouvelle équipe", description: "", modules: [], members: [] }]);
+    update((current) => [...current, { id, name: tr("Nouvelle équipe", "New team"), description: "", modules: [], members: [] }]);
     setSelectedId(id);
   }
 
@@ -294,14 +356,23 @@ export function OrganisationTeamsPage() {
       );
     }
     const missing = candidates.filter((member) => !found[member.id]).map(memberDisplayName);
-    setPasteResult(`${linked} relié(s) à leur compte dans « ${team.name} »${missing.length ? ` · sans compte trouvé : ${missing.join(", ")}` : ""}.`);
+    setPasteResult(
+      tr(
+        `${linked} relié(s) à leur compte dans « ${team.name} »${missing.length ? ` · sans compte trouvé : ${missing.join(", ")}` : ""}.`,
+        `${linked} linked to their account in "${team.name}"${missing.length ? ` · no account found: ${missing.join(", ")}` : ""}.`,
+      ),
+    );
   }
 
   async function addPastedMembers() {
     const team = selected;
     const { toAdd, duplicates } = parsePastedMembers(pasteText, team.members);
     if (!toAdd.length) {
-      setPasteResult(duplicates.length ? "Tout le monde est déjà dans l'équipe." : "Aucune ligne lisible : Prénom, Nom (puis e-mail, téléphone…).");
+      setPasteResult(
+        duplicates.length
+          ? tr("Tout le monde est déjà dans l'équipe.", "Everyone is already in the team.")
+          : tr("Aucune ligne lisible : Prénom, Nom (puis e-mail, téléphone…).", "No readable line: First name, Last name (then email, phone…)."),
+      );
       return;
     }
     setPasteBusy(true);
@@ -325,7 +396,10 @@ export function OrganisationTeamsPage() {
       ),
     );
     setPasteResult(
-      `${toAdd.length} ajouté(s) dans « ${team.name} »${linked ? `, dont ${linked} relié(s) à leur compte` : ""}${duplicates.length ? `, ${duplicates.length} déjà présent(s) ignoré(s)` : ""}.`,
+      tr(
+        `${toAdd.length} ajouté(s) dans « ${team.name} »${linked ? `, dont ${linked} relié(s) à leur compte` : ""}${duplicates.length ? `, ${duplicates.length} déjà présent(s) ignoré(s)` : ""}.`,
+        `${toAdd.length} added to "${team.name}"${linked ? `, ${linked} linked to their account` : ""}${duplicates.length ? `, ${duplicates.length} already there skipped` : ""}.`,
+      ),
     );
     setPasteText("");
     setPasteOpen(false);
@@ -333,24 +407,25 @@ export function OrganisationTeamsPage() {
 
   const pastePreview = pasteOpen && pasteText.trim() && selected ? parsePastedMembers(pasteText, selected.members) : null;
 
-  if (loading) return <p className="mdp-status">Chargement des équipes de l'organisation…</p>;
+  if (loading) return <p className="mdp-status">{tr("Chargement des équipes de l'organisation…", "Loading organisation teams…")}</p>;
   if (error) return <p className="mdp-status mdp-status--error">{error}</p>;
 
   if (!exists && !draft) {
     return (
       <section className="mdp-empty">
-        <h3>Équipes de l'organisation</h3>
+        <h3>{tr("Équipes de l'organisation", "Organisation teams")}</h3>
         <p>
-          Le staff, la communication, les étudiants LUNEX, Apex, la TV, les juges… Elles servent de colonnes au Planning et
-          de périmètre au Rétroplanning. Partez des équipes de l'an dernier (fichier « Task and Organisation »), puis
-          ajoutez les membres.
+          {tr(
+            "Le staff, la communication, les étudiants LUNEX, Apex, la TV, les juges… Elles servent de colonnes au Planning et de périmètre au Rétroplanning. Partez des équipes de l'an dernier (fichier « Task and Organisation »), puis ajoutez les membres.",
+            "Staff, communication, LUNEX students, Apex, TV, officials… They are the columns of the Planning and the scope of the Retro-planning. Start from last year's teams (\"Task and Organisation\" file), then add the members.",
+          )}
         </p>
         <div className="mdp-empty__actions">
           <button className="button button--primary" type="button" onClick={() => update(() => buildDefaultOrganisationTeams())}>
-            Créer les équipes de l'an dernier
+            {tr("Créer les équipes de l'an dernier", "Create last year's teams")}
           </button>
           <button className="button button--secondary" type="button" onClick={addTeam}>
-            Commencer vide
+            {tr("Commencer vide", "Start empty")}
           </button>
         </div>
       </section>
@@ -361,18 +436,18 @@ export function OrganisationTeamsPage() {
     <section className="orgt">
       <div className="orgt-list">
         <div className="orgt-list__head">
-          <strong>{teams.length} équipes</strong>
+          <strong>{tr(`${teams.length} équipes`, `${teams.length} teams`)}</strong>
           <span className="mdp-bar__save">{saveState}</span>
           <button className="ath-btn" type="button" onClick={addTeam}>
-            + Équipe
+            {tr("+ Équipe", "+ Team")}
           </button>
         </div>
         <table className="data-table data-table--sheet orgt-table">
           <thead>
             <tr>
-              <th>Équipe</th>
-              <th className="orgt-num">Membres</th>
-              <th>Chef(s)</th>
+              <th>{tr("Équipe", "Team")}</th>
+              <th className="orgt-num">{tr("Membres", "Members")}</th>
+              <th>{tr("Chef(s)", "Lead(s)")}</th>
             </tr>
           </thead>
           <tbody>
@@ -398,13 +473,13 @@ export function OrganisationTeamsPage() {
         <div className="orgt-detail">
           <div className="orgt-detail__form">
             <label className="mdp-field">
-              <span>Nom de l'équipe</span>
+              <span>{tr("Nom de l'équipe", "Team name")}</span>
               <input value={selected.name} onChange={(event) => updateTeam(selected.id, { name: event.target.value })} />
             </label>
             <label className="mdp-field orgt-detail__desc">
-              <span>Rôle / description</span>
+              <span>{tr("Rôle / description", "Role / description")}</span>
               <input
-                placeholder="ex. installation de la Coque, intercoms…"
+                placeholder={tr("ex. installation de la Coque, intercoms…", "e.g. Coque set-up, intercoms…")}
                 value={selected.description}
                 onChange={(event) => updateTeam(selected.id, { description: event.target.value })}
               />
@@ -412,7 +487,7 @@ export function OrganisationTeamsPage() {
             <fieldset className="orgt-modules">
               <legend>Modules</legend>
               {ORGANISATION_MODULES.map((module) => (
-                <label key={module.value} title={module.help}>
+                <label key={module.value} title={tr(module.help, MODULE_LABELS_EN[module.value]?.help || module.help)}>
                   <input
                     type="checkbox"
                     checked={(selected.modules || []).includes(module.value)}
@@ -423,7 +498,7 @@ export function OrganisationTeamsPage() {
                       });
                     }}
                   />
-                  {module.label}
+                  {tr(module.label, MODULE_LABELS_EN[module.value]?.label || module.label)}
                 </label>
               ))}
             </fieldset>
@@ -431,12 +506,20 @@ export function OrganisationTeamsPage() {
               className="ath-link ath-link--danger orgt-detail__delete"
               type="button"
               onClick={() => {
-                if (!window.confirm(`Supprimer l'équipe « ${selected.name} » ? Ses colonnes du Planning et son périmètre dans le Rétroplanning ne seront plus affichés.`)) return;
+                if (
+                  !window.confirm(
+                    tr(
+                      `Supprimer l'équipe « ${selected.name} » ? Ses colonnes du Planning et son périmètre dans le Rétroplanning ne seront plus affichés.`,
+                      `Delete the team "${selected.name}"? Its Planning columns and its Retro-planning scope will no longer be shown.`,
+                    ),
+                  )
+                )
+                  return;
                 update((current) => current.filter((team) => team.id !== selected.id));
                 setSelectedId("");
               }}
             >
-              Supprimer l'équipe
+              {tr("Supprimer l'équipe", "Delete team")}
             </button>
           </div>
 
@@ -445,14 +528,18 @@ export function OrganisationTeamsPage() {
           {teamDuplicates.map(({ member, user }) => (
             <div key={member.id} className="orgb-alert">
               <span>
-                <strong>{memberDisplayName(member)} est aussi bénévole</strong> ({volunteerSummary(user)}). Une personne est bénévole ou
-                organisation, pas les deux : choisissez d'où vient son badge.
+                <strong>{tr(`${memberDisplayName(member)} est aussi bénévole`, `${memberDisplayName(member)} is also a volunteer`)}</strong> (
+                {volunteerSummary(user, tr)}).{" "}
+                {tr(
+                  "Une personne est bénévole ou organisation, pas les deux : choisissez d'où vient son badge.",
+                  "A person is either a volunteer or organisation, not both: choose where their badge comes from.",
+                )}
               </span>
               <button className="ath-btn ath-btn--primary" type="button" onClick={() => keepAsOrganisation(user)}>
-                Garder en organisation
+                {tr("Garder en organisation", "Keep as organisation")}
               </button>
               <button className="ath-btn" type="button" onClick={() => keepAsVolunteer(member)}>
-                Garder en bénévole
+                {tr("Garder en bénévole", "Keep as volunteer")}
               </button>
             </div>
           ))}
@@ -473,15 +560,15 @@ export function OrganisationTeamsPage() {
             </colgroup>
             <thead>
               <tr>
-                <th>Prénom</th>
-                <th>Nom</th>
-                <th>Libellé badge</th>
-                <th>Taille</th>
-                <th>E-mail (compte MyCLIM)</th>
-                <th>Téléphone</th>
-                <th>Accès · compte</th>
-                <th>Badge</th>
-                <th className="orgt-center">Chef</th>
+                <th>{tr("Prénom", "First name")}</th>
+                <th>{tr("Nom", "Last name")}</th>
+                <th>{tr("Libellé badge", "Badge label")}</th>
+                <th>{tr("Taille", "Size")}</th>
+                <th>{tr("E-mail (compte MyCLIM)", "Email (MyCLIM account)")}</th>
+                <th>{tr("Téléphone", "Phone")}</th>
+                <th>{tr("Accès · compte", "Access · account")}</th>
+                <th>{tr("Badge", "Badge")}</th>
+                <th className="orgt-center">{tr("Chef", "Lead")}</th>
                 <th aria-label="Actions" />
               </tr>
             </thead>
@@ -489,7 +576,7 @@ export function OrganisationTeamsPage() {
               {selected.members.length === 0 ? (
                 <tr>
                   <td className="orgt-muted" colSpan={10}>
-                    Aucun membre. Ajoutez-les ci-dessous ; l'e-mail est facultatif.
+                    {tr("Aucun membre. Ajoutez-les ci-dessous ; l'e-mail est facultatif.", "No members. Add them below; email is optional.")}
                   </td>
                 </tr>
               ) : null}
@@ -509,13 +596,13 @@ export function OrganisationTeamsPage() {
                     <input
                       className="orgt-input"
                       placeholder={holderOf(member)?.defaultLabel || "—"}
-                      title="Libellé imprimé sous le nom ; vide = libellé de l'équipe"
+                      title={tr("Libellé imprimé sous le nom ; vide = libellé de l'équipe", "Label printed under the name; empty = team label")}
                       value={member.role}
                       onChange={(event) => updateMember(member.id, { role: event.target.value })}
                     />
                   </td>
                   <td>
-                    <select aria-label="Taille de t-shirt" className="orgt-input" value={member.size} onChange={(event) => updateMember(member.id, { size: event.target.value })}>
+                    <select aria-label={tr("Taille de t-shirt", "T-shirt size")} className="orgt-input" value={member.size} onChange={(event) => updateMember(member.id, { size: event.target.value })}>
                       {["", "XS", "S", "M", "L", "XL", "XXL", "XXXL", "XXXXL"].map((size) => (
                         <option key={size} value={size}>{size || "—"}</option>
                       ))}
@@ -536,14 +623,14 @@ export function OrganisationTeamsPage() {
                   <td>
                     <div className="orgt-access-cell">
                     <select
-                      aria-label="Accès"
+                      aria-label={tr("Accès", "Access")}
                       className="orgt-input orgt-access"
                       value={member.access}
                       onChange={(event) => updateMember(member.id, { access: event.target.value })}
                     >
                       {ORGANISATION_ACCESS.map((option) => (
-                        <option key={option.value} title={option.help || ""} value={option.value}>
-                          {option.label}
+                        <option key={option.value} title={accessHelp(tr, option)} value={option.value}>
+                          {accessLabel(tr, option)}
                         </option>
                       ))}
                     </select>
@@ -561,12 +648,12 @@ export function OrganisationTeamsPage() {
                   <td>
                     {(() => {
                       const status = getHolderStatus(holderOf(member), volunteerOverrides);
-                      return status ? <span className={status.className}>{status.label}</span> : <span className="orgt-muted">—</span>;
+                      return status ? <span className={status.className}>{tr(status.label, BADGE_STATUS_EN[status.label] || status.label)}</span> : <span className="orgt-muted">—</span>;
                     })()}
                   </td>
                   <td className="orgt-center">
                     <input
-                      aria-label="Chef d'équipe"
+                      aria-label={tr("Chef d'équipe", "Team lead")}
                       checked={member.lead}
                       type="checkbox"
                       onChange={(event) => updateMember(member.id, { lead: event.target.checked })}
@@ -574,9 +661,9 @@ export function OrganisationTeamsPage() {
                   </td>
                   <td className="orgt-center">
                     <button
-                      aria-label={`Retirer ${memberDisplayName(member)}`}
+                      aria-label={tr(`Retirer ${memberDisplayName(member)}`, `Remove ${memberDisplayName(member)}`)}
                       className="ath-icon-btn ath-icon-btn--danger"
-                      title="Retirer de l'équipe"
+                      title={tr("Retirer de l'équipe", "Remove from team")}
                       type="button"
                       onClick={() => updateTeam(selected.id, { members: selected.members.filter((item) => item.id !== member.id) })}
                     >
@@ -607,17 +694,20 @@ export function OrganisationTeamsPage() {
                 <>
                   <span>
                     {inviteResult.mailSent
-                      ? `Lien d'activation envoyé à ${inviteResult.email}.`
-                      : `Invitation créée pour ${inviteResult.name}, mais l'e-mail n'est pas parti : partagez ce lien.`}{" "}
-                    Valable 7 jours.
+                      ? tr(`Lien d'activation envoyé à ${inviteResult.email}.`, `Activation link sent to ${inviteResult.email}.`)
+                      : tr(
+                          `Invitation créée pour ${inviteResult.name}, mais l'e-mail n'est pas parti : partagez ce lien.`,
+                          `Invitation created for ${inviteResult.name}, but the email was not sent: share this link.`,
+                        )}{" "}
+                    {tr("Valable 7 jours.", "Valid for 7 days.")}
                   </span>
                   <code>{inviteResult.activationUrl}</code>
                   <button className="ath-btn" type="button" onClick={() => navigator.clipboard?.writeText(inviteResult.activationUrl)}>
-                    Copier le lien
+                    {tr("Copier le lien", "Copy link")}
                   </button>
                 </>
               )}
-              <button aria-label="Fermer" className="ath-icon-btn" type="button" onClick={() => setInviteResult(null)}>
+              <button aria-label={tr("Fermer", "Close")} className="ath-icon-btn" type="button" onClick={() => setInviteResult(null)}>
                 ✕
               </button>
             </div>
@@ -625,7 +715,7 @@ export function OrganisationTeamsPage() {
 
           <div className="orgt-link">
             <input
-              placeholder="Lier un compte existant : nom ou e-mail…"
+              placeholder={tr("Lier un compte existant : nom ou e-mail…", "Link an existing account: name or email…")}
               value={accountSearch}
               onChange={(event) => {
                 setAccountSearch(event.target.value);
@@ -647,27 +737,27 @@ export function OrganisationTeamsPage() {
           </div>
 
           <form className="orgt-add" onSubmit={addMember}>
-            <input placeholder="Prénom" value={newMember.firstName} onChange={(event) => setNewMember({ ...newMember, firstName: event.target.value })} />
-            <input placeholder="Nom" value={newMember.lastName} onChange={(event) => setNewMember({ ...newMember, lastName: event.target.value })} />
+            <input placeholder={tr("Prénom", "First name")} value={newMember.firstName} onChange={(event) => setNewMember({ ...newMember, firstName: event.target.value })} />
+            <input placeholder={tr("Nom", "Last name")} value={newMember.lastName} onChange={(event) => setNewMember({ ...newMember, lastName: event.target.value })} />
             <input
-              placeholder="E-mail (facultatif)"
+              placeholder={tr("E-mail (facultatif)", "Email (optional)")}
               type="email"
               value={newMember.email}
               onChange={(event) => setNewMember({ ...newMember, email: event.target.value })}
             />
             <select
-              aria-label="Accès du nouveau membre"
+              aria-label={tr("Accès du nouveau membre", "New member's access")}
               value={newMemberAccess}
               onChange={(event) => setNewMember({ ...newMember, access: event.target.value })}
             >
               {ORGANISATION_ACCESS.map((option) => (
                 <option key={option.value} value={option.value}>
-                  {option.label}
+                  {accessLabel(tr, option)}
                 </option>
               ))}
             </select>
             <button className="ath-btn ath-btn--primary" type="submit">
-              Ajouter
+              {tr("Ajouter", "Add")}
             </button>
           </form>
           <div className="orgt-paste">
@@ -675,7 +765,10 @@ export function OrganisationTeamsPage() {
               <>
                 <textarea
                   autoFocus
-                  placeholder={"Collez les lignes depuis Excel : Prénom ⇥ Nom (⇥ rôle, e-mail, téléphone… facultatifs). Une taille collée au nom, ex. « Ewerling (XL) », va dans Taille."}
+                  placeholder={tr(
+                    "Collez les lignes depuis Excel : Prénom ⇥ Nom (⇥ rôle, e-mail, téléphone… facultatifs). Une taille collée au nom, ex. « Ewerling (XL) », va dans Taille.",
+                    "Paste rows from Excel: First name ⇥ Last name (⇥ role, email, phone… optional). A size attached to the name, e.g. \"Ewerling (XL)\", goes into Size.",
+                  )}
                   rows={6}
                   value={pasteText}
                   onChange={(event) => setPasteText(event.target.value)}
@@ -683,38 +776,58 @@ export function OrganisationTeamsPage() {
                 <div className="orgt-paste__bar">
                   <span className="orgt-muted">
                     {pastePreview
-                      ? `${pastePreview.toAdd.length} à ajouter dans « ${selected.name} »${pastePreview.duplicates.length ? ` · ${pastePreview.duplicates.length} déjà présent(s)` : ""}`
-                      : "La 3e colonne devient le rôle ; les personnes déjà dans l'équipe sont ignorées."}
+                      ? tr(
+                          `${pastePreview.toAdd.length} à ajouter dans « ${selected.name} »${pastePreview.duplicates.length ? ` · ${pastePreview.duplicates.length} déjà présent(s)` : ""}`,
+                          `${pastePreview.toAdd.length} to add to "${selected.name}"${pastePreview.duplicates.length ? ` · ${pastePreview.duplicates.length} already there` : ""}`,
+                        )
+                      : tr(
+                          "La 3e colonne devient le rôle ; les personnes déjà dans l'équipe sont ignorées.",
+                          "The 3rd column becomes the role; people already in the team are skipped.",
+                        )}
                   </span>
                   <button className="ath-btn" type="button" onClick={() => { setPasteOpen(false); setPasteText(""); }}>
-                    Annuler
+                    {tr("Annuler", "Cancel")}
                   </button>
                   <button className="ath-btn ath-btn--primary" disabled={pasteBusy || !pastePreview?.toAdd.length} type="button" onClick={addPastedMembers}>
-                    {pasteBusy ? "Recherche des comptes…" : `Ajouter ${pastePreview?.toAdd.length || ""}`}
+                    {pasteBusy ? tr("Recherche des comptes…", "Looking up accounts…") : tr(`Ajouter ${pastePreview?.toAdd.length || ""}`, `Add ${pastePreview?.toAdd.length || ""}`)}
                   </button>
                 </div>
               </>
             ) : (
               <div className="orgt-paste__bar">
                 <button className="ath-btn" type="button" onClick={() => { setPasteOpen(true); setPasteResult(""); }}>
-                  Coller une liste
+                  {tr("Coller une liste", "Paste a list")}
                 </button>
                 {selected.members.some((member) => !member.email) ? (
-                  <button className="ath-btn" disabled={pasteBusy} title="Cherche le compte MyCLIM de chaque membre sans e-mail (même prénom + nom)" type="button" onClick={linkExistingAccounts}>
-                    {pasteBusy ? "Recherche des comptes…" : `Relier les comptes (${selected.members.filter((member) => !member.email).length} sans e-mail)`}
+                  <button className="ath-btn" disabled={pasteBusy} title={tr("Cherche le compte MyCLIM de chaque membre sans e-mail (même prénom + nom)", "Looks up the MyCLIM account of each member without email (same first + last name)")} type="button" onClick={linkExistingAccounts}>
+                    {pasteBusy
+                      ? tr("Recherche des comptes…", "Looking up accounts…")
+                      : tr(
+                          `Relier les comptes (${selected.members.filter((member) => !member.email).length} sans e-mail)`,
+                          `Link accounts (${selected.members.filter((member) => !member.email).length} without email)`,
+                        )}
                   </button>
                 ) : null}
                 {pasteResult ? <span className="orgt-muted">{pasteResult}</span> : null}
               </div>
             )}
           </div>
-          <p className="orgt-hint">
-            Accès <strong>Organisation</strong> : le membre voit son planning, les tâches de son équipe dans le Rétroplanning
-            (et peut en changer le statut) et ses décomptes. <strong>Staff FLA</strong> et <strong>LUNEX Student</strong> : rôle gestionnaire, toute la gestion
-            sauf le budget. <strong>Modules</strong> : cochés pour l'équipe, ils s'ajoutent à l'accès de chaque membre qui a
-            un compte (ex. <em>Animation</em> pour les speakers) et se retirent quand le membre quitte l'équipe.{" "}
-            {isAdmin ? "« Envoyer le lien » crée son compte avec ces droits." : "Seul un admin peut envoyer les liens d'activation."}
-          </p>
+          {tr(
+            <p className="orgt-hint">
+              Accès <strong>Organisation</strong> : le membre voit son planning, les tâches de son équipe dans le Rétroplanning
+              (et peut en changer le statut) et ses décomptes. <strong>Staff FLA</strong> et <strong>LUNEX Student</strong> : rôle gestionnaire, toute la gestion
+              sauf le budget. <strong>Modules</strong> : cochés pour l'équipe, ils s'ajoutent à l'accès de chaque membre qui a
+              un compte (ex. <em>Animation</em> pour les speakers) et se retirent quand le membre quitte l'équipe.{" "}
+              {isAdmin ? "« Envoyer le lien » crée son compte avec ces droits." : "Seul un admin peut envoyer les liens d'activation."}
+            </p>,
+            <p className="orgt-hint">
+              <strong>Organisation</strong> access: the member sees their planning, their team&apos;s tasks in the Retro-planning
+              (and can change their status) and their expense claims. <strong>FLA Staff</strong> and <strong>LUNEX Student</strong>: manager role, all
+              management except the budget. <strong>Modules</strong>: ticked for the team, they are added to the access of every member with
+              an account (e.g. <em>Commentary</em> for the speakers) and removed when the member leaves the team.{" "}
+              {isAdmin ? "\"Send link\" creates their account with these rights." : "Only an admin can send activation links."}
+            </p>,
+          )}
         </div>
       ) : null}
     </section>

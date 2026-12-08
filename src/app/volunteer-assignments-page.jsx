@@ -11,6 +11,7 @@ import { getActiveRoles } from "./navigation";
 import { DirectTeamLeadPanel } from "./team-lead-direct";
 import { MEMBER_ROLE, createDirectMember } from "./direct-assignment";
 import { TeamAddPicker } from "./team-add-picker";
+import { useTr } from "./use-tr";
 import {
   buildAddTeamPatch,
   buildMemberRolePatch,
@@ -31,8 +32,8 @@ import {
 
 const DRAG_TYPE = "text/x-myclim-volunteer";
 
-function fullName(volunteer) {
-  return `${volunteer.firstName} ${volunteer.lastName}`.trim() || volunteer.email || "Sans nom";
+function fullName(volunteer, fallback = "Sans nom") {
+  return `${volunteer.firstName} ${volunteer.lastName}`.trim() || volunteer.email || fallback;
 }
 
 function isSundayConfirmed(volunteer) {
@@ -66,6 +67,9 @@ export function VolunteerAssignmentsPage({
   syncVolunteerAssignmentToUserProfile,
   syncVolunteerAssignmentsToTeamConfiguration,
 }) {
+  const tr = useTr();
+  // Nom affiché dans l'interface (le journal d'alertes garde « Sans nom »).
+  const nameOf = (volunteer) => fullName(volunteer, tr("Sans nom", "No name"));
   const { applications, loading, error } = useVolunteerApplicationsList(true);
   const { userProfile } = useAuth();
   const isAdmin = getActiveRoles(userProfile).includes("admin");
@@ -181,7 +185,13 @@ export function VolunteerAssignmentsPage({
         delete rest[volunteer.id];
         return rest;
       });
-      setStatus({ tone: "error", text: `L'affectation de ${fullName(volunteer)} n'a pas pu être enregistrée${describeError(persistError)}.` });
+      setStatus({
+        tone: "error",
+        text: tr(
+          `L'affectation de ${nameOf(volunteer)} n'a pas pu être enregistrée${describeError(persistError)}.`,
+          `Could not save the assignment of ${nameOf(volunteer)}${describeError(persistError)}.`,
+        ),
+      });
       return false;
     }
   }
@@ -197,7 +207,7 @@ export function VolunteerAssignmentsPage({
     if (!patch) return;
     setStatus(null);
     if (await persist(volunteer, patch)) {
-      setStatus({ tone: "info", text: `${fullName(volunteer)} est affecté(e) à ${teamName}.` });
+      setStatus({ tone: "info", text: tr(`${nameOf(volunteer)} est affecté(e) à ${teamName}.`, `${nameOf(volunteer)} assigned to ${teamName}.`) });
     }
   }
 
@@ -219,15 +229,28 @@ export function VolunteerAssignmentsPage({
         },
         { teams: syncVolunteerAssignmentsToTeamConfiguration, profile: syncVolunteerAssignmentToUserProfile },
       );
-      setStatus({ tone: "info", text: `${[user.firstName, user.lastName].filter(Boolean).join(" ") || user.email} est ajouté(e) à ${teamName} (fiche créée, aucun e-mail envoyé).` });
+      const userName = [user.firstName, user.lastName].filter(Boolean).join(" ") || user.email;
+      setStatus({
+        tone: "info",
+        text: tr(
+          `${userName} est ajouté(e) à ${teamName} (fiche créée, aucun e-mail envoyé).`,
+          `${userName} added to ${teamName} (record created, no e-mail sent).`,
+        ),
+      });
     } catch (addError) {
       console.error(addError);
       setStatus({
         tone: "error",
         text:
           addError.message === "already-applied"
-            ? "Cette personne a déjà une fiche bénévole cette année : cherchez-la par son nom."
-            : `L'ajout à ${teamName} n'a pas pu être enregistré${describeError(addError)}.`,
+            ? tr(
+                "Cette personne a déjà une fiche bénévole cette année : cherchez-la par son nom.",
+                "This person already has a volunteer record this year: search for them by name.",
+              )
+            : tr(
+                `L'ajout à ${teamName} n'a pas pu être enregistré${describeError(addError)}.`,
+                `Could not save the addition to ${teamName}${describeError(addError)}.`,
+              ),
       });
     }
   }
@@ -239,8 +262,11 @@ export function VolunteerAssignmentsPage({
     // informée de cette équipe, on le rappelle avant et après.
     const informed = wasInformedOfTeam(volunteer, teamName);
     const question = informed
-      ? `${fullName(volunteer)} a déjà reçu l'e-mail d'affectation pour ${teamName}.\n\nLe retrait n'envoie aucun e-mail : il faudra la/le prévenir vous-même.\n\nRetirer quand même ?`
-      : `Retirer ${fullName(volunteer)} de ${teamName} ?`;
+      ? tr(
+          `${nameOf(volunteer)} a déjà reçu l'e-mail d'affectation pour ${teamName}.\n\nLe retrait n'envoie aucun e-mail : il faudra la/le prévenir vous-même.\n\nRetirer quand même ?`,
+          `${nameOf(volunteer)} has already received the assignment e-mail for ${teamName}.\n\nRemoving sends no e-mail: you will need to tell them yourself.\n\nRemove anyway?`,
+        )
+      : tr(`Retirer ${nameOf(volunteer)} de ${teamName} ?`, `Remove ${nameOf(volunteer)} from ${teamName}?`);
     if (!window.confirm(question)) return;
     setStatus(null);
     const lastTeam = patch.assignedRoles.length === 0;
@@ -249,11 +275,19 @@ export function VolunteerAssignmentsPage({
       : "";
     if (await persist(volunteer, patch, alertReason)) {
       const base = lastTeam
-        ? `${fullName(volunteer)} est retiré(e) de ${teamName} et revient dans « À affecter ».`
-        : `${fullName(volunteer)} est retiré(e) de ${teamName}.`;
+        ? tr(
+            `${nameOf(volunteer)} est retiré(e) de ${teamName} et revient dans « À affecter ».`,
+            `${nameOf(volunteer)} removed from ${teamName} and back in "To assign".`,
+          )
+        : tr(`${nameOf(volunteer)} est retiré(e) de ${teamName}.`, `${nameOf(volunteer)} removed from ${teamName}.`);
       setStatus({
         tone: informed ? "warn" : "info",
-        text: informed ? `${base} Elle/il avait déjà été informé(e) : prévenez-la/le du changement.` : base,
+        text: informed
+          ? tr(
+              `${base} Elle/il avait déjà été informé(e) : prévenez-la/le du changement.`,
+              `${base} They had already been informed: let them know about the change.`,
+            )
+          : base,
       });
     }
   }
@@ -265,7 +299,15 @@ export function VolunteerAssignmentsPage({
 
   async function sendAssignmentMails() {
     if (!toInform.length) return;
-    if (!window.confirm(`Envoyer l'e-mail d'affectation à ${toInform.length} bénévole(s) ?`)) return;
+    if (
+      !window.confirm(
+        tr(
+          `Envoyer l'e-mail d'affectation à ${toInform.length} bénévole(s) ?`,
+          `Send the assignment e-mail to ${toInform.length} volunteer(s)?`,
+        ),
+      )
+    )
+      return;
     setSending(true);
     setStatus(null);
     const failures = [];
@@ -297,19 +339,31 @@ export function VolunteerAssignmentsPage({
             lastMailSentAt: serverTimestamp(),
           });
           if (ok) sent += 1;
-          else failures.push(fullName(volunteer));
+          else failures.push(nameOf(volunteer));
         } catch (mailError) {
-          failures.push(`${fullName(volunteer)}${describeError(mailError)}`);
+          failures.push(`${nameOf(volunteer)}${describeError(mailError)}`);
         }
       }
     } catch (moduleError) {
-      failures.push(`module e-mail${describeError(moduleError)}`);
+      failures.push(`${tr("module e-mail", "e-mail module")}${describeError(moduleError)}`);
     }
     setSending(false);
     setStatus(
       failures.length
-        ? { tone: "error", text: `${sent} e-mail(s) envoyé(s), ${failures.length} échec(s) : ${failures.join(", ")}.` }
-        : { tone: "info", text: `${sent} e-mail(s) d'affectation envoyé(s). Ces bénévoles passent à « Informé ».` },
+        ? {
+            tone: "error",
+            text: tr(
+              `${sent} e-mail(s) envoyé(s), ${failures.length} échec(s) : ${failures.join(", ")}.`,
+              `${sent} e-mail(s) sent, ${failures.length} failed: ${failures.join(", ")}.`,
+            ),
+          }
+        : {
+            tone: "info",
+            text: tr(
+              `${sent} e-mail(s) d'affectation envoyé(s). Ces bénévoles passent à « Informé ».`,
+              `${sent} assignment e-mail(s) sent. These volunteers are now "Informed".`,
+            ),
+          },
     );
   }
 
@@ -336,18 +390,18 @@ export function VolunteerAssignmentsPage({
     };
   }
 
-  if (loading) return <p className="assign-empty">Chargement des bénévoles…</p>;
-  if (error) return <p className="assign-status assign-status--error">Impossible de charger les candidatures.</p>;
+  if (loading) return <p className="assign-empty">{tr("Chargement des bénévoles…", "Loading volunteers…")}</p>;
+  if (error) return <p className="assign-status assign-status--error">{tr("Impossible de charger les candidatures.", "Could not load the applications.")}</p>;
 
   return (
     <div className="assign">
       <div className="assign-bar">
-        <span className="assign-kpi"><b>{totals.needed}</b> places</span>
-        <span className="assign-kpi"><b>{totals.placed}</b> affectés</span>
-        <span className="assign-kpi assign-kpi--warn"><b>{totals.missing}</b> manquants</span>
-        <span className="assign-kpi assign-kpi--amber"><b>{toInform.length}</b> à informer</span>
+        <span className="assign-kpi"><b>{totals.needed}</b> {tr("places", "places")}</span>
+        <span className="assign-kpi"><b>{totals.placed}</b> {tr("affectés", "assigned")}</span>
+        <span className="assign-kpi assign-kpi--warn"><b>{totals.missing}</b> {tr("manquants", "missing")}</span>
+        <span className="assign-kpi assign-kpi--amber"><b>{toInform.length}</b> {tr("à informer", "to inform")}</span>
         <button className="button button--secondary assign-bar__lead" type="button" onClick={() => setLeadPanelOpen((open) => !open)}>
-          + Personne sans candidature
+          {tr("+ Personne sans candidature", "+ Person without application")}
         </button>
         <button
           className="button button--primary assign-bar__send"
@@ -355,7 +409,9 @@ export function VolunteerAssignmentsPage({
           type="button"
           onClick={sendAssignmentMails}
         >
-          {sending ? "Envoi…" : `Envoyer les e-mails d'affectation (${toInform.length})`}
+          {sending
+            ? tr("Envoi…", "Sending…")
+            : tr(`Envoyer les e-mails d'affectation (${toInform.length})`, `Send assignment e-mails (${toInform.length})`)}
         </button>
       </div>
 
@@ -374,43 +430,48 @@ export function VolunteerAssignmentsPage({
 
       <div className="assign-board">
         <aside className="assign-pool">
-          <h3>À affecter <span className="assign-count">{unassignedCount}</span></h3>
+          <h3>{tr("À affecter", "To assign")} <span className="assign-count">{unassignedCount}</span></h3>
           <div className="assign-filters">
-            <input placeholder="Rechercher un nom" type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+            <input placeholder={tr("Rechercher un nom", "Search a name")} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
             <select value={preferenceFilter} onChange={(event) => setPreferenceFilter(event.target.value)}>
-              <option value="">Toutes les préférences</option>
+              <option value="">{tr("Toutes les préférences", "All preferences")}</option>
               {preferenceOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
             <select value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value)}>
-              <option value="">Toutes les langues</option>
+              <option value="">{tr("Toutes les langues", "All languages")}</option>
               {languageOptions.map((option) => <option key={option} value={option}>{option}</option>)}
             </select>
             <label className="assign-check">
               <input checked={sundayOnly} type="checkbox" onChange={(event) => setSundayOnly(event.target.checked)} />
-              Seulement les dispos le dimanche
+              {tr("Seulement les dispos le dimanche", "Only available on Sunday")}
             </label>
           </div>
-          {pool.length ? null : <p className="assign-empty">Personne à affecter avec ces filtres.</p>}
+          {pool.length ? null : <p className="assign-empty">{tr("Personne à affecter avec ces filtres.", "No one to assign with these filters.")}</p>}
           {pool.map((volunteer) => {
             const suggestions = suggestTeams(volunteer, board);
             return (
               <article key={volunteer.id} className="assign-person" draggable onDragStart={(event) => onDragStart(event, volunteer.id)}>
                 <div className="assign-person__name">
-                  <strong>{fullName(volunteer)}</strong>
-                  {isSundayConfirmed(volunteer) ? null : <span className="status-pill status-pill--warn">Pas dispo dimanche</span>}
+                  <strong>{nameOf(volunteer)}</strong>
+                  {isSundayConfirmed(volunteer) ? null : <span className="status-pill status-pill--warn">{tr("Pas dispo dimanche", "Not available Sunday")}</span>}
                 </div>
                 <p className="assign-person__meta">
-                  {volunteer.languages.join(", ") || "Langues non renseignées"}
-                  {volunteer.missionPreferences.length ? ` · préfère ${volunteer.missionPreferences.join(", ")}` : ""}
+                  {volunteer.languages.join(", ") || tr("Langues non renseignées", "Languages not given")}
+                  {volunteer.missionPreferences.length ? ` · ${tr("préfère", "prefers")} ${volunteer.missionPreferences.join(", ")}` : ""}
                 </p>
                 {suggestions.length ? (
                   <div className="assign-suggest">
                     {suggestions.map((suggestion) => (
                       <button
                         key={suggestion.teamName}
-                        aria-label={`Affecter ${fullName(volunteer)} à ${suggestion.teamName}`}
+                        aria-label={tr(`Affecter ${nameOf(volunteer)} à ${suggestion.teamName}`, `Assign ${nameOf(volunteer)} to ${suggestion.teamName}`)}
                         className="assign-chip"
-                        title={[suggestion.prefers ? "préférence" : "", suggestion.speaks ? "langues de l'équipe" : ""].filter(Boolean).join(" + ")}
+                        title={[
+                          suggestion.prefers ? tr("préférence", "preference") : "",
+                          suggestion.speaks ? tr("langues de l'équipe", "team languages") : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" + ")}
                         type="button"
                         onClick={() => addToTeam(volunteer.id, suggestion.teamName)}
                       >
@@ -419,67 +480,85 @@ export function VolunteerAssignmentsPage({
                     ))}
                   </div>
                 ) : null}
-                <select aria-label={`Affecter ${fullName(volunteer)}`} value="" onChange={(event) => addToTeam(volunteer.id, event.target.value)}>
-                  <option value="">Affecter à…</option>
+                <select aria-label={tr(`Affecter ${nameOf(volunteer)}`, `Assign ${nameOf(volunteer)}`)} value="" onChange={(event) => addToTeam(volunteer.id, event.target.value)}>
+                  <option value="">{tr("Affecter à…", "Assign to…")}</option>
                   {board.map((entry) => (
                     <option key={entry.team.id} value={entry.team.roleName}>
-                      {entry.team.roleName} {entry.missing ? `(manque ${entry.missing})` : "(complète)"}
+                      {entry.team.roleName} {entry.missing ? tr(`(manque ${entry.missing})`, `(${entry.missing} missing)`) : tr("(complète)", "(full)")}
                     </option>
                   ))}
                 </select>
               </article>
             );
           })}
-          <p className="assign-note">Glissez un bénévole sur une équipe, ou choisissez-la dans la liste. Un bénévole déjà affecté peut rejoindre une autre équipe depuis sa ligne (« + équipe »).</p>
+          <p className="assign-note">
+            {tr(
+              "Glissez un bénévole sur une équipe, ou choisissez-la dans la liste. Un bénévole déjà affecté peut rejoindre une autre équipe depuis sa ligne (« + équipe »).",
+              "Drag a volunteer onto a team, or pick it from the list. An assigned volunteer can join another team from their row (\"+ team\").",
+            )}
+          </p>
         </aside>
 
         <section className="assign-teams">
           <h3>
-            Équipes <span className="assign-count">{board.length}</span>
+            {tr("Équipes", "Teams")} <span className="assign-count">{board.length}</span>
             <label className="assign-check assign-check--right">
               <input checked={incompleteOnly} type="checkbox" onChange={(event) => setIncompleteOnly(event.target.checked)} />
-              Seulement les équipes incomplètes
+              {tr("Seulement les équipes incomplètes", "Only incomplete teams")}
             </label>
           </h3>
           <div className="assign-grid">
             {visibleBoard.map((entry) => {
               const { team } = entry;
               const memberRoles = getAvailableTeamRoles(team);
-              const info = [team.shiftTime && `Horaire ${team.shiftTime}`, team.briefingTime && `briefing ${team.briefingTime}`, team.requiredLanguages.length && team.requiredLanguages.join(", ")]
+              const info = [
+                team.shiftTime && tr(`Horaire ${team.shiftTime}`, `Shift ${team.shiftTime}`),
+                team.briefingTime && `briefing ${team.briefingTime}`,
+                team.requiredLanguages.length && team.requiredLanguages.join(", "),
+              ]
                 .filter(Boolean)
                 .join(" · ");
               return (
                 <article key={team.id} className={`assign-team${dropTeam === team.roleName ? " assign-team--drop" : ""}`} {...teamDropProps(team.roleName)}>
                   <div className="assign-team__head">
                     <strong>{team.roleName}</strong>
-                    {entry.missingLead ? <span className="status-pill status-pill--danger">Chef manquant</span> : null}
+                    {entry.missingLead ? <span className="status-pill status-pill--danger">{tr("Chef manquant", "No team lead")}</span> : null}
                     <span className={`assign-team__need${entry.missing ? " assign-team__need--miss" : " assign-team__need--full"}`}>
-                      {entry.placed}/{entry.needed}{entry.missing ? ` · manque ${entry.missing}` : ""}
+                      {entry.placed}/{entry.needed}{entry.missing ? tr(` · manque ${entry.missing}`, ` · ${entry.missing} missing`) : ""}
                     </span>
                   </div>
                   <div className="assign-gauge"><i style={{ width: `${entry.needed ? Math.min(100, (entry.placed / entry.needed) * 100) : 100}%` }} /></div>
                   {info ? <p className="assign-team__info">{info}</p> : null}
-                  {entry.members.length ? null : <p className="assign-empty">Personne pour l'instant.</p>}
+                  {entry.members.length ? null : <p className="assign-empty">{tr("Personne pour l'instant.", "No one yet.")}</p>}
                   {entry.members.map(({ volunteer, memberRole }) => {
                     const otherTeams = getAssignedTeams(volunteer).filter((name) => name !== team.roleName);
                     const addableTeams = board.filter((other) => !getAssignedTeams(volunteer).includes(other.team.roleName));
                     return (
                       <div key={volunteer.id} className="assign-member">
                         <span className="assign-member__name">
-                          {fullName(volunteer)}
-                          {otherTeams.length ? <small>aussi {otherTeams.join(", ")}</small> : null}
+                          {nameOf(volunteer)}
+                          {otherTeams.length ? <small>{tr("aussi", "also")} {otherTeams.join(", ")}</small> : null}
                         </span>
-                        <select aria-label={`Fonction de ${fullName(volunteer)}`} value={memberRole} onChange={(event) => changeMemberRole(volunteer, team.roleName, event.target.value)}>
+                        <select aria-label={tr(`Fonction de ${nameOf(volunteer)}`, `Role of ${nameOf(volunteer)}`)} value={memberRole} onChange={(event) => changeMemberRole(volunteer, team.roleName, event.target.value)}>
                           {[...new Set([...memberRoles, memberRole])].map((role) => <option key={role} value={role}>{role}</option>)}
                         </select>
                         <span className={`status-pill ${volunteer.teamEmailSent ? "status-pill--ok" : "status-pill--warn"}`}>
-                          {volunteer.teamEmailSent ? "Informé" : "À informer"}
+                          {volunteer.teamEmailSent ? tr("Informé", "Informed") : tr("À informer", "To inform")}
                         </span>
-                        <select aria-label={`Autre équipe pour ${fullName(volunteer)}`} className="assign-member__more" value="" onChange={(event) => addToTeam(volunteer.id, event.target.value)}>
-                          <option value="">+ équipe</option>
+                        <select
+                          aria-label={tr(`Autre équipe pour ${nameOf(volunteer)}`, `Another team for ${nameOf(volunteer)}`)}
+                          className="assign-member__more"
+                          value=""
+                          onChange={(event) => addToTeam(volunteer.id, event.target.value)}
+                        >
+                          <option value="">{tr("+ équipe", "+ team")}</option>
                           {addableTeams.map((other) => <option key={other.team.id} value={other.team.roleName}>{other.team.roleName}</option>)}
                         </select>
-                        <button aria-label={`Retirer ${fullName(volunteer)} de ${team.roleName}`} className="assign-member__remove" title="Retirer de l'équipe" type="button" onClick={() => removeFromTeam(volunteer, team.roleName)}>
+                        <button
+                          aria-label={tr(`Retirer ${nameOf(volunteer)} de ${team.roleName}`, `Remove ${nameOf(volunteer)} from ${team.roleName}`)}
+                          className="assign-member__remove"
+                          title={tr("Retirer de l'équipe", "Remove from team")}
+                          type="button" onClick={() => removeFromTeam(volunteer, team.roleName)}>
                           ×
                         </button>
                       </div>
