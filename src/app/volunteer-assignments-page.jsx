@@ -14,6 +14,7 @@ import { LEAD_ROLE, MEMBER_ROLE, createDirectMember } from "./direct-assignment"
 import { TeamAddPicker } from "./team-add-picker";
 import { useTr } from "./use-tr";
 import { rolesLinkedToTeam } from "./team-linked-roles";
+import { isOffMeetingDayTeam } from "./off-meeting-day";
 import "./teams-workspace.css";
 import {
   REPLACEMENT_ROLE,
@@ -138,7 +139,9 @@ export function VolunteerAssignmentsPage({
   const toInform = useMemo(() => activeVolunteers.filter(needsInforming), [activeVolunteers]);
   const totals = useMemo(
     () =>
-      board.reduce(
+      board
+        .filter((entry) => !entry.team.offMeetingDay)
+        .reduce(
         (sum, entry) => ({
           needed: sum.needed + entry.needed,
           placed: sum.placed + Math.min(entry.placed, entry.needed || entry.placed),
@@ -362,14 +365,16 @@ export function VolunteerAssignmentsPage({
           const teamsOfVolunteer = getAssignedTeams(volunteer);
           const [primaryTeam, ...otherTeams] = teamsOfVolunteer;
           const primaryRole = getMemberRole(volunteer, primaryTeam);
+          // Équipe hors jour J : dit dans l'e-mail (pas le dimanche du meeting).
+          const mailName = (name) => (isOffMeetingDayTeam(name, teams) ? `${name} (hors jour J / not on meeting day)` : name);
           if (volunteer.email) {
             await enqueueTransactionalMail(
               buildVolunteerRoleAssignmentMail({
                 email: volunteer.email,
                 firstName: volunteer.firstName,
-                assignedRole: primaryTeam,
+                assignedRole: mailName(primaryTeam),
                 teamRole: primaryRole,
-                otherTeams: otherTeams.map((name) => ({ name, role: getMemberRole(volunteer, name) })),
+                otherTeams: otherTeams.map((name) => ({ name: mailName(name), role: getMemberRole(volunteer, name) })),
               }),
             );
           }
@@ -587,7 +592,10 @@ export function VolunteerAssignmentsPage({
                     onClick={() => selectTeam(item.team.id)}
                     {...teamDropProps(item.team.roleName)}
                   >
-                    <span className="tw-tl__name">{item.team.roleName}</span>
+                    <span className="tw-tl__name">
+                      {item.team.roleName}
+                      {item.team.offMeetingDay ? <span className="tw-offday">{tr("Hors jour J", "Not meeting day")}</span> : null}
+                    </span>
                     <span className={`tw-tl__fill${item.missing ? " is-miss" : " is-ok"}`}>
                       {item.placed}/{item.needed}
                       {replacements ? <small> +{replacements} {tr("rempl.", "sub.")}</small> : null}
@@ -623,6 +631,11 @@ export function VolunteerAssignmentsPage({
               <div className="tw-th__top">
                 <h2>{team.roleName}</h2>
                 {entry.missingLead ? <span className="tw-pill tw-pill--red">{tr("Chef manquant", "No team lead")}</span> : null}
+                {team.offMeetingDay ? (
+                  <span className="tw-pill tw-pill--violet" title={tr("Pas compté le dimanche, pas dans les présences du jour J, badge bénévole à part (sans jour).", "Not counted on Sunday, not in meeting-day check-in, separate volunteer badge (no day).")}>
+                    {tr("Hors jour J", "Not meeting day")}
+                  </span>
+                ) : null}
                 {linkedRoles.length ? (
                   <span className="tw-pill tw-pill--blue">
                     {tr("Rôle lié", "Linked role")} : {linkedRoles.map((role) => ROLE_LABELS[role] || role).join(", ")}
@@ -850,6 +863,7 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
     requiredLanguages: team.requiredLanguages,
     subRoles: team.subRoles.join(", "),
     teamInfo: team.teamInfo,
+    offMeetingDay: Boolean(team.offMeetingDay),
   }));
   const set = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
   const languageLabels = {
@@ -871,6 +885,7 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
       requiredLanguages: draft.requiredLanguages,
       subRoles: [...new Set(draft.subRoles.split(",").map((value) => value.trim()).filter(Boolean))],
       teamInfo: draft.teamInfo,
+      offMeetingDay: draft.offMeetingDay,
     });
   }
 
@@ -906,6 +921,16 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
             ))}
           </div>
         </div>
+        <label className="tw-set__full tw-set__offday">
+          <input checked={draft.offMeetingDay} type="checkbox" onChange={(event) => setDraft({ ...draft, offMeetingDay: event.target.checked })} />
+          <span>
+            <strong>{tr("Hors jour J", "Not on meeting day")}</strong>
+            {tr(
+              " — l'équipe ne travaille pas le dimanche (ex. navettes ven.–lun.) : pas comptée dans les places du dimanche ni dans les présences du jour J, badge bénévole à part, sans jour.",
+              " — the team does not work on Sunday (e.g. Fri–Mon shuttles): not counted in Sunday places or meeting-day check-in, separate volunteer badge, no day.",
+            )}
+          </span>
+        </label>
         <label className="tw-set__full">
           {tr("Sous-rôles (séparés par des virgules, repère seulement)", "Sub-roles (comma-separated, for reference only)")}
           <input value={draft.subRoles} onChange={set("subRoles")} />
@@ -916,15 +941,12 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
         </label>
       </div>
       <div className="tw-set__actions">
-        <button
-          className="tw-btn tw-btn--sm tw-btn--ghost-red"
-          disabled={saving || memberCount > 0}
-          title={memberCount > 0 ? tr("Retirez d'abord les membres de l'équipe.", "Remove the team's members first.") : ""}
-          type="button"
-          onClick={onDelete}
-        >
-          {tr("Supprimer l'équipe", "Delete team")}
-        </button>
+        {/* Suppression seulement pour une équipe vide. */}
+        {memberCount > 0 ? null : (
+          <button className="tw-btn tw-btn--sm tw-btn--ghost-red" disabled={saving} type="button" onClick={onDelete}>
+            {tr("Supprimer l'équipe", "Delete team")}
+          </button>
+        )}
         <span className="tw-grow" />
         <button className="tw-btn tw-btn--sm" disabled={saving} type="button" onClick={onCancel}>{tr("Annuler", "Cancel")}</button>
         <button className="tw-btn tw-btn--sm tw-btn--pri" disabled={saving} type="submit">{saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}</button>

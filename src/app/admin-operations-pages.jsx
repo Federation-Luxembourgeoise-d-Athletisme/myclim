@@ -29,6 +29,7 @@ import {
 import {
   buildAccreditationUsers,
 } from "./accreditation-helpers";
+import { splitTeamsByMeetingDay } from "./off-meeting-day";
 import {
   buildParticipationCertificateMarkup,
   formatTimeForDisplay,
@@ -1847,7 +1848,16 @@ function PresencePage(props) {
     return () => unsubscribers.forEach((unsubscribe) => unsubscribe());
   }, [canManageAllTeams, leadMemberIdsKey]);
 
-  const allVolunteers = useMemo(() => buildAccreditationUsers(users, teamAssignments), [buildAccreditationUsers, teamAssignments, users]);
+  // Présences du jour J : sans les équipes hors jour J (Athlete shuttle…).
+  const meetingDayRoles = useMemo(() => roles.filter((role) => !role.offMeetingDay), [roles]);
+  const allVolunteers = useMemo(
+    () =>
+      buildAccreditationUsers(users, teamAssignments).filter((volunteer) => {
+        const teams = volunteer.assignedRoles || [];
+        return !teams.length || splitTeamsByMeetingDay(teams, roles).meetingDay.length > 0;
+      }),
+    [buildAccreditationUsers, roles, teamAssignments, users],
+  );
   const myAssignments = useMemo(
     () =>
       teamAssignments.filter((member) =>
@@ -1873,11 +1883,11 @@ function PresencePage(props) {
     [myLeadAssignments, roles, userIdentitySet],
   );
   const availableRoles = useMemo(() => {
-    if (canManageAllTeams) return roles;
+    if (canManageAllTeams) return meetingDayRoles;
 
     const visibleRoleIds = new Set([...myLeadAssignments.map((assignment) => assignment.assignedRoleId), ...myLeadRoleIds]);
-    return roles.filter((role) => visibleRoleIds.has(role.id));
-  }, [canManageAllTeams, myLeadAssignments, myLeadRoleIds, roles]);
+    return meetingDayRoles.filter((role) => visibleRoleIds.has(role.id));
+  }, [canManageAllTeams, meetingDayRoles, myLeadAssignments, myLeadRoleIds]);
 
   const effectiveSelectedRoleId = availableRoles.some((role) => role.id === selectedRoleId)
     ? selectedRoleId
@@ -1900,7 +1910,10 @@ function PresencePage(props) {
     () =>
       visibleVolunteers.map((volunteer) => {
         const assignments = teamAssignments.filter((assignment) => assignment.id === volunteer.id);
-        const teamNames = normalizeSubRoles(assignments.map((assignment) => assignment.assignedRole).filter(Boolean));
+        const teamNames = splitTeamsByMeetingDay(
+          normalizeSubRoles(assignments.map((assignment) => assignment.assignedRole).filter(Boolean)),
+          roles,
+        ).meetingDay;
         const scopedAssignments = selectedRole
           ? assignments.filter((assignment) => assignment.assignedRoleId === selectedRole.id)
           : assignments;
@@ -1915,7 +1928,7 @@ function PresencePage(props) {
           primaryTeam: teamNames[0] || volunteer.assignedRole || "En attente",
         };
       }),
-    [normalizePresenceRecord, selectedRole, teamAssignments, visibleVolunteers],
+    [normalizePresenceRecord, roles, selectedRole, teamAssignments, visibleVolunteers],
   );
 
   const normalizedSearch = normalizeSearchValue(search);

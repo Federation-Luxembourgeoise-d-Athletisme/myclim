@@ -45,6 +45,8 @@ function normalizeTeamRoleConfig(role, index = 0) {
     ),
     documents: Array.isArray(role?.documents) ? role.documents : [],
     subRoles: normalizeSubRoles(role?.subRoles),
+    // Hors jour J (off-meeting-day.js) : pas le dimanche, badge à part.
+    offMeetingDay: Boolean(role?.offMeetingDay),
   };
 }
 
