@@ -1,12 +1,15 @@
 // Panneau « Personne sans candidature » (Affectations) : la création est
 // dans direct-assignment.js.
 import { useEffect, useState } from "react";
+import { useTr } from "./use-tr";
 import { searchUserAccounts } from "./organisation-hooks";
 import { LEAD_ROLE, MEMBER_ROLE, createDirectMember, findActiveUserByEmail } from "./direct-assignment";
 
 const EMPTY = { firstName: "", lastName: "", email: "", teamName: "", memberRole: LEAD_ROLE };
 
-function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile, onClose }) {
+// canInvite : admin ou gestionnaire — envoie le lien d'activation (rôles bénévoles seulement).
+function DirectTeamLeadPanel({ teams, editionId, canInvite, syncTeams, syncProfile, onClose }) {
+  const tr = useTr();
   const [form, setForm] = useState(EMPTY);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
@@ -57,32 +60,39 @@ function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile
   async function submit(event) {
     event.preventDefault();
     if (!form.firstName.trim() || !form.lastName.trim() || !form.email.trim() || !form.teamName) {
-      setResult({ tone: "error", text: "Prénom, nom, e-mail et équipe sont nécessaires." });
+      setResult({ tone: "error", text: tr("Prénom, nom, e-mail et équipe sont nécessaires.", "First name, last name, e-mail and team are required.") });
       return;
     }
     setBusy(true);
     setResult(null);
     try {
       const outcome = await createDirectMember(
-        { ...form, editionId, canInvite: isAdmin },
+        { ...form, editionId, canInvite },
         { teams: syncTeams, profile: syncProfile },
       );
       const who = `${form.firstName.trim()} ${form.lastName.trim()}`;
+      const isLead = form.memberRole === LEAD_ROLE;
+      const asFr = `${isLead ? "chef d'équipe" : "bénévole"} de ${form.teamName}`;
+      const asEn = `${isLead ? "team lead" : "volunteer"} in ${form.teamName}`;
+      const mail = form.email.trim().toLowerCase();
       if (outcome.linked) {
         setResult({
           tone: "success",
-          text: `${who} : ${form.memberRole.toLowerCase()} de ${form.teamName} (compte existant, aucun e-mail envoyé).${form.memberRole === LEAD_ROLE ? " « Mon équipe » est disponible à sa prochaine connexion." : ""}`,
+          text: tr(
+            `${who} : ${asFr} (compte existant, aucun e-mail envoyé).${isLead ? " « Mon équipe » est disponible à sa prochaine connexion." : ""}`,
+            `${who}: ${asEn} (existing account, no e-mail sent).${isLead ? " “My team” is available at their next login." : ""}`,
+          ),
         });
       } else if (outcome.invited) {
         setResult({
           tone: outcome.mailSent ? "success" : "warning",
           text: outcome.mailSent
-            ? `${who} : ${form.memberRole.toLowerCase()} de ${form.teamName}. Lien d'activation envoyé à ${form.email.trim().toLowerCase()} (valable 7 jours).`
-              : `${who} : ${form.memberRole.toLowerCase()} de ${form.teamName}, mais l'e-mail n'est pas parti : partagez ce lien.`,
+            ? tr(`${who} : ${asFr}. Lien d'activation envoyé à ${mail} (valable 7 jours).`, `${who}: ${asEn}. Activation link sent to ${mail} (valid 7 days).`)
+            : tr(`${who} : ${asFr}, mais l'e-mail n'est pas parti : partagez ce lien.`, `${who}: ${asEn}, but the e-mail did not go out: share this link.`),
           link: outcome.activationUrl,
         });
       } else {
-        setResult({ tone: "warning", text: `${who} : ${form.memberRole.toLowerCase()} de ${form.teamName}. Un admin doit lui envoyer le lien d'activation (Utilisateurs & rôles › Inviter).` });
+        setResult({ tone: "warning", text: tr(`${who} : ${asFr}. Un admin doit lui envoyer le lien d'activation (Utilisateurs & rôles › Inviter).`, `${who}: ${asEn}. An admin must send the activation link (Users & roles › Invite).`) });
       }
       setForm(EMPTY);
     } catch (createError) {
@@ -91,8 +101,8 @@ function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile
         tone: "error",
         text:
           createError.message === "already-applied"
-            ? "Cette personne a déjà une fiche bénévole cette année : ajoutez-la depuis la carte de l'équipe ci-dessous."
-            : "La fiche n'a pas pu être créée. Réessayez dans un instant.",
+            ? tr("Cette personne a déjà une fiche bénévole cette année : ajoutez-la depuis la carte de l'équipe ci-dessous.", "This person already has a volunteer file this year: add them from the team card below.")
+            : tr("La fiche n'a pas pu être créée. Réessayez dans un instant.", "The file could not be created. Try again in a moment."),
       });
     } finally {
       setBusy(false);
@@ -102,16 +112,16 @@ function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile
   return (
     <form className="assign-lead" onSubmit={submit}>
       <div className="assign-lead__head">
-        <strong>Personne sans candidature</strong>
-        <span>Sa fiche bénévole est créée déjà affectée : pas de formulaire à remplir.</span>
-        <button aria-label="Fermer" className="assign-lead__close" type="button" onClick={onClose}>
+        <strong>{tr("Personne sans candidature", "Person without application")}</strong>
+        <span>{tr("Sa fiche bénévole est créée déjà affectée : pas de formulaire à remplir.", "Their volunteer file is created already assigned: no form to fill in.")}</span>
+        <button aria-label={tr("Fermer", "Close")} className="assign-lead__close" type="button" onClick={onClose}>
           ✕
         </button>
       </div>
       <div className="assign-lead__search">
         <input
-          aria-label="Chercher un compte existant"
-          placeholder="Déjà un compte MyCLIM ? Cherchez son nom ou son e-mail…"
+          aria-label={tr("Chercher un compte existant", "Search an existing account")}
+          placeholder={tr("Déjà un compte MyCLIM ? Cherchez son nom ou son e-mail…", "Already a MyCLIM account? Search their name or e-mail…")}
           value={search}
           onChange={(event) => {
             setSearch(event.target.value);
@@ -132,15 +142,15 @@ function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile
         ) : null}
       </div>
       <div className="assign-lead__fields">
-        <input aria-label="Prénom" placeholder="Prénom" value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} />
-        <input aria-label="Nom" placeholder="Nom" value={form.lastName} onChange={(event) => setForm({ ...form, lastName: event.target.value })} />
+        <input aria-label={tr("Prénom", "First name")} placeholder={tr("Prénom", "First name")} value={form.firstName} onChange={(event) => setForm({ ...form, firstName: event.target.value })} />
+        <input aria-label={tr("Nom", "Last name")} placeholder={tr("Nom", "Last name")} value={form.lastName} onChange={(event) => setForm({ ...form, lastName: event.target.value })} />
         <input aria-label="E-mail" placeholder="E-mail" type="email" value={form.email} onChange={(event) => setForm({ ...form, email: event.target.value })} />
-        <select aria-label="Fonction" value={form.memberRole} onChange={(event) => setForm({ ...form, memberRole: event.target.value })}>
-          <option value={LEAD_ROLE}>Chef d'équipe</option>
-          <option value={MEMBER_ROLE}>Bénévole</option>
+        <select aria-label={tr("Fonction", "Function")} value={form.memberRole} onChange={(event) => setForm({ ...form, memberRole: event.target.value })}>
+          <option value={LEAD_ROLE}>{tr("Chef d'équipe", "Team lead")}</option>
+          <option value={MEMBER_ROLE}>{tr("Bénévole", "Volunteer")}</option>
         </select>
-        <select aria-label="Équipe" value={form.teamName} onChange={(event) => setForm({ ...form, teamName: event.target.value })}>
-          <option value="">Équipe…</option>
+        <select aria-label={tr("Équipe", "Team")} value={form.teamName} onChange={(event) => setForm({ ...form, teamName: event.target.value })}>
+          <option value="">{tr("Équipe…", "Team…")}</option>
           {teams.map((team) => (
             <option key={team.id} value={team.roleName}>
               {team.roleName}
@@ -148,16 +158,27 @@ function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile
           ))}
         </select>
         <button className="button button--primary" disabled={busy || checking} type="submit">
-          {busy ? "Enregistrement…" : existingUser ? (form.memberRole === LEAD_ROLE ? "Nommer chef d'équipe" : "Affecter") : isAdmin ? "Créer et envoyer le lien" : "Créer la fiche"}
+          {busy
+            ? tr("Enregistrement…", "Saving…")
+            : existingUser
+              ? form.memberRole === LEAD_ROLE
+                ? tr("Nommer chef d'équipe", "Make team lead")
+                : tr("Affecter", "Assign")
+              : canInvite
+                ? tr("Créer et envoyer le lien", "Create and send link")
+                : tr("Créer la fiche", "Create file")}
         </button>
       </div>
       {typedEmail && !checking ? (
         <p className="assign-lead__hint">
           {existingUser
-            ? `Compte existant (${[existingUser.firstName, existingUser.lastName].filter(Boolean).join(" ") || existingUser.email}) : la personne est affectée directement, sans lien ni e-mail.`
-            : isAdmin
-              ? "Pas encore de compte avec cet e-mail : un lien d'activation lui sera envoyé."
-              : "Pas encore de compte avec cet e-mail : un admin devra lui envoyer le lien d'activation."}
+            ? tr(
+                `Compte existant (${[existingUser.firstName, existingUser.lastName].filter(Boolean).join(" ") || existingUser.email}) : la personne est affectée directement, sans lien ni e-mail.`,
+                `Existing account (${[existingUser.firstName, existingUser.lastName].filter(Boolean).join(" ") || existingUser.email}): the person is assigned directly, no link or e-mail.`,
+              )
+            : canInvite
+              ? tr("Pas encore de compte avec cet e-mail : un lien d'activation lui sera envoyé.", "No account with this e-mail yet: an activation link will be sent.")
+              : tr("Pas encore de compte avec cet e-mail : un admin devra lui envoyer le lien d'activation.", "No account with this e-mail yet: an admin will need to send the activation link.")}
         </p>
       ) : null}
       {result ? (
@@ -168,7 +189,7 @@ function DirectTeamLeadPanel({ teams, editionId, isAdmin, syncTeams, syncProfile
               {" "}
               <code className="assign-lead__link">{result.link}</code>{" "}
               <button className="button button--secondary" type="button" onClick={() => navigator.clipboard?.writeText(result.link)}>
-                Copier
+                {tr("Copier", "Copy")}
               </button>
             </>
           ) : null}

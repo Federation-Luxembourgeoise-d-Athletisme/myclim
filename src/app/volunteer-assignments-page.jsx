@@ -73,6 +73,8 @@ export function VolunteerAssignmentsPage({
   const { applications, loading, error } = useVolunteerApplicationsList(true);
   const { userProfile } = useAuth();
   const isAdmin = getActiveRoles(userProfile).includes("admin");
+  // Admins et gestionnaires envoient le lien d'activation (rôles bénévoles seulement, cf. firestore.rules).
+  const canInvite = isAdmin || getActiveRoles(userProfile).includes("gestionnaire");
   const { activeEditionId } = useActiveEdition(true);
   const [leadPanelOpen, setLeadPanelOpen] = useState(false);
   const [teams, setTeams] = useState(defaultTeamRoles);
@@ -418,7 +420,7 @@ export function VolunteerAssignmentsPage({
       {leadPanelOpen ? (
         <DirectTeamLeadPanel
           editionId={activeEditionId}
-          isAdmin={isAdmin}
+          canInvite={canInvite}
           syncProfile={syncVolunteerAssignmentToUserProfile}
           syncTeams={syncVolunteerAssignmentsToTeamConfiguration}
           teams={teams}

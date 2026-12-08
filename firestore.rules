@@ -673,7 +673,17 @@ service cloud.firestore {
       // Une invitation accorde des rôles : seuls les admins la créent ou la
       // modifient (la page Invitations leur est réservée). La personne invitée
       // peut seulement la marquer acceptée, sans toucher aux rôles.
-      allow create: if isAdmin() && request.resource.data.token == invitationId;
+      // Gestionnaires (Margot, 08/12/2026) : depuis Affectations › « + Personne
+      // sans candidature », mais seulement des rôles bénévoles (bénévole, chef
+      // d'équipe, kiné) — jamais admin, gestionnaire ou budget.
+      allow create: if request.resource.data.token == invitationId &&
+        (isAdmin() ||
+         (isAdminOrManager() &&
+          request.resource.data.roles is list &&
+          request.resource.data.roles.size() > 0 &&
+          request.resource.data.roles.hasOnly(["benevole", "chef_equipe", "kine"]) &&
+          request.resource.data.status == "pending" &&
+          request.resource.data.expiresAt < request.time + duration.value(8, "d")));
       allow delete: if isAdmin();
       allow update: if isAdmin() ||
         (isSignedIn() &&
