@@ -706,7 +706,6 @@ export function VolunteerAssignmentsPage({
               )}
               {entry.members.map(({ volunteer, memberRole }) => {
                 const otherTeams = getAssignedTeams(volunteer).filter((name) => !sameName(name, team.roleName));
-                const addableTeams = board.filter((other) => !getAssignedTeams(volunteer).some((name) => sameName(name, other.team.roleName)));
                 return (
                   <div key={volunteer.id} className="tw-row">
                     <span className="tw-row__name">
@@ -729,15 +728,8 @@ export function VolunteerAssignmentsPage({
                       )}
                     </span>
                     <span className="tw-row__others">
-                      {otherTeams.length ? <small>{otherTeams.join(", ")}</small> : null}
-                      <select
-                        aria-label={tr(`Autre équipe pour ${nameOf(volunteer)}`, `Another team for ${nameOf(volunteer)}`)}
-                        value=""
-                        onChange={(event) => addToTeam(volunteer.id, event.target.value)}
-                      >
-                        <option value="">{tr("Aussi dans une autre équipe…", "Also in another team…")}</option>
-                        {addableTeams.map((other) => <option key={other.team.id} value={other.team.roleName}>{other.team.roleName}</option>)}
-                      </select>
+                      {/* Ajouter à une autre équipe : depuis cette équipe-là (« Ajouter quelqu'un ») ou depuis la fiche (Candidatures), pas d'ici. */}
+                      {otherTeams.length ? <small>{tr("Aussi", "Also")} : {otherTeams.join(", ")}</small> : null}
                     </span>
                     <button
                       aria-label={tr(`Retirer ${nameOf(volunteer)} de ${team.roleName}`, `Remove ${nameOf(volunteer)} from ${team.roleName}`)}

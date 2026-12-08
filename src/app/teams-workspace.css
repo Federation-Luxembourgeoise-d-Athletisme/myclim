@@ -130,6 +130,7 @@
   .tw-row > span:nth-child(3) { grid-column: 2; grid-row: 2; justify-self: end; }
   .tw-row__others { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; }
   .tw-row__others small { flex: 1; }
+  .tw-row__others:empty { display: none; }
   .tw .tw-row__others select { width: auto; margin-left: auto; }
 }
 
