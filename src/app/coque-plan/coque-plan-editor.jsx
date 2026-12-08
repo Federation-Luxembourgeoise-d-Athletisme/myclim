@@ -357,6 +357,12 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
                 changeIcons((list) => list.filter((icon) => icon.id !== id));
                 change((list) => list.map((el) => (el.icon === key ? { ...el, icon: "" } : el)));
               }}
+              onDuplicate={() => {
+                // Même texte, légende, couleur, icône, niveau, taille : une seule ligne dans la légende.
+                const id = `${selected.kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
+                change((list) => [...list, { ...selected, id, x: Math.min(98, selected.x + 2), y: Math.min(98, selected.y + 1) }]);
+                setSelectedId(id);
+              }}
               onDelete={() => {
                 if (!window.confirm(tr(`Supprimer « ${selected.label} » du plan ?`, `Delete "${selected.label}" from the map?`))) return;
                 change((list) => list.filter((el) => el.id !== selected.id));
@@ -534,7 +540,7 @@ export function RotationField({ value, onChange }) {
   );
 }
 
-function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon, onDeleteIcon, onDelete, zones = [] }) {
+function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon, onDeleteIcon, onDuplicate, onDelete, zones = [] }) {
   const tr = useTr();
   const short = el.kind === "mark" || el.kind === "area" || el.kind === "line";
   // Aire de la piste : dessin fixe, on choisit seulement sur quels plans elle apparaît
@@ -671,7 +677,17 @@ function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon
           ))}
         </div>
       </div>
-      <button type="button" className="cpe-btn cpe-btn--danger" onClick={onDelete}>{tr("Supprimer cet élément", "Delete this item")}</button>
+      <div className="cpe-actions">
+        <button
+          type="button"
+          className="cpe-btn"
+          title={tr("Une copie juste à côté, avec les mêmes textes : une seule ligne dans la légende.", "A copy right next to it, same texts: one line in the legend.")}
+          onClick={onDuplicate}
+        >
+          {tr("Dupliquer", "Duplicate")}
+        </button>
+        <button type="button" className="cpe-btn cpe-btn--danger" onClick={onDelete}>{tr("Supprimer cet élément", "Delete this item")}</button>
+      </div>
     </>
   );
 }

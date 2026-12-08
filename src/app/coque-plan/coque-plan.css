@@ -413,3 +413,4 @@
 
 /* Taille d'un élément (les trois plans) */
 .cpe-scale input[type=range] { flex: 1; min-width: 0; }
+.cpe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
