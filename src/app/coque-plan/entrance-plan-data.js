@@ -14,16 +14,15 @@ import {
   normalizePlanScale,
 } from "./coque-plan-data";
 import { PLAN_WALLS } from "./coque-plan-walls";
+import { ENTRANCE_ARCHI_PATH, ENTRANCE_DOORS_INNER, ENTRANCE_DOORS_OUTER, ENTRANCE_SAS_PATH } from "./entrance-plan-archi";
 
-// Cadre du zoom (unités du plan) : le hall, le couloir des WC, le bord des tribunes et ~10 m
-// dehors devant les portes (barrières extérieures). Le plan d'architecte s'arrête aux portes
-// (x ≈ 1003) : au-delà, la grille continue mais rien n'est tracé.
-export const ENTRANCE_OUTSIDE_X = 1001;
-export const ENTRANCE_VIEW = { x: 664, y: 568, w: 436, h: 384 };
-// Portes d'entrée relevées sur le plan d'architecte (page 2) : rangée de 6 portes sur la façade
-// courbe, en bas à droite du hall, et une porte seule plus bas.
-const DOOR_ROW = { from: [957, 908], to: [1003, 836], count: 6 };
-const DOOR_SINGLE = { at: [996, 931], width: 9 };
+// Cadre du zoom (unités du plan) : le hall, le couloir des WC, le bord des tribunes, le SAS et
+// ~10 m dehors devant les portes extérieures (barrières). Façade, SAS et tours relevés sur la vue
+// d'ensemble du plan d'architecte (voir entrance-plan-archi.js).
+export const ENTRANCE_VIEW = { x: 664, y: 568, w: 476, h: 384 };
+// Dehors : tout ce qui est au-delà de l'enveloppe (tours, portes extérieures du SAS)
+const ENTRANCE_OUTSIDE_PATH =
+  "M1020 568 L1140 568 L1140 952 L909 952 L909 938 L956.1 912.5 L975.6 926 L988.6 935 L1059.5 819.7 L1057.6 808.7 L1058.3 780.1 L1067.4 767 L1089.5 763 L1103.1 743.4 L1101.2 732.4 L1057.7 711.9 L1031.1 722.4 L1022 736 L1020 602 Z";
 // Échelle approximative du plan retracé (60 m de sprint ≈ 500 unités) : 1 m ≈ 8 unités.
 // Sert à dessiner le mobilier à sa vraie taille et à compter les barrières.
 export const UNITS_PER_M = 8;
@@ -187,35 +186,34 @@ export function entranceBaseSvgInner({ lang = "fr", grid = false } = {}) {
       <path d="M${sx + s5 / 5} ${sy}v1M${sx + (2 * s5) / 5} ${sy}v1M${sx + (3 * s5) / 5} ${sy}v1M${sx + (4 * s5) / 5} ${sy}v1" stroke="#4a5d6c" stroke-width=".6" />
       <text x="${sx + s5 + 3}" y="${sy + 1}">5 m</text>
     </g>`;
-  // Dehors : bande devant les portes, avec une cote de 10 m
-  const ox = ENTRANCE_OUTSIDE_X;
-  const outside = `<rect x="${ox}" y="${y}" width="${x + w - ox}" height="${h}" fill="#eef4ec" />
-    <path d="M${ox} ${y + 14}h${10 * UNITS_PER_M}M${ox} ${y + 10}v8M${ox + 10 * UNITS_PER_M} ${y + 10}v8" stroke="#6f8a6a" stroke-width=".7" fill="none" />
-    <text x="${ox + 5 * UNITS_PER_M}" y="${y + 10}" text-anchor="middle" font-family="Barlow, Arial, sans-serif" font-size="5.5" font-weight="700" fill="#6f8a6a">10 m</text>
-    <text x="${x + w - 10}" y="${y + h / 2}" transform="rotate(90 ${x + w - 10} ${y + h / 2})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="9" letter-spacing="1.5" fill="#6f8a6a">${en ? "OUTSIDE" : "EXTÉRIEUR"}</text>`;
-  // Portes : battants (quarts de cercle) le long de la façade
-  const [ax, ay] = DOOR_ROW.from;
-  const [bx, by] = DOOR_ROW.to;
-  const len = Math.hypot(bx - ax, by - ay);
-  const ux = (bx - ax) / len;
-  const uy = (by - ay) / len;
-  const leaf = len / DOOR_ROW.count;
-  const leaves = Array.from({ length: DOOR_ROW.count }, (_, i) => {
-    const sx = ax + ux * leaf * i;
-    const sy = ay + uy * leaf * i;
-    const ex = sx + ux * leaf;
-    const ey = sy + uy * leaf;
-    // Battant ouvert vers l'intérieur du hall
-    const tx = sx + uy * leaf;
-    const ty = sy - ux * leaf;
-    return `<path d="M${r1(sx)} ${r1(sy)}L${r1(tx)} ${r1(ty)}A${r1(leaf)} ${r1(leaf)} 0 0 1 ${r1(ex)} ${r1(ey)}" fill="none" stroke="#0f8a5f" stroke-width=".6" />`;
-  }).join("");
-  const [dx1, dy1] = DOOR_SINGLE.at;
-  const doors = `<path d="M${ax} ${ay}L${bx} ${by}" stroke="#fff" stroke-width="3" />
-    <path d="M${ax} ${ay}L${bx} ${by}" stroke="#0f8a5f" stroke-width="1.4" stroke-dasharray="2 1.2" />
-    ${leaves}
-    <path d="M${dx1} ${dy1}h${DOOR_SINGLE.width}" stroke="#0f8a5f" stroke-width="1.4" />
-    ${label(r1((ax + bx) / 2 - 16), r1((ay + by) / 2 + 4), en ? "DOORS" : "PORTES", 7, "#0f8a5f")}`;
+  // SAS Entrée 1 : deux rangées de portes ; u = sens de la rangée extérieure, n = normale vers dehors
+  const [o1, o2] = ENTRANCE_DOORS_OUTER;
+  const [i1, i2] = ENTRANCE_DOORS_INNER;
+  const ol = Math.hypot(o2[0] - o1[0], o2[1] - o1[1]);
+  const ux = (o2[0] - o1[0]) / ol;
+  const uy = (o2[1] - o1[1]) / ol;
+  const nx = uy;
+  const ny = -ux;
+  // Dehors : au-delà de l'enveloppe, avec une cote de 10 m perpendiculaire aux portes extérieures
+  const ten = 10 * UNITS_PER_M;
+  const ax = (o1[0] + o2[0]) / 2;
+  const ay = (o1[1] + o2[1]) / 2;
+  const bx = ax + nx * ten;
+  const by = ay + ny * ten;
+  const tick = (px, py) => `M${r1(px - ux * 3)} ${r1(py - uy * 3)}L${r1(px + ux * 3)} ${r1(py + uy * 3)}`;
+  const tenAngle = r1((Math.atan2(ny, nx) * 180) / Math.PI);
+  const outside = `<path d="${ENTRANCE_OUTSIDE_PATH}" fill="#eef4ec" />
+    <path d="M${r1(ax)} ${r1(ay)}L${r1(bx)} ${r1(by)}${tick(ax, ay)}${tick(bx, by)}" stroke="#6f8a6a" stroke-width=".7" fill="none" />
+    <text x="${r1((ax + bx) / 2)}" y="${r1((ay + by) / 2 - 2)}" transform="rotate(${tenAngle} ${r1((ax + bx) / 2)} ${r1((ay + by) / 2)})" text-anchor="middle" font-family="Barlow, Arial, sans-serif" font-size="5.5" font-weight="700" fill="#6f8a6a">10 m</text>
+    <text x="${x + w - 10}" y="${y + h / 2 + 60}" transform="rotate(90 ${x + w - 10} ${y + h / 2 + 60})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="9" letter-spacing="1.5" fill="#6f8a6a">${en ? "OUTSIDE" : "EXTÉRIEUR"}</text>`;
+  const sas = `<path d="${ENTRANCE_SAS_PATH}" fill="#e3f1ea" />`;
+  const doorRow = (a, b) =>
+    `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#fff" stroke-width="2.6" /><path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#0f8a5f" stroke-width="1.3" stroke-dasharray="2 1.2" />`;
+  const sx0 = (i1[0] + i2[0] + o1[0] + o2[0]) / 4;
+  const sy0 = (i1[1] + i2[1] + o1[1] + o2[1]) / 4;
+  const sasAngle = r1((Math.atan2(-uy, -ux) * 180) / Math.PI);
+  const doors = `${doorRow(i1, i2)}${doorRow(o1, o2)}
+    <text x="${r1(sx0)}" y="${r1(sy0 + 2.4)}" transform="rotate(${sasAngle} ${r1(sx0)} ${r1(sy0)})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="7" letter-spacing="1.5" fill="#0f8a5f">SAS</text>`;
   return `<defs><pattern id="${hatch}" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#d3dae0" stroke-width="1.6" /></pattern></defs>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" />
     <path d="${PLAN_GYM_PATH}" fill="url(#${hatch})" />
@@ -223,8 +221,10 @@ export function entranceBaseSvgInner({ lang = "fr", grid = false } = {}) {
     <path d="${PLAN_HALL_PATH}" fill="#f7f9fa" />
     <path d="M682 568 L682 952" stroke="#c9d3db" stroke-width="10" />
     ${outside}
+    ${sas}
     ${gridSvg}
     <path d="${PLAN_WALLS}" fill="none" stroke="#4a5d6c" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+    <path d="${ENTRANCE_ARCHI_PATH}" fill="none" stroke="#4a5d6c" stroke-width=".6" stroke-linejoin="round" stroke-linecap="round" />
     <path d="${PLAN_HALL_FACADE}" fill="none" stroke="#5f6f7c" stroke-width="2.4" stroke-linejoin="round" />
     <path d="${PLAN_GYM_EDGE}" fill="none" stroke="#5f6f7c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
     ${doors}
