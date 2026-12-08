@@ -942,12 +942,12 @@ function VolunteersPage(props) {
                 <thead>
                   <tr>
                     <th>{t("colVolunteer")}</th>
+                    <th>{t("colTeams")}</th>
                     <th>{t("colRequestDate")}</th>
                     <th>{t("colEmail")}</th>
                     <th>{t("colPhone")}</th>
                     <th>{t("colLanguages")}</th>
                     <th>{t("colStatus")}</th>
-                    <th>{t("colTeams")}</th>
                     <th>{t("colPreferences")}</th>
                     <th />
                   </tr>
@@ -981,6 +981,17 @@ function VolunteersPage(props) {
                           </button>
                           {Number.isFinite(volunteer.age) ? <span className="sheet-muted"> {volunteer.age} {t("ageUnit")}</span> : null}
                         </td>
+                        <td className="sheet-teams">
+                          <SheetTeamCell
+                            volunteer={volunteer}
+                            assignedRoles={getVolunteerAssignedRoles(volunteer)}
+                            getMemberRole={(assignedRole) => getVolunteerTeamRoleForAssignedRole(volunteer, assignedRole)}
+                            teamBoard={teamBoard}
+                            onAdd={(teamName) => addVolunteerToTeam(volunteer, teamName)}
+                            onRemove={(teamName) => removeVolunteerFromTeam(volunteer, teamName)}
+                            t={t}
+                          />
+                        </td>
                         <td className="sheet-nowrap" title={formatVolunteerTimestamp(volunteer.submittedAt) || undefined}>
                           {formatVolunteerRequestAge(volunteer.submittedAt) || <span className="sheet-muted">—</span>}
                         </td>
@@ -1004,17 +1015,6 @@ function VolunteersPage(props) {
                               {t("withdrawalRequestedLabel")}
                             </span>
                           ) : null}
-                        </td>
-                        <td className="sheet-teams">
-                          <SheetTeamCell
-                            volunteer={volunteer}
-                            assignedRoles={getVolunteerAssignedRoles(volunteer)}
-                            getMemberRole={(assignedRole) => getVolunteerTeamRoleForAssignedRole(volunteer, assignedRole)}
-                            teamBoard={teamBoard}
-                            onAdd={(teamName) => addVolunteerToTeam(volunteer, teamName)}
-                            onRemove={(teamName) => removeVolunteerFromTeam(volunteer, teamName)}
-                            t={t}
-                          />
                         </td>
                         <td className="sheet-ellipsis sheet-muted" title={volunteer.missionPreferences.join(", ")}>
                           {volunteer.missionPreferences.join(", ")}
