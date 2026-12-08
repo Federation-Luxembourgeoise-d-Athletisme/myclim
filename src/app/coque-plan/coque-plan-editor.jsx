@@ -22,6 +22,9 @@ import {
   planShowsText,
   planScalable,
   areaEdgeAxis,
+  planRotates,
+  pointerAngle,
+  rotateHandlePoint,
   dragAreaEdge,
   PLAN_SCALE,
   planScale,
@@ -199,8 +202,22 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
     handleRef.current = { edge: true, id: el.id, axis, sign, cx: (el.x / 100) * PLAN_W, cy: (el.y / 100) * PLAN_H, w: el.w, h: el.h, rot: el.rot || 0 };
     canvasRef.current?.setPointerCapture?.(event.pointerId);
   }
+  // Poignée ronde au-dessus de l'élément : tourner à la souris
+  function onRotatePointerDown(event, el) {
+    event.preventDefault();
+    event.stopPropagation();
+    handleRef.current = { rotate: true, id: el.id, cx: (el.x / 100) * PLAN_W, cy: (el.y / 100) * PLAN_H };
+    canvasRef.current?.setPointerCapture?.(event.pointerId);
+  }
   function onPointerMove(event) {
     const handle = handleRef.current;
+    if (handle?.rotate && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const px = ((event.clientX - rect.left) / rect.width) * PLAN_W;
+      const py = ((event.clientY - rect.top) / rect.height) * PLAN_H;
+      patch(handle.id, { rot: pointerAngle(handle.cx, handle.cy, px, py, event.shiftKey) });
+      return;
+    }
     if (handle?.edge && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
       const px = ((event.clientX - rect.left) / rect.width) * PLAN_W;
@@ -362,6 +379,24 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
                       onPointerDown={(event) => onHandlePointerDown(event, selected, sign)}
                     />
                   ))
+                : null}
+              {selected && planRotates(selected)
+                ? (() => {
+                    const cx = (selected.x / 100) * PLAN_W;
+                    const cy = (selected.y / 100) * PLAN_H;
+                    const distance = (selected.kind === "area" ? selected.h / 2 : 12 * planScale(selected)) + 18;
+                    const { X, Y } = rotateHandlePoint(cx, cy, selected.rot || 0, distance);
+                    return (
+                      <span
+                        className="cpe-handle cpe-handle--rotate"
+                        title={tr("Tirer pour faire pivoter (Maj : sans palier de 5°)", "Drag to rotate (Shift: no 5° steps)")}
+                        style={{ left: `${(X / PLAN_W) * 100}%`, top: `${(Y / PLAN_H) * 100}%` }}
+                        onPointerDown={(event) => onRotatePointerDown(event, selected)}
+                      >
+                        ⟳
+                      </span>
+                    );
+                  })()
                 : null}
               {selected?.kind === "area" && !selected.shape
                 ? [["x", -1], ["x", 1], ["y", -1], ["y", 1]].map(([axis, sign]) => {

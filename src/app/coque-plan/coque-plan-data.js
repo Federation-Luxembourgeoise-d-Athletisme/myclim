@@ -100,7 +100,8 @@ export const planPictoBg = (el, color) => (el.iconImg && !el.iconImg.mono ? "#ff
 // Icône + texte : l'icône dans l'étiquette (showText sur un repère qui a une icône).
 export const planShowsText = (el) => el.kind === "mark" && (!planHasIcon(el) || Boolean(el.showText));
 // Stands rectangulaires (zone de stand) : rotation aussi.
-export const planRotation = (el) => (planShowsText(el) || (el.kind === "area" && !el.shape) ? el.rot || 0 : 0);
+export const planRotates = (el) => planShowsText(el) || (el.kind === "area" && !el.shape);
+export const planRotation = (el) => (planRotates(el) ? el.rot || 0 : 0);
 // Icône à gauche dans l'étiquette (HTML) : blanche sur la couleur, ou image en couleurs sur un rond blanc.
 export const planPillIconHtml = (el) =>
   `<span class="cp-pill__ico${el.iconImg && !el.iconImg.mono ? " is-img" : ""}">${planIconHtml(el)}</span>`;
@@ -114,6 +115,20 @@ export const normalizePlanScale = (value) => {
 };
 export const planScalable = (el) => PLAN_SCALABLE_KINDS.includes(el?.kind);
 export const planScale = (el) => (planScalable(el) ? normalizePlanScale(el.scale ?? 1) : 1);
+// Poignée de rotation : angle (degrés, -180 à 180) du pointeur autour du centre, poignée au-dessus
+// de l'élément à 0°. Calé par 5° ; Maj = libre (1°).
+export function pointerAngle(cx, cy, px, py, free = false) {
+  const deg = (Math.atan2(py - cy, px - cx) * 180) / Math.PI + 90;
+  const step = free ? 1 : 5;
+  const snapped = Math.round(deg / step) * step;
+  return ((((snapped + 180) % 360) + 360) % 360) - 180;
+}
+// Position de la poignée : à `distance` du centre, vers le « haut » de l'élément tourné.
+export function rotateHandlePoint(cx, cy, rot = 0, distance = 20) {
+  const a = (rot * Math.PI) / 180;
+  return { X: cx + Math.sin(a) * distance, Y: cy - Math.cos(a) * distance };
+}
+
 // Bords d'un stand rectangulaire tourné : axe x (largeur) ou y (hauteur), côté -1 / +1.
 export function areaEdgeAxis(rot = 0, axis = "x") {
   const a = (rot * Math.PI) / 180;

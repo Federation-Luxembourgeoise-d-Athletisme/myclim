@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
-import { PLAN_ICONS, planIconSvg } from "./coque-plan-data";
+import { PLAN_ICONS, planIconSvg, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
 import { ScaleField } from "./coque-plan-editor";
 import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 import {
@@ -155,7 +155,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
 
   function onPointerDown(event) {
     if (event.button !== 0) return;
-    const target = event.target.closest?.("[data-handle], [data-resize], [data-id]");
+    const target = event.target.closest?.("[data-handle], [data-resize], [data-rotate], [data-id]");
     const p = svgPoint(event);
     if (!target || !p) {
       setSelectedId(null);
@@ -166,6 +166,10 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
     if (target.dataset.handle && selected) {
       const sign = Number(target.dataset.handle);
       dragRef.current = { mode: "end", id: selected.id, ox: selected.x - sign * selected.dx, oy: selected.y - sign * selected.dy, sign };
+      return;
+    }
+    if (target.dataset.rotate && selected) {
+      dragRef.current = { mode: "rotate", id: selected.id, cx: selected.x, cy: selected.y };
       return;
     }
     if (target.dataset.resize && selected) {
@@ -194,6 +198,8 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
         dx: r1((drag.sign * (px - drag.ox)) / 2),
         dy: r1((drag.sign * (py - drag.oy)) / 2),
       });
+    } else if (drag.mode === "rotate") {
+      patch(drag.id, { rot: pointerAngle(drag.cx, drag.cy, p.x, p.y, event.shiftKey) });
     } else if (drag.mode === "resize") {
       const [lx, ly] = rotate(p.x - drag.cx, p.y - drag.cy, -drag.rot);
       patch(drag.id, { w: snap(Math.max(4, 2 * Math.abs(lx))), h: snap(Math.max(4, 2 * Math.abs(ly))) });
@@ -236,6 +242,12 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
   } else if (selected?.kind === "zone") {
     const [hx, hy] = rotate(selected.w / 2, selected.h / 2, selected.rot || 0);
     handles = `<rect data-resize="1" class="ep-handle ep-handle--resize" x="${r1(selected.x + hx - 2.2)}" y="${r1(selected.y + hy - 2.2)}" width="4.4" height="4.4" rx=".6" />`;
+  }
+  // Poignée ronde au-dessus de l'élément (zone, équipement, repère) : tourner à la souris
+  if (selected && "rot" in selected) {
+    const half = selected.kind === "zone" ? selected.h / 2 : selected.kind === "furniture" ? (selected.dCm / 100) * UNITS_PER_M / 2 : 6;
+    const { X, Y } = rotateHandlePoint(selected.x, selected.y, selected.rot || 0, half + 9);
+    handles += `<line class="ep-rotate-arm" x1="${r1(selected.x)}" y1="${r1(selected.y)}" x2="${r1(X)}" y2="${r1(Y)}" /><circle data-rotate="1" class="ep-handle ep-handle--rotate" cx="${r1(X)}" cy="${r1(Y)}" r="2.6"><title>${tr("Tirer pour faire pivoter (Maj : sans palier de 5°)", "Drag to rotate (Shift: no 5° steps)")}</title></circle>`;
   }
   const svg = entranceSvg(items, { lang, grid, selectedId, extra: handles });
 
