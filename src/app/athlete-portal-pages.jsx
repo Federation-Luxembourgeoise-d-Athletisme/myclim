@@ -557,6 +557,16 @@ function mergeAthletes(existing, incoming, fileType, presentFields = null) {
     if (!groups.has(key)) groups.set(key, []);
     groups.get(key).push({ ...a });
   }
+  // A name corrected to WA's spelling keeps its startlist spelling: the next
+  // file still carries the old one and must land on the same athlete instead
+  // of creating a second one.
+  const aliases = new Map();
+  for (const a of existing) {
+    if (a.startlistLastName == null && a.startlistFirstName == null) continue;
+    const alias = athleteMergeKey(a.startlistLastName ?? a.lastName, a.startlistFirstName ?? a.firstName, a.nationality);
+    const key = athleteMergeKey(a.lastName, a.firstName, a.nationality);
+    if (alias !== key && !groups.has(alias)) aliases.set(alias, key);
+  }
 
   const matchedKeys = new Set(); // tracks which existing athletes appear in this import
   let added = 0;
@@ -564,7 +574,8 @@ function mergeAthletes(existing, incoming, fileType, presentFields = null) {
   const changes = [];
 
   for (const record of incoming) {
-    const key = athleteMergeKey(record.lastName, record.firstName, record.nationality);
+    const rawKey = athleteMergeKey(record.lastName, record.firstName, record.nationality);
+    const key = aliases.get(rawKey) ?? rawKey;
     const group = groups.get(key);
 
     if (!group) {
@@ -878,6 +889,125 @@ function WaidCell({ athlete, onSave }) {
     >
       {athlete.waid ?? <span className="ath-muted">{tr("+ ajouter", "+ add")}</span>}
     </span>
+  );
+}
+
+// ─── Names that differ from World Athletics ─────────────────────────────────
+
+// Case, accents, hyphens and extra spaces don't count: WA writes "SIMMONDS",
+// startlists drop diacritics — only a real spelling difference is flagged.
+function nameCompareKey(value) {
+  return String(value || "")
+    .normalize("NFD").replace(/[̀-ͯ]/g, "")
+    .toLowerCase().replace(/[-'’.]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+// WA gives last names in capitals ("VAN DER WEKEN"): bring them back to the
+// usual "Van Der Weken" casing when taking WA's spelling.
+function tidyWaName(value) {
+  const s = String(value || "").trim();
+  if (!s || s !== s.toUpperCase()) return s;
+  return s.toLowerCase().replace(/(^|[\s'’-])(\p{L})/gu, (m, sep, ch) => sep + ch.toUpperCase());
+}
+
+// null = name matches WA (or WA name unknown). Otherwise what differs.
+function waNameIssue(a) {
+  if (!a.waLastName && !a.waFirstName) return null;
+  const last = nameCompareKey(a.lastName);
+  const first = nameCompareKey(a.firstName);
+  const waLast = nameCompareKey(a.waLastName);
+  const waFirst = nameCompareKey(a.waFirstName);
+  const lastOk = !waLast || last === waLast;
+  const firstOk = !waFirst || first === waFirst;
+  if (lastOk && firstOk) return null;
+  const swapped = last && first && last === waFirst && first === waLast;
+  return { swapped, lastOk, firstOk };
+}
+
+function waNameLabel(a) {
+  return `${tidyWaName(a.waLastName) || "—"} ${tidyWaName(a.waFirstName) || ""}`.trim();
+}
+
+function WaNamesPanel({ rows, onApply, onApplyAll, onClose }) {
+  const tr = useTr();
+  const [busy, setBusy] = useState("");
+  const [copied, setCopied] = useState("");
+  const pending = rows.filter((r) => r.pending);
+
+  function buildMessage(lang) {
+    const lines = rows.map((r) => {
+      const ev = r.athlete.event ? ` (${r.athlete.event})` : "";
+      const waid = r.athlete.waid ? ` — WAID ${r.athlete.waid}` : "";
+      return lang === "fr"
+        ? `- ${r.startlist}${ev} → ${r.wa} sur World Athletics${r.swapped ? " (nom et prénom inversés)" : ""}${waid}`
+        : `- ${r.startlist}${ev} → ${r.wa} on World Athletics${r.swapped ? " (first and last name swapped)" : ""}${waid}`;
+    });
+    return lang === "fr"
+      ? `Bonjour,\n\nEn comparant la startlist avec World Athletics, ces noms ne correspondent pas :\n\n${lines.join("\n")}\n\nPeux-tu les corriger dans la startlist pour les prochaines versions ?\n\nMerci !`
+      : `Hello,\n\nComparing the start list with World Athletics, these names don't match:\n\n${lines.join("\n")}\n\nCould you correct them in the start list for the next versions?\n\nThank you!`;
+  }
+
+  async function copy(lang) {
+    await navigator.clipboard.writeText(buildMessage(lang));
+    setCopied(lang);
+    setTimeout(() => setCopied(""), 2000);
+  }
+
+  async function run(key, fn) {
+    setBusy(key);
+    try { await fn(); } finally { setBusy(""); }
+  }
+
+  return (
+    <div className="ath-wanames">
+      <div className="ath-wanames__head">
+        <strong>{tr(`Noms différents de World Athletics (${rows.length})`, `Names that differ from World Athletics (${rows.length})`)}</strong>
+        <span className="ath-muted">{tr("Majuscules et accents ignorés. Basé sur la dernière synchro WA.", "Case and accents ignored. Based on the last WA sync.")}</span>
+        <span className="ath-toolbar__spacer" />
+        <button className="ath-btn" type="button" onClick={() => copy("fr")}>{copied === "fr" ? tr("Copié ✓", "Copied ✓") : tr("Copier le message (FR)", "Copy message (FR)")}</button>
+        <button className="ath-btn" type="button" onClick={() => copy("en")}>{copied === "en" ? tr("Copié ✓", "Copied ✓") : tr("Copier le message (EN)", "Copy message (EN)")}</button>
+        {pending.length > 0 && (
+          <button className="ath-btn ath-btn--primary" type="button" disabled={Boolean(busy)} onClick={() => run("all", onApplyAll)}>
+            {busy === "all" ? "…" : tr(`Prendre les ${pending.length} noms WA`, `Use the ${pending.length} WA names`)}
+          </button>
+        )}
+        <button className="ath-icon-btn" type="button" onClick={onClose} aria-label={tr("Fermer", "Close")}>✕</button>
+      </div>
+      {rows.length === 0 ? (
+        <p className="ath-muted" style={{ margin: "6px 0 0" }}>{tr("Aucune différence. Les athlètes jamais synchronisés avec WA ne sont pas comparés.", "No difference. Athletes never synced with WA aren't compared.")}</p>
+      ) : (
+        <table className="ath-wanames__table">
+          <thead>
+            <tr>
+              <th>{tr("Startlist", "Start list")}</th>
+              <th>World Athletics</th>
+              <th>{tr("Épreuve", "Event")}</th>
+              <th>WAID</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.athlete.id}>
+                <td>{r.startlist}{r.swapped && <span className="ath-tag" style={{ marginLeft: 6 }}>{tr("inversés", "swapped")}</span>}</td>
+                <td><strong>{r.wa}</strong></td>
+                <td>{r.athlete.event || "—"}</td>
+                <td className="ath-code">{r.athlete.waUrl ? <a href={r.athlete.waUrl} target="_blank" rel="noopener noreferrer">{r.athlete.waid}</a> : r.athlete.waid}</td>
+                <td>
+                  {r.pending ? (
+                    <button className="ath-link" type="button" disabled={Boolean(busy)} onClick={() => run(r.athlete.id, () => onApply(r.athlete))}>
+                      {busy === r.athlete.id ? "…" : tr("Prendre le nom WA", "Use WA name")}
+                    </button>
+                  ) : (
+                    <span className="ath-ok">{tr("corrigé dans MyCLIM ✓", "fixed in MyCLIM ✓")}</span>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </div>
   );
 }
 
@@ -2629,6 +2759,34 @@ function AthletesListPage({ Panel }) {
     [athletes],
   );
 
+  // ── Names ≠ World Athletics ────────────────────────────────────────────────
+  // Still-different names, plus the ones already fixed here (the startlist
+  // spelling is kept so it can still be reported to whoever made the list).
+  const [showWaNames, setShowWaNames] = useState(false);
+  const waNameRows = useMemo(() => athletes
+    .map((a) => {
+      const issue = waNameIssue(a);
+      if (issue) {
+        return { athlete: a, pending: true, swapped: issue.swapped, startlist: `${a.lastName || "—"} ${a.firstName || ""}`.trim(), wa: waNameLabel(a) };
+      }
+      if (a.startlistLastName != null || a.startlistFirstName != null) {
+        return { athlete: a, pending: false, swapped: false, startlist: `${a.startlistLastName || "—"} ${a.startlistFirstName || ""}`.trim(), wa: `${a.lastName || ""} ${a.firstName || ""}`.trim() };
+      }
+      return null;
+    })
+    .filter(Boolean)
+    .sort((x, y) => Number(y.pending) - Number(x.pending) || x.startlist.localeCompare(y.startlist)),
+  [athletes]);
+
+  async function handleApplyWaName(a) {
+    await updateDoc(doc(db, ATHLETES_COLLECTION, a.id), {
+      lastName: tidyWaName(a.waLastName) || a.lastName || null,
+      firstName: tidyWaName(a.waFirstName) || a.firstName || null,
+      startlistLastName: a.startlistLastName ?? a.lastName ?? null,
+      startlistFirstName: a.startlistFirstName ?? a.firstName ?? null,
+    });
+  }
+
   // Same person's other, already clean entries — so the "à vérifier" panel
   // doesn't offer to duplicate her into a race she's already in. Same person
   // = same WAID, same registry link, or same first + last name.
@@ -2678,6 +2836,7 @@ function AthletesListPage({ Panel }) {
       if (filterWa === "synced"   && !a.waFetchedAt) return false;
       if (filterWa === "has_waid" && !a.waid)        return false;
       if (filterWa === "no_waid"  &&  a.waid)        return false;
+      if (filterWa === "name_wa"  && !waNameIssue(a)) return false;
       if (q) {
         const hay = [a.lastName, a.firstName, a.nationality, a.waid]
           .filter(Boolean).join(" ").toLowerCase();
@@ -2969,7 +3128,22 @@ function AthletesListPage({ Panel }) {
             f.key === "nationality" ? "ath-code" : "",
             NUMERIC_ATHLETE_FIELDS.has(f.key) ? "ath-num" : "",
           ].filter(Boolean).join(" ");
-          return <td key={f.key} className={classes || undefined}>{renderCell(f, a)}</td>;
+          const nameIssue = f.key === "lastName" ? waNameIssue(a) : null;
+          return (
+            <td key={f.key} className={classes || undefined}>
+              {renderCell(f, a)}
+              {nameIssue && (
+                <button
+                  type="button"
+                  className="ath-namewarn"
+                  onClick={() => setShowWaNames(true)}
+                  title={tr(`Sur World Athletics : ${waNameLabel(a)}`, `On World Athletics: ${waNameLabel(a)}`)}
+                >
+                  ≠ WA
+                </button>
+              )}
+            </td>
+          );
         })}
         {canEdit && !displayedFields.find((f) => f.key === "waid") && (
           <td><WaidCell athlete={a} onSave={handleSaveWaid} /></td>
@@ -3019,6 +3193,10 @@ function AthletesListPage({ Panel }) {
         {canEdit && (
           <div className="ath-head__actions">
             <div className="ath-head__buttons">
+              <button className="ath-btn" type="button" onClick={() => setShowWaNames((v) => !v)}>
+                {tr("Noms ≠ WA", "Names ≠ WA")}
+                {waNameRows.some((r) => r.pending) && <span className="ath-btn__badge ath-btn__badge--warn">{waNameRows.filter((r) => r.pending).length}</span>}
+              </button>
               <button className="ath-btn" type="button" onClick={handleLinkAllToRegistry} disabled={linkingRegistry}>
                 {linkingRegistry ? tr("Liaison…", "Linking…") : tr("Lier à la base athlètes", "Link to the athlete database")}
               </button>
@@ -3055,6 +3233,15 @@ function AthletesListPage({ Panel }) {
           </div>
         )}
       </section>
+
+      {canEdit && showWaNames && (
+        <WaNamesPanel
+          rows={waNameRows}
+          onApply={handleApplyWaName}
+          onApplyAll={async () => { for (const r of waNameRows.filter((x) => x.pending)) await handleApplyWaName(r.athlete); }}
+          onClose={() => setShowWaNames(false)}
+        />
+      )}
 
       <section className="ath-sheet">
         {/* ── Toolbar: tab switch, filters, column picker ── */}
@@ -3119,6 +3306,7 @@ function AthletesListPage({ Panel }) {
                 <option value="synced">{tr("Synchronisé WA", "Synced with WA")}</option>
                 <option value="has_waid">{tr("Avec WAID", "With WAID")}</option>
                 <option value="no_waid">{tr("Sans WAID", "Without WAID")}</option>
+                <option value="name_wa">{tr("Nom ≠ WA", "Name ≠ WA")}</option>
               </select>
               <label className="ath-check">
                 <input type="checkbox" checked={groupByEvent} onChange={(e) => setGroupByEvent(e.target.checked)} />

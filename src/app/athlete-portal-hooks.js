@@ -337,6 +337,10 @@ async function fetchAthleteFromWaService(waid, settings, event) {
     waOutdoorSb:       fmtSb(waOutdoorSb),
     waFetchedAt: new Date().toISOString(),
     waUrl,
+    // WA's spelling of the name, kept on the entry so a startlist typo
+    // ("Lindhal" vs WA "Lindahl") can be flagged and reported back.
+    waFirstName: data.firstName || null,
+    waLastName:  data.lastName  || null,
     // Identity fields from WA — used by callers to upsert the athlete registry
     _waIdentity: {
       firstName:   data.firstName   || null,
