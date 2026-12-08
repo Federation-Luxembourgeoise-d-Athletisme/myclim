@@ -22,7 +22,7 @@ import { ENTRANCE_ARCHI_PATH, ENTRANCE_DOORS_INNER, ENTRANCE_DOORS_OUTER, ENTRAN
 export const ENTRANCE_VIEW = { x: 664, y: 568, w: 476, h: 384 };
 // Dehors : tout ce qui est au-delà de l'enveloppe (tours, portes extérieures du SAS)
 const ENTRANCE_OUTSIDE_PATH =
-  "M1020 568 L1140 568 L1140 952 L909 952 L909 938 L956.1 912.5 L975.6 926 L988.6 935 L1059.5 819.7 L1057.6 808.7 L1058.3 780.1 L1067.4 767 L1089.5 763 L1103.1 743.4 L1101.2 732.4 L1057.7 711.9 L1031.1 722.4 L1022 736 L1020 602 Z";
+  "M1020 568 L1140 568 L1140 952 L909 952 L909 938 L956.1 912.5 L975.6 926 L988.6 935 L1059.5 819.7 L1046.6 810.7 L1023 804 L1038 795 L1037 756 L1022 736 L1020 602 Z";
 // Échelle approximative du plan retracé (60 m de sprint ≈ 500 unités) : 1 m ≈ 8 unités.
 // Sert à dessiner le mobilier à sa vraie taille et à compter les barrières.
 export const UNITS_PER_M = 8;
@@ -186,25 +186,14 @@ export function entranceBaseSvgInner({ lang = "fr", grid = false } = {}) {
       <path d="M${sx + s5 / 5} ${sy}v1M${sx + (2 * s5) / 5} ${sy}v1M${sx + (3 * s5) / 5} ${sy}v1M${sx + (4 * s5) / 5} ${sy}v1" stroke="#4a5d6c" stroke-width=".6" />
       <text x="${sx + s5 + 3}" y="${sy + 1}">5 m</text>
     </g>`;
-  // SAS Entrée 1 : deux rangées de portes ; u = sens de la rangée extérieure, n = normale vers dehors
+  // SAS Entrée 1 : deux rangées de portes ; u = sens de la rangée extérieure
   const [o1, o2] = ENTRANCE_DOORS_OUTER;
   const [i1, i2] = ENTRANCE_DOORS_INNER;
   const ol = Math.hypot(o2[0] - o1[0], o2[1] - o1[1]);
   const ux = (o2[0] - o1[0]) / ol;
   const uy = (o2[1] - o1[1]) / ol;
-  const nx = uy;
-  const ny = -ux;
-  // Dehors : au-delà de l'enveloppe, avec une cote de 10 m perpendiculaire aux portes extérieures
-  const ten = 10 * UNITS_PER_M;
-  const ax = (o1[0] + o2[0]) / 2;
-  const ay = (o1[1] + o2[1]) / 2;
-  const bx = ax + nx * ten;
-  const by = ay + ny * ten;
-  const tick = (px, py) => `M${r1(px - ux * 3)} ${r1(py - uy * 3)}L${r1(px + ux * 3)} ${r1(py + uy * 3)}`;
-  const tenAngle = r1((Math.atan2(ny, nx) * 180) / Math.PI);
+  // Dehors : au-delà de l'enveloppe (~10 m devant les portes extérieures)
   const outside = `<path d="${ENTRANCE_OUTSIDE_PATH}" fill="#eef4ec" />
-    <path d="M${r1(ax)} ${r1(ay)}L${r1(bx)} ${r1(by)}${tick(ax, ay)}${tick(bx, by)}" stroke="#6f8a6a" stroke-width=".7" fill="none" />
-    <text x="${r1((ax + bx) / 2)}" y="${r1((ay + by) / 2 - 2)}" transform="rotate(${tenAngle} ${r1((ax + bx) / 2)} ${r1((ay + by) / 2)})" text-anchor="middle" font-family="Barlow, Arial, sans-serif" font-size="5.5" font-weight="700" fill="#6f8a6a">10 m</text>
     <text x="${x + w - 10}" y="${y + h / 2 + 60}" transform="rotate(90 ${x + w - 10} ${y + h / 2 + 60})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="9" letter-spacing="1.5" fill="#6f8a6a">${en ? "OUTSIDE" : "EXTÉRIEUR"}</text>`;
   const sas = `<path d="${ENTRANCE_SAS_PATH}" fill="#e3f1ea" />`;
   const doorRow = (a, b) =>
