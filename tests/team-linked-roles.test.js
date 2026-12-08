@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { isMedicalTeam, isTransportTeam, rolesLinkedToTeam } from "../src/app/team-linked-roles.js";
+import { isAthleteShuttleTeam, isMedicalTeam, leadRoleLinkedToTeam, rolesLinkedToTeam } from "../src/app/team-linked-roles.js";
 
 test("the medical team is recognised under its usual names", () => {
   for (const name of ["Médical team", "Medical team", "Équipe médicale", "Kinés", "Kiné", "Physio", "Médecins", "Kinésithérapeutes"]) {
@@ -15,9 +15,21 @@ test("other teams are not taken for the medical team", () => {
   }
 });
 
+test("the athlete shuttle team is separate from Transport during the meeting", () => {
+  for (const name of ["Athlete shuttle", "Athlete shuttles", "Navettes athlètes", "Athlete transport", "Transport athlètes"]) {
+    assert.equal(isAthleteShuttleTeam(name), true, name);
+  }
+  for (const name of ["Transport", " transport ", "Transport during the meeting", "Tribune management", ""]) {
+    assert.equal(isAthleteShuttleTeam(name), false, name);
+  }
+});
+
 test("linked roles per team", () => {
   assert.deepEqual(rolesLinkedToTeam("Médical team"), ["kine"]);
-  assert.deepEqual(rolesLinkedToTeam(" transport "), ["chef_transport_athletes", "benevole_transport_athletes"]);
-  assert.equal(isTransportTeam("Transport"), true);
+  assert.deepEqual(rolesLinkedToTeam("Athlete shuttle"), ["chef_transport_athletes", "benevole_transport_athletes"]);
+  assert.deepEqual(rolesLinkedToTeam("Transport"), []);
   assert.deepEqual(rolesLinkedToTeam("Tribune management"), []);
+  assert.equal(leadRoleLinkedToTeam("Athlete shuttle"), "chef_transport_athletes");
+  assert.equal(leadRoleLinkedToTeam("Transport"), "");
+  assert.equal(leadRoleLinkedToTeam("Médical team"), "");
 });

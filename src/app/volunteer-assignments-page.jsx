@@ -9,7 +9,7 @@ import { useAuth } from "../context/auth-context";
 import { useActiveEdition } from "./edition";
 import { getActiveRoles } from "./navigation";
 import { DirectTeamLeadPanel } from "./team-lead-direct";
-import { MEMBER_ROLE, createDirectMember } from "./direct-assignment";
+import { LEAD_ROLE, MEMBER_ROLE, createDirectMember } from "./direct-assignment";
 import { TeamAddPicker } from "./team-add-picker";
 import { useTr } from "./use-tr";
 import {
@@ -202,11 +202,12 @@ export function VolunteerAssignmentsPage({
     return volunteers.find((volunteer) => volunteer.id === id);
   }
 
-  async function addToTeam(volunteerId, teamName) {
+  async function addToTeam(volunteerId, teamName, asLead = false) {
     const volunteer = findVolunteer(volunteerId);
     if (!volunteer || !teamName) return;
-    const patch = buildAddTeamPatch(volunteer, teamName);
-    if (!patch) return;
+    const added = buildAddTeamPatch(volunteer, teamName);
+    if (!added) return;
+    const patch = asLead ? { ...added, ...buildMemberRolePatch({ ...volunteer, ...added }, teamName, LEAD_ROLE) } : added;
     setStatus(null);
     if (await persist(volunteer, patch)) {
       setStatus({ tone: "info", text: tr(`${nameOf(volunteer)} est affecté(e) à ${teamName}.`, `${nameOf(volunteer)} assigned to ${teamName}.`) });
@@ -215,7 +216,7 @@ export function VolunteerAssignmentsPage({
 
   // Compte MyCLIM sans candidature, choisi dans la recherche d'une carte :
   // sa fiche bénévole est créée déjà affectée (fonction Bénévole), sans e-mail.
-  async function addAccountToTeam(user, teamName) {
+  async function addAccountToTeam(user, teamName, asLead = false) {
     setStatus(null);
     try {
       await createDirectMember(
@@ -226,7 +227,7 @@ export function VolunteerAssignmentsPage({
           teamName,
           editionId: activeEditionId,
           canInvite: false,
-          memberRole: MEMBER_ROLE,
+          memberRole: asLead ? LEAD_ROLE : MEMBER_ROLE,
           knownUser: user,
         },
         { teams: syncVolunteerAssignmentsToTeamConfiguration, profile: syncVolunteerAssignmentToUserProfile },

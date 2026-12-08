@@ -3,7 +3,7 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { searchUserAccounts } from "./organisation-hooks";
 import { useTr } from "./use-tr";
-import { rolesLinkedToTeam } from "./team-linked-roles";
+import { leadRoleLinkedToTeam, rolesLinkedToTeam } from "./team-linked-roles";
 import { platformRoleOptions } from "./seed-data";
 
 // « Ajouter quelqu'un » dans une carte d'équipe (Affectations). Margot,
@@ -156,8 +156,12 @@ export function TeamAddPicker({ teamName, volunteers, getAssignedTeams, onAddVol
       setPending(item);
       return;
     }
-    if (item.kind === "volunteer") onAddVolunteer(item.person.id, teamName);
-    else onAddAccount(item.person, teamName);
+    // Titulaire du rôle chef de l'équipe (ex. chef transport athlètes pour les
+    // navettes) : il entre directement comme chef d'équipe.
+    const leadRole = leadRoleLinkedToTeam(teamName);
+    const asLead = Boolean(leadRole) && (item.person.userTypes || []).includes(leadRole);
+    if (item.kind === "volunteer") onAddVolunteer(item.person.id, teamName, asLead);
+    else onAddAccount(item.person, teamName, asLead);
     setText("");
     setPending(null);
     setOpen(false);

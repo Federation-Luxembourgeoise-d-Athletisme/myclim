@@ -34,7 +34,7 @@ import { VolunteerAssignmentsPage as VolunteerAssignmentsPageScreen } from "./ap
 import { MeetingDayProgrammePage } from "./app/meeting-day-programme-page";
 import { OrganisationTeamsPage } from "./app/organisation-teams-page";
 import { RetroplanningPage } from "./app/retroplanning-page";
-import { isMedicalTeam, isTransportTeam } from "./app/team-linked-roles";
+import { isAthleteShuttleTeam, isMedicalTeam } from "./app/team-linked-roles";
 import { EmergencyContactsSettingsPage } from "./app/meeting-doctor";
 import { MyPlanningPage } from "./app/my-planning-page";
 import { MyExpenseClaimsPage } from "./app/my-expense-claims-page";
@@ -163,10 +163,11 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
         : [],
   );
 
-  const isTransport = assignedRoles.some((r) => isTransportTeam(r));
+  // Navettes athlètes (équipe séparée de « Transport » pendant le meeting).
+  const shuttleTeams = assignedRoles.filter((r) => isAthleteShuttleTeam(r));
+  const isTransport = shuttleTeams.length > 0;
   // Équipe médicale = les kinés : rôle Kiné (page Kiné, créneaux athlètes).
   const isMedical = assignedRoles.some((r) => isMedicalTeam(r));
-  const isTransportChief = isTransport && volunteer?.teamRole === "Chef d'équipe";
   // Chef d'au moins une équipe (rôle d'équipe principal ou par équipe) :
   // rôle plateforme chef_equipe (Mon équipe, Présences de l'équipe).
   const teamRoleAssignments =
@@ -176,6 +177,12 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
     [volunteer?.teamRole, ...assignedRoles.map((team) => teamRoleAssignments[team])].some((teamRole) =>
       isTeamLeadAssignment({ teamRole }),
     );
+
+  // Chef de l'équipe navettes (fonction par équipe, sinon la fonction principale
+  // si c'est sa première équipe).
+  const isTransportChief = shuttleTeams.some((team) =>
+    isTeamLeadAssignment({ teamRole: teamRoleAssignments[team] || (assignedRoles[0] === team ? volunteer?.teamRole : "") }),
+  );
 
   await setDoc(
     doc(db, "users", userId),
