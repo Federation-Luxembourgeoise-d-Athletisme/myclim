@@ -414,3 +414,11 @@
 /* Taille d'un élément (les trois plans) */
 .cpe-scale input[type=range] { flex: 1; min-width: 0; }
 .cpe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Liste des éléments : glisser pour réordonner */
+.cpe-row[draggable="true"] { cursor: grab; }
+.cpe-grip { flex: 0 0 auto; width: 8px; margin-right: -2px; color: #b5c2cd; font-size: 10px; letter-spacing: -2px; line-height: 1; user-select: none; }
+.cpe-row:hover .cpe-grip { color: #6b7f90; }
+.cpe-row.is-moving { opacity: 0.45; }
+.cpe-row.is-drop-before { box-shadow: inset 0 2px 0 #1a4aa1; }
+.cpe-row.is-drop-after { box-shadow: inset 0 -2px 0 #1a4aa1; }

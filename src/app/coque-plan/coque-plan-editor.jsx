@@ -117,6 +117,21 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
     setMessage("");
   }
 
+  // Liste de gauche : glisser une ligne pour la déplacer dans son groupe (ex. mettre les WC ensemble).
+  // L'ordre est enregistré ; il sert aussi d'ordre de la légende.
+  const [listDrag, setListDrag] = useState(null); // { id, overId, after }
+  function moveInList(id, targetId, after) {
+    if (!id || !targetId || id === targetId) return;
+    change((list) => {
+      const moving = list.find((el) => el.id === id);
+      const rest = list.filter((el) => el.id !== id);
+      const index = rest.findIndex((el) => el.id === targetId);
+      if (!moving || index < 0) return list;
+      rest.splice(after ? index + 1 : index, 0, moving);
+      return rest;
+    });
+  }
+
   function addElement(kind) {
     const id = `${kind}-${Date.now().toString(36)}`;
     const maps = Object.fromEntries(PLAN_MAPS.map((m) => [m.key, m.key === mapKey]));
@@ -262,7 +277,37 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
                   {PLAN_MAPS.map((m) => <b key={m.key} title={mapLabel(m)}>{m.short}</b>)}
                 </div>
                 {rows.map((el) => (
-                  <div key={el.id} className={`cpe-row ${el.id === selectedId ? "is-selected" : ""}`} onClick={() => setSelectedId(el.id)}>
+                  <div
+                    key={el.id}
+                    className={[
+                      "cpe-row",
+                      el.id === selectedId ? "is-selected" : "",
+                      listDrag?.id === el.id ? "is-moving" : "",
+                      listDrag?.overId === el.id ? (listDrag.after ? "is-drop-after" : "is-drop-before") : "",
+                    ].join(" ")}
+                    draggable
+                    title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+                    onClick={() => setSelectedId(el.id)}
+                    onDragStart={(event) => {
+                      event.dataTransfer.effectAllowed = "move";
+                      event.dataTransfer.setData("text/plain", el.id);
+                      setListDrag({ id: el.id, kind, overId: null, after: false });
+                    }}
+                    onDragOver={(event) => {
+                      if (!listDrag || listDrag.kind !== kind) return;
+                      event.preventDefault();
+                      const rect = event.currentTarget.getBoundingClientRect();
+                      const after = event.clientY > rect.top + rect.height / 2;
+                      if (listDrag.overId !== el.id || listDrag.after !== after) setListDrag({ ...listDrag, overId: el.id, after });
+                    }}
+                    onDrop={(event) => {
+                      event.preventDefault();
+                      if (listDrag?.kind === kind) moveInList(listDrag.id, el.id, listDrag.after);
+                      setListDrag(null);
+                    }}
+                    onDragEnd={() => setListDrag(null)}
+                  >
+                    <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
                     {planHasIcon(el) ? (
                       <span className="cpe-chip" style={{ background: planPictoBg(el, planColorOf(el)) }} dangerouslySetInnerHTML={{ __html: planIconHtml(el) }} />
                     ) : (
@@ -360,7 +405,11 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
               onDuplicate={() => {
                 // Même texte, légende, couleur, icône, niveau, taille : une seule ligne dans la légende.
                 const id = `${selected.kind}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
-                change((list) => [...list, { ...selected, id, x: Math.min(98, selected.x + 2), y: Math.min(98, selected.y + 1) }]);
+                change((list) => {
+                  const copy = { ...list.find((el) => el.id === selected.id), id, x: Math.min(98, selected.x + 2), y: Math.min(98, selected.y + 1) };
+                  const index = list.findIndex((el) => el.id === selected.id);
+                  return [...list.slice(0, index + 1), copy, ...list.slice(index + 1)];
+                });
                 setSelectedId(id);
               }}
               onDelete={() => {
