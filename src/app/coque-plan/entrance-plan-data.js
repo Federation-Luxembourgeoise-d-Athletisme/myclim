@@ -11,6 +11,7 @@ import {
   PLAN_ICONS,
   PLAN_PALETTE,
   planIconSvg,
+  normalizePlanScale,
 } from "./coque-plan-data";
 import { PLAN_WALLS } from "./coque-plan-walls";
 
@@ -88,6 +89,8 @@ export function normalizeEntranceItem(raw = {}, index = 0) {
     item.icon = PLAN_ICONS[raw.icon] ? raw.icon : "";
     item.showText = item.icon ? Boolean(raw.showText) : true;
     item.rot = angle(raw.rot);
+    // Taille (1 = standard, alors pas enregistrée)
+    if (normalizePlanScale(raw.scale ?? 1) !== 1) item.scale = normalizePlanScale(raw.scale);
   }
   return item;
 }
@@ -294,7 +297,8 @@ export function entranceItemSvg(item, { lang = "fr", selected = false } = {}) {
     return `<g data-id="${esc(item.id)}"${sel}>${hit}${lineSvg(item)}</g>`;
   }
   const rot = item.rot ? ` rotate(${item.rot})` : "";
-  const transform = `translate(${r1(item.x)} ${r1(item.y)})${rot}`;
+  const scale = item.kind === "mark" && item.scale && item.scale !== 1 ? ` scale(${item.scale})` : "";
+  const transform = `translate(${r1(item.x)} ${r1(item.y)})${rot}${scale}`;
   if (item.kind === "zone") return `<g data-id="${esc(item.id)}"${sel} transform="${transform}">${zoneSvg(item, lang)}</g>`;
   if (item.kind === "furniture") return `<g data-id="${esc(item.id)}"${sel} transform="${transform}">${furnitureSvg(item)}</g>`;
   return `<g data-id="${esc(item.id)}"${sel} transform="${transform}">${pillSvg(item, entranceLabel(item, lang))}</g>`;

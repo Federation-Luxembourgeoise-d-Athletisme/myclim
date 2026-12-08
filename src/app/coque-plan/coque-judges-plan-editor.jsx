@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
 import { useLanguage } from "../language-context";
-import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg } from "./coque-plan-data";
-import { JUDGES_BOX, JUDGES_FACILITIES, JUDGES_SCALE, jAreaSize, jPoint, jScale, jText, jTransform, judgesPlanSvg, teamColor } from "./coque-judges-plan-data";
+import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg, planScale } from "./coque-plan-data";
+import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesPlanSvg, teamColor } from "./coque-judges-plan-data";
 import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judges-plan-hooks";
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
-import { RotationField } from "./coque-plan-editor";
+import { RotationField, ScaleField } from "./coque-plan-editor";
 import { PlanMarker } from "./coque-plan-view";
 import "./coque-plan.css";
 import "./coque-judges-plan.css";
@@ -432,30 +432,6 @@ function ColorField({ value, onChange }) {
   );
 }
 
-// Taille d'un repère ou d'une flèche : curseur + « Taille standard » (100 %).
-function ScaleField({ value, onChange }) {
-  const tr = useTr();
-  return (
-    <div className="cpe-field">
-      <span>{tr("Taille", "Size")} <small>{Math.round(value * 100)} %</small></span>
-      <div className="cpe-inline jpe-scale">
-        <input
-          type="range"
-          min={JUDGES_SCALE.min}
-          max={JUDGES_SCALE.max}
-          step={JUDGES_SCALE.step}
-          value={value}
-          aria-label={tr("Taille", "Size")}
-          onChange={(event) => onChange(Number(event.target.value))}
-        />
-        <button type="button" className="cpe-btn" disabled={value === 1} onClick={() => onChange(1)}>
-          {tr("Taille standard", "Standard size")}
-        </button>
-      </div>
-    </div>
-  );
-}
-
 function TextPair({ label, hint, fr, en, max, multiline = false, onChange }) {
   const tr = useTr();
   const Input = multiline ? "textarea" : "input";
@@ -524,6 +500,7 @@ function ElementDetail({ el, teams, onPatch, onDuplicate, onDelete }) {
             max={80}
             onChange={(lang, value) => onPatch(lang === "fr" ? { desc: value } : { descEn: value })}
           />
+          <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} />
         </>
       ) : (
         <>
@@ -573,7 +550,7 @@ function ElementDetail({ el, teams, onPatch, onDuplicate, onDelete }) {
             </div>
           ) : null}
           {el.kind === "mark" || el.kind === "area" ? <RotationField value={el.rot || 0} onChange={(rot) => onPatch({ rot })} /> : null}
-          {el.kind === "mark" || el.kind === "door" ? <ScaleField value={jScale(el)} onChange={(scale) => onPatch({ scale })} /> : null}
+          {el.kind === "mark" || el.kind === "door" ? <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} /> : null}
           {el.kind === "area" && !el.shape ? (
             <div className="cpe-field">
               <span>{tr("Taille", "Size")} <small>{tr("unités du plan (≈ 8 par mètre)", "plan units (≈ 8 per metre)")}</small></span>

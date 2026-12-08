@@ -20,6 +20,9 @@ import {
   planLabel,
   planPictoBg,
   planShowsText,
+  PLAN_SCALABLE_KINDS,
+  PLAN_SCALE,
+  planScale,
 } from "./coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan-hooks";
 import { syncPlanZones } from "./plan-zone-sync";
@@ -487,6 +490,30 @@ function IconPicker({ el, icons, onPatch, onAddIcon, onPatchIcon, onDeleteIcon }
   );
 }
 
+// Taille d'un élément : curseur + « Taille standard » (100 %). Sert aux trois plans.
+export function ScaleField({ value = 1, onChange }) {
+  const tr = useTr();
+  return (
+    <div className="cpe-field">
+      <span>{tr("Taille", "Size")} <small>{Math.round(value * 100)} %</small></span>
+      <div className="cpe-inline cpe-scale">
+        <input
+          type="range"
+          min={PLAN_SCALE.min}
+          max={PLAN_SCALE.max}
+          step={PLAN_SCALE.step}
+          value={value}
+          aria-label={tr("Taille", "Size")}
+          onChange={(event) => onChange(Number(event.target.value))}
+        />
+        <button type="button" className="cpe-btn" disabled={value === 1} onClick={() => onChange(1)}>
+          {tr("Taille standard", "Standard size")}
+        </button>
+      </div>
+    </div>
+  );
+}
+
 // Rotation d'une étiquette de texte : curseur, valeur exacte, raccourcis.
 export function RotationField({ value, onChange }) {
   const tr = useTr();
@@ -604,6 +631,7 @@ function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon
         <IconPicker el={el} icons={icons} onPatch={onPatch} onAddIcon={onAddIcon} onPatchIcon={onPatchIcon} onDeleteIcon={onDeleteIcon} />
       ) : null}
       {planShowsText(el) ? <RotationField value={el.rot || 0} onChange={(rot) => onPatch({ rot })} /> : null}
+      {PLAN_SCALABLE_KINDS.includes(el.kind) ? <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} /> : null}
       {el.kind === "area" && !el.shape ? (
         <div className="cpe-field">
           <span>{tr("Taille", "Size")} <small>{tr("unités du plan (la piste fait ~380 de large)", "map units (the track is ~380 wide)")}</small></span>

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
 import { PLAN_ICONS, planIconSvg } from "./coque-plan-data";
+import { ScaleField } from "./coque-plan-editor";
 import {
   barrierCount,
   ENTRANCE_COLORS,
@@ -524,6 +525,7 @@ function ItemDetail({ item, onPatch, onDuplicate, onDelete }) {
             ) : null}
           </div>
           <RotationButtons value={item.rot} onChange={(rot) => onPatch({ rot })} />
+          <ScaleField value={item.scale || 1} onChange={(scale) => onPatch({ scale })} />
           {colors}
         </>
       ) : null}

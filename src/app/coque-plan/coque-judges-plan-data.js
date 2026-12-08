@@ -4,7 +4,7 @@
 // couleur), les chambres d'appel, la scène, les haies, l'entrée de l'infield, la salle et la tribune
 // des juges, les bancs d'attente : chacun à sa place réelle, comme sur l'ancien plan des juges.
 // Même grille que les plans de la Coque (unités du plan) ; positions des éléments en % du cadre.
-import { lineSvg, normalizePlanElement, PLAN_PALETTE, planBaseSvg } from "./coque-plan-data";
+import { lineSvg, normalizePlanElement, normalizePlanScale, PLAN_PALETTE, planBaseSvg, planScale } from "./coque-plan-data";
 
 // Cadre (unités du plan) : la salle autour de la piste (gradins, warm-up, salon VIP), format A4 portrait.
 export const JUDGES_BOX = { x: 30, y: 260, w: 800, h: 1130 };
@@ -228,6 +228,7 @@ export function normalizeJudgesElements(list, teams) {
           descEn: String(raw.descEn ?? "").slice(0, 80),
           x: clampPct(raw.x),
           y: clampPct(raw.y),
+          ...(normalizePlanScale(raw.scale ?? 1) !== 1 ? { scale: normalizePlanScale(raw.scale) } : {}),
         };
       }
       // Repères, zones, flèches, lignes : mêmes règles que les plans de la Coque (sans niveau ni plans)
@@ -245,12 +246,6 @@ export function normalizeJudgesElements(list, teams) {
       if (el.kind === "mark" || el.kind === "area") {
         const rot = Math.round(num(raw.rot, 0));
         el.rot = ((((rot + 180) % 360) + 360) % 360) - 180;
-      }
-      // Taille (repères, flèches) : 1 = standard, pas enregistrée dans ce cas
-      delete el.scale;
-      if (el.kind === "mark" || el.kind === "door") {
-        const scale = Math.round(Math.min(2, Math.max(0.4, num(raw.scale, 1))) * 100) / 100;
-        if (scale !== 1) el.scale = scale;
       }
       return el;
     })
@@ -270,12 +265,10 @@ export const teamColor = (teams, id) => teams.find((t) => t.id === id)?.color ||
 // Position en unités du plan (lignes, poignées) et taille d'une zone en % du cadre
 export const jPoint = (el) => ({ X: B.x + (el.x / 100) * B.w, Y: B.y + (el.y / 100) * B.h });
 // Rotation d'un repère ou d'une zone rectangulaire (une zone dessinée tourne dans le SVG)
-// + taille d'un repère ou d'une flèche (scale, 1 = taille standard)
-export const JUDGES_SCALE = { min: 0.4, max: 2, step: 0.05 };
-export const jScale = (el) => ((el.kind === "mark" || el.kind === "door") && Number(el.scale) > 0 ? Number(el.scale) : 1);
+// + taille d'un juge, d'un repère ou d'une flèche (scale, 1 = taille standard)
 export const jTransform = (el) => {
   const rot = (el.kind === "mark" || (el.kind === "area" && !el.shape)) && el.rot ? el.rot : 0;
-  const scale = jScale(el);
+  const scale = planScale(el);
   if (!rot && scale === 1) return undefined;
   return `translate(-50%, -50%)${rot ? ` rotate(${rot}deg)` : ""}${scale !== 1 ? ` scale(${scale})` : ""}`;
 };

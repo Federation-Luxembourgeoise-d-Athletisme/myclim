@@ -103,9 +103,20 @@ export const planRotation = (el) => (planShowsText(el) ? el.rot || 0 : 0);
 // Icône à gauche dans l'étiquette (HTML) : blanche sur la couleur, ou image en couleurs sur un rond blanc.
 export const planPillIconHtml = (el) =>
   `<span class="cp-pill__ico${el.iconImg && !el.iconImg.mono ? " is-img" : ""}">${planIconHtml(el)}</span>`;
+// Taille d'un élément ponctuel (repère, flèche, zone numérotée, contrôle, juge) : 1 = taille standard.
+export const PLAN_SCALE = { min: 0.4, max: 2, step: 0.05 };
+export const PLAN_SCALABLE_KINDS = ["mark", "door", "zone", "ctrl", "judge"];
+export const normalizePlanScale = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 1;
+  return Math.round(Math.min(PLAN_SCALE.max, Math.max(PLAN_SCALE.min, n)) * 100) / 100;
+};
+export const planScale = (el) => (PLAN_SCALABLE_KINDS.includes(el?.kind) ? normalizePlanScale(el.scale ?? 1) : 1);
 export const planElTransform = (el) => {
   const rot = planRotation(el);
-  return rot ? `translate(-50%, -50%) rotate(${rot}deg)` : undefined;
+  const scale = planScale(el);
+  if (!rot && scale === 1) return undefined;
+  return `translate(-50%, -50%)${rot ? ` rotate(${rot}deg)` : ""}${scale !== 1 ? ` scale(${scale})` : ""}`;
 };
 
 const on = (...keys) => Object.fromEntries(PLAN_MAPS.map((m) => [m.key, keys.includes(m.key)]));
@@ -259,6 +270,8 @@ export function normalizePlanElement(raw = {}, index = 0) {
     element.showText = Boolean(raw.showText) && Boolean(element.icon);
   }
   if (kind === "door") element.angle = num(raw.angle, 0);
+  // Taille (1 = standard, alors pas enregistrée)
+  if (PLAN_SCALABLE_KINDS.includes(kind) && normalizePlanScale(raw.scale ?? 1) !== 1) element.scale = normalizePlanScale(raw.scale);
   if (kind === "facility") element.facility = PLAN_FACILITIES[raw.facility] ? raw.facility : "sprint";
   if (kind === "line") {
     element.dx = Math.max(-600, Math.min(600, num(raw.dx, 60)));
