@@ -834,7 +834,7 @@ function VolunteersPage(props) {
                   </button>
                 ) : null}
               </span>
-              <NavLink className="sheet-toolbar-link" to="/app/equipes/affectations">
+              <NavLink className="sheet-toolbar-link" to="/app/equipes">
                 {t("editInAssignments")}
               </NavLink>
             </>

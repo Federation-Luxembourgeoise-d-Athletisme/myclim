@@ -8,9 +8,10 @@ import { LEAD_ROLE, MEMBER_ROLE, createDirectMember, findActiveUserByEmail } fro
 const EMPTY = { firstName: "", lastName: "", email: "", teamName: "", memberRole: LEAD_ROLE };
 
 // canInvite : admin ou gestionnaire — envoie le lien d'activation (rôles bénévoles seulement).
-function DirectTeamLeadPanel({ teams, editionId, canInvite, syncTeams, syncProfile, onClose }) {
+// initialTeamName : équipe déjà choisie (ouvert depuis une équipe).
+function DirectTeamLeadPanel({ teams, editionId, canInvite, syncTeams, syncProfile, onClose, initialTeamName = "" }) {
   const tr = useTr();
-  const [form, setForm] = useState(EMPTY);
+  const [form, setForm] = useState({ ...EMPTY, teamName: initialTeamName });
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState(null);
   // Compte MyCLIM déjà existant pour l'e-mail saisi : on le relie, sans lien.
@@ -94,7 +95,7 @@ function DirectTeamLeadPanel({ teams, editionId, canInvite, syncTeams, syncProfi
       } else {
         setResult({ tone: "warning", text: tr(`${who} : ${asFr}. Un admin doit lui envoyer le lien d'activation (Utilisateurs & rôles › Inviter).`, `${who}: ${asEn}. An admin must send the activation link (Users & roles › Invite).`) });
       }
-      setForm(EMPTY);
+      setForm({ ...EMPTY, teamName: initialTeamName });
     } catch (createError) {
       console.error(createError);
       setResult({

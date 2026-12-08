@@ -189,6 +189,28 @@ function suggestTeams(volunteer, board, limit = 3) {
     .map(({ entry, prefers, speaks }) => ({ teamName: entry.team.roleName, prefers, speaks }));
 }
 
+// Équipe renommée (Équipes bénévoles, réglages de l'équipe) : ses membres
+// suivent le nouveau nom, avec la même fonction. Ce n'est pas un changement
+// d'affectation : statut et « informé » ne bougent pas.
+function buildRenameTeamPatch(volunteer = {}, oldName, newName) {
+  const current = getAssignedTeams(volunteer);
+  if (!current.some((name) => sameName(name, oldName))) return null;
+  const teams = current.map((name) => (sameName(name, oldName) ? newName : name));
+  const teamRoleAssignments = teams.reduce((accumulator, teamName) => {
+    accumulator[teamName] = getMemberRole(volunteer, teamName === newName ? oldName : teamName);
+    return accumulator;
+  }, {});
+  const rename = (name) => (sameName(name, oldName) ? newName : name);
+  return {
+    assignedRole: teams[0] || "",
+    assignedRoles: teams,
+    teamRoleAssignments,
+    teamRole: teams[0] ? teamRoleAssignments[teams[0]] : DEFAULT_MEMBER_ROLE,
+    ...(Array.isArray(volunteer.lastMailSentTeams) ? { lastMailSentTeams: volunteer.lastMailSentTeams.map(rename) } : {}),
+    ...(volunteer.lastMailSentRole ? { lastMailSentRole: rename(volunteer.lastMailSentRole) } : {}),
+  };
+}
+
 export {
   DEFAULT_MEMBER_ROLE,
   REPLACEMENT_ROLE,
@@ -196,10 +218,12 @@ export {
   buildAddTeamPatch,
   buildMemberRolePatch,
   buildRemoveTeamPatch,
+  buildRenameTeamPatch,
   buildTeamBoard,
   getAssignedTeams,
   getMemberRole,
   getStatusAfterInform,
+  sameName,
   needsInforming,
   suggestTeams,
   wasInformedOfTeam,

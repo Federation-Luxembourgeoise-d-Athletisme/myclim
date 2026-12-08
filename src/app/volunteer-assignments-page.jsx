@@ -1,34 +1,46 @@
 import { useEffect, useMemo, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { arrayUnion, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
-import { TEAM_CONFIGURATION_DOC_PATH, VOLUNTEER_ALERT_LOG_DOC_PATH } from "./seed-data";
+import { TEAM_CONFIGURATION_DOC_PATH, VOLUNTEER_ALERT_LOG_DOC_PATH, platformRoleOptions } from "./seed-data";
 import { defaultTeamRoles, getAvailableTeamRoles, normalizeTeamConfigurationPayload } from "./team-config";
 import { mapVolunteerApplicationToAdminVolunteer } from "./volunteer-helpers";
 import { useVolunteerApplicationsList } from "./volunteer-hooks";
 import { useAuth } from "../context/auth-context";
-import { useActiveEdition } from "./edition";
+import { getVolunteerRoleOptionNames, useActiveEdition, useVolunteerRoleOptions } from "./edition";
 import { getActiveRoles } from "./navigation";
 import { DirectTeamLeadPanel } from "./team-lead-direct";
 import { LEAD_ROLE, MEMBER_ROLE, createDirectMember } from "./direct-assignment";
 import { TeamAddPicker } from "./team-add-picker";
 import { useTr } from "./use-tr";
+import { rolesLinkedToTeam } from "./team-linked-roles";
+import "./teams-workspace.css";
 import {
+  REPLACEMENT_ROLE,
+  TEAM_LEAD_ROLE,
   buildAddTeamPatch,
   buildMemberRolePatch,
   buildRemoveTeamPatch,
+  buildRenameTeamPatch,
   buildTeamBoard,
   getAssignedTeams,
   getMemberRole,
   getStatusAfterInform,
   needsInforming,
-  suggestTeams,
+  sameName,
   wasInformedOfTeam,
 } from "./volunteer-assignment-helpers";
 
-// Équipes & affectations › Affectations : le seul endroit où l'on affecte,
-// change la fonction, retire et informe les bénévoles (maquette
-// design/affectations, validée par Margot le 09/11/2026). Bénévoles à placer
-// à gauche (glisser-déposer ou liste), équipes et leurs besoins à droite.
+// Équipes & affectations › Équipes bénévoles : une seule page pour régler
+// les équipes et les composer (Margot, 08/12/2026 : « on arrive pas à tout
+// faire sur une seule page ? », maquette design/equipes). À gauche les
+// équipes, au centre l'équipe choisie (réglages sur place, membres, ajout),
+// à droite les bénévoles à placer, ceux qui veulent cette équipe d'abord.
+// L'équipe choisie est dans l'adresse (?equipe=…) : on reste dessus. Sur
+// téléphone : la liste des équipes, puis l'équipe (← Toutes les équipes).
+// Remplace les anciens onglets Affectations et Récapitulatif.
+
+const ROLE_LABELS = Object.fromEntries(platformRoleOptions.map((role) => [role.value, role.label]));
 
 const DRAG_TYPE = "text/x-myclim-volunteer";
 
@@ -80,20 +92,27 @@ export function VolunteerAssignmentsPage({
   const [teams, setTeams] = useState(defaultTeamRoles);
   const [optimistic, setOptimistic] = useState({});
   const [search, setSearch] = useState("");
-  const [preferenceFilter, setPreferenceFilter] = useState("");
   const [languageFilter, setLanguageFilter] = useState("");
   const [sundayOnly, setSundayOnly] = useState(false);
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [dropTeam, setDropTeam] = useState("");
   const [status, setStatus] = useState(null);
   const [sending, setSending] = useState(false);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [teamSearch, setTeamSearch] = useState("");
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [settingsSaving, setSettingsSaving] = useState(false);
+  const [poolOpen, setPoolOpen] = useState(false);
+  const [teamsReady, setTeamsReady] = useState(false);
 
   useEffect(
     () =>
       onSnapshot(
         doc(db, ...TEAM_CONFIGURATION_DOC_PATH),
-        (snapshot) =>
-          setTeams(snapshot.exists() ? normalizeTeamConfigurationPayload(snapshot.data()).roles : defaultTeamRoles),
+        (snapshot) => {
+          setTeams(snapshot.exists() ? normalizeTeamConfigurationPayload(snapshot.data()).roles : defaultTeamRoles);
+          setTeamsReady(true);
+        },
         () => setTeams(defaultTeamRoles),
       ),
     [],
@@ -130,10 +149,6 @@ export function VolunteerAssignmentsPage({
     [board],
   );
 
-  const preferenceOptions = useMemo(
-    () => [...new Set(activeVolunteers.flatMap((volunteer) => volunteer.missionPreferences))].sort((a, b) => a.localeCompare(b, "fr")),
-    [activeVolunteers],
-  );
   const languageOptions = useMemo(
     () => [...new Set(activeVolunteers.flatMap((volunteer) => volunteer.languages))].sort((a, b) => a.localeCompare(b, "fr")),
     [activeVolunteers],
@@ -144,14 +159,39 @@ export function VolunteerAssignmentsPage({
     return activeVolunteers
       .filter((volunteer) => getAssignedTeams(volunteer).length === 0)
       .filter((volunteer) => !query || `${fullName(volunteer)} ${volunteer.email}`.toLowerCase().includes(query))
-      .filter((volunteer) => !preferenceFilter || volunteer.missionPreferences.includes(preferenceFilter))
       .filter((volunteer) => !languageFilter || volunteer.languages.includes(languageFilter))
       .filter((volunteer) => !sundayOnly || isSundayConfirmed(volunteer))
       .sort((left, right) => `${left.lastName} ${left.firstName}`.localeCompare(`${right.lastName} ${right.firstName}`, "fr"));
-  }, [activeVolunteers, languageFilter, preferenceFilter, search, sundayOnly]);
+  }, [activeVolunteers, languageFilter, search, sundayOnly]);
 
   const unassignedCount = activeVolunteers.filter((volunteer) => getAssignedTeams(volunteer).length === 0).length;
-  const visibleBoard = incompleteOnly ? board.filter((entry) => entry.missing > 0 || entry.missingLead) : board;
+  const teamNeedle = teamSearch.trim().toLowerCase();
+  const visibleBoard = board
+    .filter((entry) => !incompleteOnly || entry.missing > 0 || entry.missingLead)
+    .filter((entry) => !teamNeedle || entry.team.roleName.toLowerCase().includes(teamNeedle));
+  const teamsWithoutLead = board.filter((entry) => entry.missingLead).length;
+  // Équipe choisie : celle de l'adresse, sinon la première (bureau). « picked »
+  // sert au téléphone : sans équipe dans l'adresse, on montre la liste.
+  const pickedId = searchParams.get("equipe") || "";
+  const picked = board.some((entry) => entry.team.id === pickedId);
+  const selectedEntry = board.find((entry) => entry.team.id === pickedId) || board[0] || null;
+  const selectedTeamName = selectedEntry?.team.roleName || "";
+  // À placer, pour l'équipe choisie : ceux qui l'ont demandée d'abord, puis
+  // ceux qui parlent ses langues, puis les autres.
+  const poolGroups = useMemo(() => {
+    const required = (selectedEntry?.team.requiredLanguages || []).map((language) => language.toLowerCase());
+    const ranked = pool.map((volunteer) => {
+      const prefers = Boolean(selectedTeamName) && volunteer.missionPreferences.some((name) => sameName(name, selectedTeamName));
+      const languages = volunteer.languages.map((language) => language.toLowerCase());
+      const speaks = required.length > 0 && required.every((language) => languages.includes(language));
+      return { volunteer, prefers, speaks };
+    });
+    return [
+      { key: "prefers", label: tr(`Veulent ${selectedTeamName}`, `Want ${selectedTeamName}`), items: ranked.filter((item) => item.prefers) },
+      { key: "speaks", label: tr("Parlent les langues de l'équipe", "Speak the team's languages"), items: ranked.filter((item) => !item.prefers && item.speaks) },
+      { key: "others", label: tr("Autres, sans équipe", "Others, without a team"), items: ranked.filter((item) => !item.prefers && !item.speaks) },
+    ];
+  }, [pool, selectedEntry, selectedTeamName, tr]);
   const sortedActive = useMemo(
     () =>
       [...activeVolunteers].sort(
@@ -300,13 +340,13 @@ export function VolunteerAssignmentsPage({
     persist(volunteer, buildMemberRolePatch(volunteer, teamName, memberRole));
   }
 
-  async function sendAssignmentMails() {
-    if (!toInform.length) return;
+  async function sendAssignmentMails(list) {
+    if (!list.length) return;
     if (
       !window.confirm(
         tr(
-          `Envoyer l'e-mail d'affectation à ${toInform.length} bénévole(s) ?`,
-          `Send the assignment e-mail to ${toInform.length} volunteer(s)?`,
+          `Envoyer l'e-mail d'affectation à ${list.length} bénévole(s) ?`,
+          `Send the assignment e-mail to ${list.length} volunteer(s)?`,
         ),
       )
     )
@@ -317,7 +357,7 @@ export function VolunteerAssignmentsPage({
     let sent = 0;
     try {
       const { buildVolunteerRoleAssignmentMail, enqueueTransactionalMail } = await loadMailQueueModule();
-      for (const volunteer of toInform) {
+      for (const volunteer of list) {
         try {
           const teamsOfVolunteer = getAssignedTeams(volunteer);
           const [primaryTeam, ...otherTeams] = teamsOfVolunteer;
@@ -370,6 +410,110 @@ export function VolunteerAssignmentsPage({
     );
   }
 
+  // Liste des équipes du formulaire bénévole (appSettings/platform), comme le
+  // faisait l'ancienne page Équipes bénévoles : à jour après un ajout ou un
+  // changement de nom.
+  const publishedRoleOptions = useVolunteerRoleOptions();
+  const teamRoleNames = useMemo(() => getVolunteerRoleOptionNames(teams), [teams]);
+  useEffect(() => {
+    if (!teamsReady || !teamRoleNames.length) return;
+    if (JSON.stringify(teamRoleNames) === JSON.stringify(publishedRoleOptions)) return;
+    setDoc(doc(db, "appSettings", "platform"), { volunteerRoleOptions: teamRoleNames }, { merge: true }).catch((publishError) =>
+      console.warn("Unable to publish volunteer role options", publishError),
+    );
+  }, [teamsReady, teamRoleNames, publishedRoleOptions]);
+
+  function selectTeam(teamId) {
+    setSearchParams({ equipe: teamId });
+    setSettingsOpen(false);
+    setLeadPanelOpen(false);
+    // Téléphone : l'équipe remplace la liste, on remonte en haut de l'équipe.
+    if (window.matchMedia("(max-width: 760px)").matches) {
+      window.requestAnimationFrame(() => document.querySelector(".tw-main")?.scrollIntoView({ block: "start" }));
+    }
+  }
+
+  // Seules les équipes (roles) sont écrites : les compositions
+  // (teamAssignments) restent tenues par la synchro des candidatures.
+  async function saveRoles(nextRoles) {
+    await setDoc(doc(db, ...TEAM_CONFIGURATION_DOC_PATH), { roles: nextRoles, updatedAt: serverTimestamp() }, { merge: true });
+  }
+
+  async function addTeam() {
+    const names = new Set(teams.map((item) => item.roleName.trim().toLowerCase()));
+    let suffix = teams.length + 1;
+    let roleName = tr(`Nouvelle équipe ${suffix}`, `New team ${suffix}`);
+    while (names.has(roleName.toLowerCase())) {
+      suffix += 1;
+      roleName = tr(`Nouvelle équipe ${suffix}`, `New team ${suffix}`);
+    }
+    const nextRole = {
+      id: `role-${Date.now()}`,
+      roleName,
+      neededCount: 1,
+      expectedLeadCount: 1,
+      requiredLanguages: [],
+      briefingTime: "",
+      setupTime: "",
+      shiftTime: "",
+      leaderName: "",
+      leaderContact: "",
+      allowLeaderDocuments: false,
+      teamInfo: "",
+      teamInfoPlaceholder: "Décrivez ici les consignes, missions et informations utiles pour cette équipe.",
+      documents: [],
+      subRoles: [],
+    };
+    setStatus(null);
+    try {
+      await saveRoles([...teams, nextRole]);
+      setSearchParams({ equipe: nextRole.id });
+      setSettingsOpen(true);
+    } catch (saveError) {
+      setStatus({ tone: "error", text: tr(`L'équipe n'a pas pu être créée${describeError(saveError)}.`, `Could not create the team${describeError(saveError)}.`) });
+    }
+  }
+
+  async function saveTeamSettings(team, draft, members) {
+    if (!draft.roleName) return;
+    if (teams.some((item) => item.id !== team.id && sameName(item.roleName, draft.roleName))) {
+      setStatus({ tone: "error", text: tr(`Une équipe s'appelle déjà « ${draft.roleName} ».`, `A team is already called "${draft.roleName}".`) });
+      return;
+    }
+    const renamed = draft.roleName !== team.roleName;
+    setSettingsSaving(true);
+    setStatus(null);
+    try {
+      await saveRoles(teams.map((item) => (item.id === team.id ? { ...item, ...draft } : item)));
+      // Nouveau nom : les membres le suivent (même fonction, pas d'e-mail).
+      if (renamed) {
+        for (const { volunteer } of members) {
+          await persist(volunteer, buildRenameTeamPatch(volunteer, team.roleName, draft.roleName));
+        }
+      }
+      setSettingsOpen(false);
+      setStatus({ tone: "info", text: tr(`Réglages de ${draft.roleName} enregistrés.`, `${draft.roleName} settings saved.`) });
+    } catch (saveError) {
+      setStatus({ tone: "error", text: tr(`Réglages non enregistrés${describeError(saveError)}.`, `Settings not saved${describeError(saveError)}.`) });
+    } finally {
+      setSettingsSaving(false);
+    }
+  }
+
+  async function deleteTeam(team, memberCount) {
+    if (memberCount > 0) return;
+    if (!window.confirm(tr(`Supprimer l'équipe « ${team.roleName} » ?`, `Delete the team "${team.roleName}"?`))) return;
+    setStatus(null);
+    try {
+      await saveRoles(teams.filter((item) => item.id !== team.id));
+      setSearchParams({});
+      setSettingsOpen(false);
+      setStatus({ tone: "info", text: tr(`Équipe « ${team.roleName} » supprimée.`, `Team "${team.roleName}" deleted.`) });
+    } catch (deleteError) {
+      setStatus({ tone: "error", text: tr(`Suppression impossible${describeError(deleteError)}.`, `Could not delete${describeError(deleteError)}.`) });
+    }
+  }
+
   function onDragStart(event, volunteerId) {
     event.dataTransfer.setData(DRAG_TYPE, volunteerId);
     event.dataTransfer.effectAllowed = "copyMove";
@@ -396,190 +540,395 @@ export function VolunteerAssignmentsPage({
   if (loading) return <p className="assign-empty">{tr("Chargement des bénévoles…", "Loading volunteers…")}</p>;
   if (error) return <p className="assign-status assign-status--error">{tr("Impossible de charger les candidatures.", "Could not load the applications.")}</p>;
 
+  const entry = selectedEntry;
+  const team = entry?.team;
+  const memberRoles = team ? getAvailableTeamRoles(team) : [];
+  const teamToInform = entry ? entry.members.filter((member) => needsInforming(member.volunteer)).map((member) => member.volunteer) : [];
+  const shift = team ? String(team.shiftTime || "").split(" - ").map((part) => part.trim()) : [];
+  const shiftLabel = shift[0] && shift[1] ? `${shift[0]} – ${shift[1]}` : shift[0] ? tr(`dès ${shift[0]}`, `from ${shift[0]}`) : "";
+  const linkedRoles = team ? rolesLinkedToTeam(team.roleName) : [];
+
   return (
-    <div className="assign">
-      <div className="assign-bar">
-        <span className="assign-kpi"><b>{totals.needed}</b> {tr("places", "places")}</span>
-        <span className="assign-kpi"><b>{totals.placed}</b> {tr("affectés", "assigned")}</span>
-        <span className="assign-kpi assign-kpi--warn"><b>{totals.missing}</b> {tr("manquants", "missing")}</span>
-        <span className="assign-kpi assign-kpi--amber"><b>{toInform.length}</b> {tr("à informer", "to inform")}</span>
-        <button className="button button--secondary assign-bar__lead" type="button" onClick={() => setLeadPanelOpen((open) => !open)}>
-          {tr("+ Personne sans candidature", "+ Person without application")}
-        </button>
-        <button
-          className="button button--primary assign-bar__send"
-          disabled={!toInform.length || sending}
-          type="button"
-          onClick={sendAssignmentMails}
-        >
-          {sending
-            ? tr("Envoi…", "Sending…")
-            : tr(`Envoyer les e-mails d'affectation (${toInform.length})`, `Send assignment e-mails (${toInform.length})`)}
+    <div className={`tw${picked ? " tw--picked" : ""}`}>
+      <div className="tw-bar">
+        <span className="tw-kpi"><b>{totals.needed}</b> {tr("places", "places")}</span>
+        <span className="tw-kpi"><b>{totals.placed}</b> {tr("affectés", "assigned")}</span>
+        <span className="tw-kpi tw-kpi--red"><b>{totals.missing}</b> {tr("manquants", "missing")}</span>
+        <span className="tw-kpi tw-kpi--red"><b>{teamsWithoutLead}</b> {tr("sans chef", "without lead")}</span>
+        <span className="tw-kpi tw-kpi--amber"><b>{toInform.length}</b> {tr("à informer", "to inform")}</span>
+        <button className="tw-btn tw-btn--red tw-bar__send" disabled={!toInform.length || sending} type="button" onClick={() => sendAssignmentMails(toInform)}>
+          {sending ? tr("Envoi…", "Sending…") : tr(`Envoyer tous les e-mails (${toInform.length})`, `Send all e-mails (${toInform.length})`)}
         </button>
       </div>
 
-      {leadPanelOpen ? (
-        <DirectTeamLeadPanel
-          editionId={activeEditionId}
-          canInvite={canInvite}
-          syncProfile={syncVolunteerAssignmentToUserProfile}
-          syncTeams={syncVolunteerAssignmentsToTeamConfiguration}
-          teams={teams}
-          onClose={() => setLeadPanelOpen(false)}
-        />
-      ) : null}
-
       {status ? <p className={`assign-status assign-status--${status.tone}`}>{status.text}</p> : null}
 
-      <div className="assign-board">
-        <aside className="assign-pool">
-          <h3>{tr("À affecter", "To assign")} <span className="assign-count">{unassignedCount}</span></h3>
-          <div className="assign-filters">
-            <input placeholder={tr("Rechercher un nom", "Search a name")} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
-            <select value={preferenceFilter} onChange={(event) => setPreferenceFilter(event.target.value)}>
-              <option value="">{tr("Toutes les préférences", "All preferences")}</option>
-              {preferenceOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
-            <select value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value)}>
-              <option value="">{tr("Toutes les langues", "All languages")}</option>
-              {languageOptions.map((option) => <option key={option} value={option}>{option}</option>)}
-            </select>
-            <label className="assign-check">
-              <input checked={sundayOnly} type="checkbox" onChange={(event) => setSundayOnly(event.target.checked)} />
-              {tr("Seulement les dispos le dimanche", "Only available on Sunday")}
-            </label>
+      <div className="tw-grid">
+        {/* Équipes */}
+        <section className="tw-panel tw-teams">
+          <div className="tw-ph">
+            <h2>{tr("Équipes", "Teams")}</h2>
+            <span className="tw-count">{board.length}</span>
+            <button className="tw-btn tw-btn--sm tw-ph__end" type="button" onClick={addTeam}>{tr("+ Équipe", "+ Team")}</button>
           </div>
-          {pool.length ? null : <p className="assign-empty">{tr("Personne à affecter avec ces filtres.", "No one to assign with these filters.")}</p>}
-          {pool.map((volunteer) => {
-            const suggestions = suggestTeams(volunteer, board);
-            return (
-              <article key={volunteer.id} className="assign-person" draggable onDragStart={(event) => onDragStart(event, volunteer.id)}>
-                <div className="assign-person__name">
-                  <strong>{nameOf(volunteer)}</strong>
-                  {isSundayConfirmed(volunteer) ? null : <span className="status-pill status-pill--warn">{tr("Pas dispo dimanche", "Not available Sunday")}</span>}
-                </div>
-                <p className="assign-person__meta">
-                  {volunteer.languages.join(", ") || tr("Langues non renseignées", "Languages not given")}
-                  {volunteer.missionPreferences.length ? ` · ${tr("préfère", "prefers")} ${volunteer.missionPreferences.join(", ")}` : ""}
-                </p>
-                {suggestions.length ? (
-                  <div className="assign-suggest">
-                    {suggestions.map((suggestion) => (
-                      <button
-                        key={suggestion.teamName}
-                        aria-label={tr(`Affecter ${nameOf(volunteer)} à ${suggestion.teamName}`, `Assign ${nameOf(volunteer)} to ${suggestion.teamName}`)}
-                        className="assign-chip"
-                        title={[
-                          suggestion.prefers ? tr("préférence", "preference") : "",
-                          suggestion.speaks ? tr("langues de l'équipe", "team languages") : "",
-                        ]
-                          .filter(Boolean)
-                          .join(" + ")}
-                        type="button"
-                        onClick={() => addToTeam(volunteer.id, suggestion.teamName)}
-                      >
-                        + {suggestion.teamName}
-                      </button>
-                    ))}
-                  </div>
-                ) : null}
-                <select aria-label={tr(`Affecter ${nameOf(volunteer)}`, `Assign ${nameOf(volunteer)}`)} value="" onChange={(event) => addToTeam(volunteer.id, event.target.value)}>
-                  <option value="">{tr("Affecter à…", "Assign to…")}</option>
-                  {board.map((entry) => (
-                    <option key={entry.team.id} value={entry.team.roleName}>
-                      {entry.team.roleName} {entry.missing ? tr(`(manque ${entry.missing})`, `(${entry.missing} missing)`) : tr("(complète)", "(full)")}
-                    </option>
-                  ))}
-                </select>
-              </article>
-            );
-          })}
-          <p className="assign-note">
-            {tr(
-              "Glissez un bénévole sur une équipe, ou choisissez-la dans la liste. Un bénévole déjà affecté peut rejoindre une autre équipe depuis sa ligne (« + équipe »).",
-              "Drag a volunteer onto a team, or pick it from the list. An assigned volunteer can join another team from their row (\"+ team\").",
-            )}
-          </p>
-        </aside>
-
-        <section className="assign-teams">
-          <h3>
-            {tr("Équipes", "Teams")} <span className="assign-count">{board.length}</span>
-            <label className="assign-check assign-check--right">
-              <input checked={incompleteOnly} type="checkbox" onChange={(event) => setIncompleteOnly(event.target.checked)} />
-              {tr("Seulement les équipes incomplètes", "Only incomplete teams")}
-            </label>
-          </h3>
-          <div className="assign-grid">
-            {visibleBoard.map((entry) => {
-              const { team } = entry;
-              const memberRoles = getAvailableTeamRoles(team);
-              const info = [
-                team.shiftTime && tr(`Horaire ${team.shiftTime}`, `Shift ${team.shiftTime}`),
-                team.briefingTime && `briefing ${team.briefingTime}`,
-                team.requiredLanguages.length && team.requiredLanguages.join(", "),
-              ]
-                .filter(Boolean)
-                .join(" · ");
+          <div className="tw-pad">
+            <input className="tw-input" placeholder={tr("Chercher une équipe…", "Search a team…")} type="search" value={teamSearch} onChange={(event) => setTeamSearch(event.target.value)} />
+          </div>
+          <ul className="tw-tl">
+            {visibleBoard.map((item) => {
+              const leadNames = item.members.filter((member) => member.memberRole === TEAM_LEAD_ROLE).map((member) => nameOf(member.volunteer));
+              const replacements = item.members.filter((member) => member.memberRole === REPLACEMENT_ROLE).length;
+              const expectedLeads = Number(item.team.expectedLeadCount) || 0;
               return (
-                <article key={team.id} className={`assign-team${dropTeam === team.roleName ? " assign-team--drop" : ""}`} {...teamDropProps(team.roleName)}>
-                  <div className="assign-team__head">
-                    <strong>{team.roleName}</strong>
-                    {entry.missingLead ? <span className="status-pill status-pill--danger">{tr("Chef manquant", "No team lead")}</span> : null}
-                    <span className={`assign-team__need${entry.missing ? " assign-team__need--miss" : " assign-team__need--full"}`}>
-                      {entry.placed}/{entry.needed}{entry.missing ? tr(` · manque ${entry.missing}`, ` · ${entry.missing} missing`) : ""}
+                <li key={item.team.id}>
+                  <button
+                    className={`tw-tl__item${item.team.id === team?.id ? " is-on" : ""}${dropTeam === item.team.roleName ? " is-drop" : ""}`}
+                    type="button"
+                    onClick={() => selectTeam(item.team.id)}
+                    {...teamDropProps(item.team.roleName)}
+                  >
+                    <span className="tw-tl__name">{item.team.roleName}</span>
+                    <span className={`tw-tl__fill${item.missing ? " is-miss" : " is-ok"}`}>
+                      {item.placed}/{item.needed}
+                      {replacements ? <small> +{replacements} {tr("rempl.", "sub.")}</small> : null}
                     </span>
-                  </div>
-                  <div className="assign-gauge"><i style={{ width: `${entry.needed ? Math.min(100, (entry.placed / entry.needed) * 100) : 100}%` }} /></div>
-                  {info ? <p className="assign-team__info">{info}</p> : null}
-                  {entry.members.length ? null : <p className="assign-empty">{tr("Personne pour l'instant.", "No one yet.")}</p>}
-                  {entry.members.map(({ volunteer, memberRole }) => {
-                    const otherTeams = getAssignedTeams(volunteer).filter((name) => name !== team.roleName);
-                    const addableTeams = board.filter((other) => !getAssignedTeams(volunteer).includes(other.team.roleName));
-                    return (
-                      <div key={volunteer.id} className="assign-member">
-                        <span className="assign-member__name">
-                          {nameOf(volunteer)}
-                          {otherTeams.length ? <small>{tr("aussi", "also")} {otherTeams.join(", ")}</small> : null}
-                        </span>
-                        <select aria-label={tr(`Fonction de ${nameOf(volunteer)}`, `Role of ${nameOf(volunteer)}`)} value={memberRole} onChange={(event) => changeMemberRole(volunteer, team.roleName, event.target.value)}>
-                          {[...new Set([...memberRoles, memberRole])].map((role) => <option key={role} value={role}>{role}</option>)}
-                        </select>
-                        <span className={`status-pill ${volunteer.teamEmailSent ? "status-pill--ok" : "status-pill--warn"}`}>
-                          {volunteer.teamEmailSent ? tr("Informé", "Informed") : tr("À informer", "To inform")}
-                        </span>
-                        <select
-                          aria-label={tr(`Autre équipe pour ${nameOf(volunteer)}`, `Another team for ${nameOf(volunteer)}`)}
-                          className="assign-member__more"
-                          value=""
-                          onChange={(event) => addToTeam(volunteer.id, event.target.value)}
-                        >
-                          <option value="">{tr("+ équipe", "+ team")}</option>
-                          {addableTeams.map((other) => <option key={other.team.id} value={other.team.roleName}>{other.team.roleName}</option>)}
-                        </select>
-                        <button
-                          aria-label={tr(`Retirer ${nameOf(volunteer)} de ${team.roleName}`, `Remove ${nameOf(volunteer)} from ${team.roleName}`)}
-                          className="assign-member__remove"
-                          title={tr("Retirer de l'équipe", "Remove from team")}
-                          type="button" onClick={() => removeFromTeam(volunteer, team.roleName)}>
-                          ×
-                        </button>
-                      </div>
-                    );
-                  })}
-                  <TeamAddPicker
-                    getAssignedTeams={getAssignedTeams}
-                    teamName={team.roleName}
-                    volunteers={sortedActive}
-                    onAddAccount={addAccountToTeam}
-                    onAddVolunteer={addToTeam}
-                  />
-                </article>
+                    <span className="tw-gauge"><i style={{ width: `${item.needed ? Math.min(100, (item.placed / item.needed) * 100) : 100}%` }} /></span>
+                    <span className={`tw-tl__lead${item.missingLead ? " is-miss" : ""}`}>
+                      {item.missingLead
+                        ? tr("● chef manquant", "● no team lead")
+                        : expectedLeads === 0
+                          ? tr("pas de chef prévu", "no lead planned")
+                          : `${tr("Chef", "Lead")} : ${leadNames.join(", ")}`}
+                      {item.toInform ? <em>{item.toInform} {tr("à informer", "to inform")}</em> : null}
+                    </span>
+                  </button>
+                </li>
               );
             })}
+            {visibleBoard.length ? null : <li className="tw-empty">{tr("Aucune équipe.", "No team.")}</li>}
+          </ul>
+          <label className="tw-filter">
+            <input checked={incompleteOnly} type="checkbox" onChange={(event) => setIncompleteOnly(event.target.checked)} />
+            {tr("Seulement les incomplètes", "Only incomplete teams")}
+          </label>
+        </section>
+
+        {/* Équipe choisie */}
+        {entry ? (
+          <section className={`tw-panel tw-main${dropTeam === team.roleName ? " is-drop" : ""}`} {...teamDropProps(team.roleName)}>
+            <div className="tw-th">
+              <button className="tw-back" type="button" onClick={() => setSearchParams({})}>
+                ← {tr("Toutes les équipes", "All teams")}
+              </button>
+              <div className="tw-th__top">
+                <h2>{team.roleName}</h2>
+                {entry.missingLead ? <span className="tw-pill tw-pill--red">{tr("Chef manquant", "No team lead")}</span> : null}
+                {linkedRoles.length ? (
+                  <span className="tw-pill tw-pill--blue">
+                    {tr("Rôle lié", "Linked role")} : {linkedRoles.map((role) => ROLE_LABELS[role] || role).join(", ")}
+                  </span>
+                ) : null}
+                <button className="tw-btn tw-btn--sm tw-th__end" type="button" onClick={() => setSettingsOpen((open) => !open)}>
+                  {settingsOpen ? tr("Fermer les réglages", "Close settings") : tr("⚙ Réglages de l'équipe", "⚙ Team settings")}
+                </button>
+              </div>
+              <div className="tw-meta">
+                <span>{tr("Horaire", "Shift")} <b>{shiftLabel || "—"}</b></span>
+                <span>{tr("Mise en place", "Setup")} <b>{team.setupTime || "—"}</b></span>
+                <span>Briefing <b>{team.briefingTime || "—"}</b></span>
+                <span>{tr("Langues", "Languages")} <b>{team.requiredLanguages.join(", ") || "—"}</b></span>
+                <span>{tr("Chefs attendus", "Expected leads")} <b>{Number(team.expectedLeadCount) || 0}</b></span>
+              </div>
+              <div className="tw-prog">
+                <span className="tw-gauge tw-gauge--big"><i style={{ width: `${entry.needed ? Math.min(100, (entry.placed / entry.needed) * 100) : 100}%` }} /></span>
+                <span className={entry.missing ? "is-miss" : "is-ok"}>
+                  {entry.placed}/{entry.needed} · {entry.missing ? tr(`manque ${entry.missing}`, `${entry.missing} missing`) : tr("complet", "full")}
+                </span>
+              </div>
+            </div>
+
+            {settingsOpen ? (
+              <TeamSettingsForm
+                key={team.id}
+                team={team}
+                memberCount={entry.members.length}
+                saving={settingsSaving}
+                onCancel={() => setSettingsOpen(false)}
+                onDelete={() => deleteTeam(team, entry.members.length)}
+                onSave={(draft) => saveTeamSettings(team, draft, entry.members)}
+              />
+            ) : null}
+
+            {entry.missingLead && entry.members.length ? (
+              <div className="tw-alert">
+                <span>{tr("● Chef manquant — nommer :", "● No team lead — appoint:")}</span>
+                <select
+                  aria-label={tr("Nommer chef d'équipe", "Appoint team lead")}
+                  value=""
+                  onChange={(event) => {
+                    const member = entry.members.find((item) => item.volunteer.id === event.target.value);
+                    if (member) changeMemberRole(member.volunteer, team.roleName, TEAM_LEAD_ROLE);
+                  }}
+                >
+                  <option value="">{tr("choisir un membre…", "pick a member…")}</option>
+                  {entry.members.map((member) => (
+                    <option key={member.volunteer.id} value={member.volunteer.id}>{nameOf(member.volunteer)}</option>
+                  ))}
+                </select>
+              </div>
+            ) : null}
+
+            <div className="tw-members">
+              <div className="tw-row tw-row--head">
+                <span>{tr("Membre", "Member")}</span>
+                <span>{tr("Fonction", "Role")}</span>
+                <span>{tr("E-mail", "E-mail")}</span>
+                <span>{tr("Autres équipes", "Other teams")}</span>
+                <span />
+              </div>
+              {entry.members.length ? null : (
+                <p className="tw-empty">
+                  {tr("Personne dans cette équipe. Ajoutez quelqu'un ci-dessous ou depuis « À placer ».", "No one in this team yet. Add someone below or from \"To place\".")}
+                </p>
+              )}
+              {entry.members.map(({ volunteer, memberRole }) => {
+                const otherTeams = getAssignedTeams(volunteer).filter((name) => !sameName(name, team.roleName));
+                const addableTeams = board.filter((other) => !getAssignedTeams(volunteer).some((name) => sameName(name, other.team.roleName)));
+                return (
+                  <div key={volunteer.id} className="tw-row">
+                    <span className="tw-row__name">
+                      <strong>{nameOf(volunteer)}</strong>
+                      <small>{[volunteer.phone, volunteer.languages.join(", ")].filter(Boolean).join(" · ")}</small>
+                    </span>
+                    <select
+                      aria-label={tr(`Fonction de ${nameOf(volunteer)}`, `Role of ${nameOf(volunteer)}`)}
+                      className={memberRole === TEAM_LEAD_ROLE ? "is-lead" : ""}
+                      value={memberRole}
+                      onChange={(event) => changeMemberRole(volunteer, team.roleName, event.target.value)}
+                    >
+                      {[...new Set([...memberRoles, memberRole])].map((role) => <option key={role} value={role}>{role}</option>)}
+                    </select>
+                    <span>
+                      {volunteer.teamEmailSent ? (
+                        <span className="tw-pill tw-pill--green">{tr("Informé", "Informed")}</span>
+                      ) : (
+                        <span className="tw-pill tw-pill--amber">{tr("À informer", "To inform")}</span>
+                      )}
+                    </span>
+                    <span className="tw-row__others">
+                      {otherTeams.length ? <small>{otherTeams.join(", ")}</small> : null}
+                      <select
+                        aria-label={tr(`Autre équipe pour ${nameOf(volunteer)}`, `Another team for ${nameOf(volunteer)}`)}
+                        value=""
+                        onChange={(event) => addToTeam(volunteer.id, event.target.value)}
+                      >
+                        <option value="">{tr("+ équipe", "+ team")}</option>
+                        {addableTeams.map((other) => <option key={other.team.id} value={other.team.roleName}>{other.team.roleName}</option>)}
+                      </select>
+                    </span>
+                    <button
+                      aria-label={tr(`Retirer ${nameOf(volunteer)} de ${team.roleName}`, `Remove ${nameOf(volunteer)} from ${team.roleName}`)}
+                      className="tw-x"
+                      title={tr("Retirer de l'équipe", "Remove from team")}
+                      type="button"
+                      onClick={() => removeFromTeam(volunteer, team.roleName)}
+                    >
+                      ×
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="tw-add">
+              <TeamAddPicker
+                getAssignedTeams={getAssignedTeams}
+                teamName={team.roleName}
+                volunteers={sortedActive}
+                onAddAccount={addAccountToTeam}
+                onAddVolunteer={addToTeam}
+              />
+              <button className="tw-btn tw-btn--sm" type="button" onClick={() => setLeadPanelOpen((open) => !open)}>
+                {tr("+ Sans candidature", "+ Without application")}
+              </button>
+            </div>
+            {leadPanelOpen ? (
+              <DirectTeamLeadPanel
+                key={team.id}
+                editionId={activeEditionId}
+                canInvite={canInvite}
+                initialTeamName={team.roleName}
+                syncProfile={syncVolunteerAssignmentToUserProfile}
+                syncTeams={syncVolunteerAssignmentsToTeamConfiguration}
+                teams={teams}
+                onClose={() => setLeadPanelOpen(false)}
+              />
+            ) : null}
+
+            <div className="tw-foot">
+              <span>
+                {entry.members.length} {tr("membre(s)", "member(s)")} · {teamToInform.length} {tr("à informer", "to inform")}
+              </span>
+              <button className="tw-btn tw-btn--pri" disabled={!teamToInform.length || sending} type="button" onClick={() => sendAssignmentMails(teamToInform)}>
+                {tr(`Envoyer les e-mails de ${team.roleName} (${teamToInform.length})`, `Send ${team.roleName} e-mails (${teamToInform.length})`)}
+              </button>
+            </div>
+          </section>
+        ) : (
+          <section className="tw-panel tw-main"><p className="tw-empty">{tr("Créez une première équipe avec « + Équipe ».", "Create a first team with \"+ Team\".")}</p></section>
+        )}
+
+        {/* À placer */}
+        <section className={`tw-panel tw-pool${poolOpen ? " is-open" : ""}`}>
+          <button className="tw-ph tw-pool__toggle" type="button" onClick={() => setPoolOpen((open) => !open)}>
+            <h2>{tr("À placer", "To place")}</h2>
+            <span className="tw-count">{unassignedCount}</span>
+            <span className="tw-ph__end tw-pool__chev">{poolOpen ? "▲" : "▼"}</span>
+          </button>
+          <div className="tw-pool__body">
+            <div className="tw-pad tw-pool__filters">
+              <input className="tw-input" placeholder={tr("Chercher un bénévole…", "Search a volunteer…")} type="search" value={search} onChange={(event) => setSearch(event.target.value)} />
+              <select className="tw-input" value={languageFilter} onChange={(event) => setLanguageFilter(event.target.value)}>
+                <option value="">{tr("Toutes les langues", "All languages")}</option>
+                {languageOptions.map((option) => <option key={option} value={option}>{option}</option>)}
+              </select>
+              <label className="tw-filter tw-filter--plain">
+                <input checked={sundayOnly} type="checkbox" onChange={(event) => setSundayOnly(event.target.checked)} />
+                {tr("Dispos le dimanche", "Available on Sunday")}
+              </label>
+            </div>
+            {pool.length ? null : <p className="tw-empty">{tr("Personne à placer avec ces filtres.", "No one to place with these filters.")}</p>}
+            {poolGroups.map((group) =>
+              group.items.length ? (
+                <div key={group.key}>
+                  <div className="tw-sg-h">{group.label}</div>
+                  <ul className="tw-sg">
+                    {group.items.map(({ volunteer, prefers }) => (
+                      <li key={volunteer.id} draggable onDragStart={(event) => onDragStart(event, volunteer.id)}>
+                        <span className="tw-sg__name">
+                          {nameOf(volunteer)}
+                          {isSundayConfirmed(volunteer) ? null : <span className="tw-pill tw-pill--amber">{tr("Pas dispo dim.", "Not Sun.")}</span>}
+                        </span>
+                        {team ? (
+                          <button className="tw-btn tw-btn--sm" type="button" onClick={() => addToTeam(volunteer.id, team.roleName)}>
+                            + {team.roleName}
+                          </button>
+                        ) : null}
+                        <span className="tw-sg__meta">
+                          {prefers ? <b>★ </b> : null}
+                          {volunteer.languages.join(", ") || tr("Langues non renseignées", "Languages not given")}
+                          {volunteer.missionPreferences.length ? ` · ${tr("préfère", "prefers")} ${volunteer.missionPreferences.join(", ")}` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ) : null,
+            )}
           </div>
         </section>
       </div>
     </div>
+  );
+}
+
+const SETTINGS_LANGUAGES = ["Français", "Anglais", "Allemand", "Luxembourgeois"];
+
+// Réglages de l'équipe, ouverts sur place (Margot, 08/12/2026 : on reste
+// sur l'équipe, plus de va-et-vient entre Équipes bénévoles et Affectations).
+function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelete }) {
+  const tr = useTr();
+  const [shiftStart = "", shiftEnd = ""] = String(team.shiftTime || "").split(" - ").map((part) => part.trim());
+  const [draft, setDraft] = useState(() => ({
+    roleName: team.roleName,
+    neededCount: team.neededCount,
+    expectedLeadCount: team.expectedLeadCount,
+    setupTime: team.setupTime,
+    briefingTime: team.briefingTime,
+    shiftStart,
+    shiftEnd,
+    requiredLanguages: team.requiredLanguages,
+    subRoles: team.subRoles.join(", "),
+    teamInfo: team.teamInfo,
+  }));
+  const set = (key) => (event) => setDraft({ ...draft, [key]: event.target.value });
+  const languageLabels = {
+    Français: tr("Français", "French"),
+    Anglais: tr("Anglais", "English"),
+    Allemand: tr("Allemand", "German"),
+    Luxembourgeois: tr("Luxembourgeois", "Luxembourgish"),
+  };
+
+  function submit(event) {
+    event.preventDefault();
+    onSave({
+      roleName: draft.roleName.trim(),
+      neededCount: Math.max(0, Number(draft.neededCount) || 0),
+      expectedLeadCount: Math.max(0, Number(draft.expectedLeadCount) || 0),
+      setupTime: draft.setupTime,
+      briefingTime: draft.briefingTime,
+      shiftTime: draft.shiftStart || draft.shiftEnd ? `${draft.shiftStart} - ${draft.shiftEnd}`.trim() : "",
+      requiredLanguages: draft.requiredLanguages,
+      subRoles: [...new Set(draft.subRoles.split(",").map((value) => value.trim()).filter(Boolean))],
+      teamInfo: draft.teamInfo,
+    });
+  }
+
+  return (
+    <form className="tw-set" onSubmit={submit}>
+      <div className="tw-set__grid">
+        <label className="tw-set__wide">{tr("Nom de l'équipe", "Team name")}<input required value={draft.roleName} onChange={set("roleName")} /></label>
+        <label>{tr("Besoin", "Needed")}<input min="0" type="number" value={draft.neededCount} onChange={set("neededCount")} /></label>
+        <label>{tr("Chefs attendus", "Expected leads")}<input min="0" type="number" value={draft.expectedLeadCount} onChange={set("expectedLeadCount")} /></label>
+        <label>{tr("Mise en place", "Setup")}<input type="time" value={draft.setupTime} onChange={set("setupTime")} /></label>
+        <label>Briefing<input type="time" value={draft.briefingTime} onChange={set("briefingTime")} /></label>
+        <label>{tr("Début", "Start")}<input type="time" value={draft.shiftStart} onChange={set("shiftStart")} /></label>
+        <label>{tr("Fin", "End")}<input type="time" value={draft.shiftEnd} onChange={set("shiftEnd")} /></label>
+        <div className="tw-set__full">
+          <span>{tr("Langues demandées", "Required languages")}</span>
+          <div className="tw-set__checks">
+            {SETTINGS_LANGUAGES.map((language) => (
+              <label key={language}>
+                <input
+                  checked={draft.requiredLanguages.includes(language)}
+                  type="checkbox"
+                  onChange={(event) =>
+                    setDraft({
+                      ...draft,
+                      requiredLanguages: event.target.checked
+                        ? [...draft.requiredLanguages, language]
+                        : draft.requiredLanguages.filter((item) => item !== language),
+                    })
+                  }
+                />
+                {languageLabels[language]}
+              </label>
+            ))}
+          </div>
+        </div>
+        <label className="tw-set__full">
+          {tr("Sous-rôles (séparés par des virgules, repère seulement)", "Sub-roles (comma-separated, for reference only)")}
+          <input value={draft.subRoles} onChange={set("subRoles")} />
+        </label>
+        <label className="tw-set__full">
+          {tr("Informations pour l'équipe", "Information for the team")}
+          <textarea rows="3" value={draft.teamInfo} placeholder={team.teamInfoPlaceholder} onChange={set("teamInfo")} />
+        </label>
+      </div>
+      <div className="tw-set__actions">
+        <button
+          className="tw-btn tw-btn--sm tw-btn--ghost-red"
+          disabled={saving || memberCount > 0}
+          title={memberCount > 0 ? tr("Retirez d'abord les membres de l'équipe.", "Remove the team's members first.") : ""}
+          type="button"
+          onClick={onDelete}
+        >
+          {tr("Supprimer l'équipe", "Delete team")}
+        </button>
+        <span className="tw-grow" />
+        <button className="tw-btn tw-btn--sm" disabled={saving} type="button" onClick={onCancel}>{tr("Annuler", "Cancel")}</button>
+        <button className="tw-btn tw-btn--sm tw-btn--pri" disabled={saving} type="submit">{saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}</button>
+      </div>
+    </form>
   );
 }

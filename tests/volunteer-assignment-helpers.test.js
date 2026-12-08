@@ -5,6 +5,7 @@ import {
   buildAddTeamPatch,
   buildMemberRolePatch,
   buildRemoveTeamPatch,
+  buildRenameTeamPatch,
   buildTeamBoard,
   getStatusAfterInform,
   needsInforming,
@@ -105,4 +106,24 @@ test('wasInformedOfTeam: older files fall back on the primary team and the infor
   assert.equal(wasInformedOfTeam({ assignedRoles: ['Accueil', 'Warm-up'], teamEmailSent: true }, 'Warm-up'), true);
   assert.equal(wasInformedOfTeam({ assignedRoles: ['Accueil'], teamEmailSent: false, lastMailSentRole: 'Accueil' }, 'Accueil'), true);
   assert.equal(wasInformedOfTeam({ assignedRoles: ['Accueil'], teamEmailSent: false }, 'Accueil'), false);
+});
+
+test("renaming a team keeps its members and their role", () => {
+  const volunteer = {
+    assignedRole: "Transport",
+    assignedRoles: ["Transport", "Entrance"],
+    teamRoleAssignments: { Transport: "Chef d'équipe", Entrance: "Bénévole" },
+    workflowStatus: "Informé",
+    lastMailSentTeams: ["Transport", "Entrance"],
+    lastMailSentRole: "Transport",
+  };
+  const patch = buildRenameTeamPatch(volunteer, "transport", "Transport meeting");
+  assert.deepEqual(patch.assignedRoles, ["Transport meeting", "Entrance"]);
+  assert.equal(patch.assignedRole, "Transport meeting");
+  assert.deepEqual(patch.teamRoleAssignments, { "Transport meeting": "Chef d'équipe", Entrance: "Bénévole" });
+  assert.equal(patch.teamRole, "Chef d'équipe");
+  assert.deepEqual(patch.lastMailSentTeams, ["Transport meeting", "Entrance"]);
+  assert.equal(patch.lastMailSentRole, "Transport meeting");
+  assert.equal("workflowStatus" in patch, false);
+  assert.equal(buildRenameTeamPatch({ assignedRoles: ["Entrance"] }, "Transport", "X"), null);
 });

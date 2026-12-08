@@ -14,6 +14,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from "react-router-dom";
 import { AuthFormField } from "./app/form-components";
 import { LanguageProvider } from "./app/language";
@@ -304,8 +305,6 @@ const APPLICATIONS_TABS = [
 const TEAMS_TABS = [
   { to: "/app/equipes", end: true, labelKey: "tabTeamsVolunteer", label: "Équipes bénévoles" },
   { to: "/app/equipes/organisation", labelKey: "tabTeamsOrganisation", label: "Équipes organisation" },
-  { to: "/app/equipes/affectations", labelKey: "tabTeamsAssignments", label: "Affectations" },
-  { to: "/app/equipes/recapitulatif", labelKey: "tabTeamsOverview", label: "Récapitulatif" },
   { to: "/app/equipes/autour-du-meeting", labelKey: "tabTeamsSupport", label: "Autour du meeting" },
 ];
 
@@ -392,6 +391,12 @@ function TeamsPage({ view }) {
 // bénévoles qui se proposent pour les faire, sur la même page.
 // Équipes & affectations › Affectations : le seul écran pour affecter,
 // changer la fonction, retirer et informer les bénévoles.
+// Ancienne adresse Affectations : même page, équipe choisie (?equipe=…) gardée.
+function RedirectKeepingSearch({ to }) {
+  const { search } = useLocation();
+  return <Navigate replace to={`${to}${search}`} />;
+}
+
 function VolunteerAssignmentsPage() {
   return (
     <VolunteerAssignmentsPageScreen
@@ -719,13 +724,14 @@ export default function App() {
                   <Route path="alertes" element={<VolunteersPage view="alerts" />} />
                 </Route>
                 <Route path="equipes" element={<TabbedPage eyebrowKey="navSectionVolunteers" titleKey="navTeamsAssignments" title="Équipes & affectations" tabs={TEAMS_TABS} />}>
-                  <Route index element={<TeamsPage view="configuration" />} />
-                  <Route path="affectations" element={<VolunteerAssignmentsPage />} />
+                  {/* Équipes bénévoles = réglages + affectations sur une seule page (08/12/2026). */}
+                  <Route index element={<VolunteerAssignmentsPage />} />
+                  <Route path="affectations" element={<RedirectKeepingSearch to="/app/equipes" />} />
                   <Route path="organisation" element={<OrganisationTeamsPage />} />
                   {/* Planning : page à part dans le menu (Pilotage) ; anciennes adresses redirigées. */}
                   <Route path="planning" element={<Navigate replace to="/app/planning" />} />
                   <Route path="programme-dimanche" element={<Navigate replace to="/app/planning" />} />
-                  <Route path="recapitulatif" element={<TeamsPage view="overview" />} />
+                  <Route path="recapitulatif" element={<Navigate replace to="/app/equipes" />} />
                   <Route path="autour-du-meeting" element={<MeetingSupportPage />} />
                 </Route>
                 <Route path="ventes-billets" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navTicketSales" title="Ventes billets" tabs={[]} />}>
