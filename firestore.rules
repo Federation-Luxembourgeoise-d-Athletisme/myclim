@@ -504,6 +504,13 @@ service cloud.firestore {
          request.resource.data.status in ["todo", "doing", "done"]);
     }
 
+    // Infos pratiques de l'accueil MyCLIM, une liste par public : lues par
+    // tous les connectés, modifiées par l'organisation.
+    match /appSettings/homePracticalInfo {
+      allow read:  if isSignedIn();
+      allow write: if isAdminOrManager();
+    }
+
     match /appSettings/teamsConfiguration {
       allow read:  if isSignedIn();
       allow write: if isAdminOrManager();
