@@ -954,14 +954,32 @@ function RowDeleteCell({ athlete, onDelete }) {
   );
 }
 
-function EventCorrectionRow({ athlete, onSave, onSplit, onDelete }) {
+// `existing` = the same person's OTHER, already clean entries ({ label, gender })
+// — e.g. a re-import or an earlier split already put her in 60m W. Those
+// disciplines must not be created a second time.
+function isAlreadyEntered(existing, discipline, gender) {
+  const label = normalizeDisciplineLabel(discipline).label.toLowerCase();
+  return existing.some((e) => e.label.toLowerCase() === label && (!gender || !e.gender || e.gender === gender));
+}
+
+function EventCorrectionRow({ athlete, existing = [], onSave, onSplit, onDelete }) {
   const tr = useTr();
   const [value, setValue] = useState(guessEventCorrection(athlete.event));
   const [gender, setGender] = useState(() => detectTrailingGender(value));
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
   const [confirmingDelete, setConfirmingDelete] = useState(false);
-  const split = parseSplitValue(value);
+  const rawSplit = parseSplitValue(value);
+  // Disciplines of the guess, minus the ones she is already entered in.
+  const guessed = rawSplit
+    ? rawSplit
+    : (() => { const ev = parseEventField(value); return ev.discipline ? { disciplines: [ev.discipline], gender: ev.gender } : null; })();
+  const covered = guessed ? guessed.disciplines.filter((d) => isAlreadyEntered(existing, d, guessed.gender)) : [];
+  const missing = guessed ? guessed.disciplines.filter((d) => !covered.includes(d)) : [];
+  const allCovered = Boolean(guessed) && covered.length > 0 && missing.length === 0;
+  const split = rawSplit && missing.length > 1 ? { disciplines: missing, gender: rawSplit.gender } : null;
+  const suffix = guessed?.gender ? ` ${guessed.gender}` : "";
+  const valueToSave = rawSplit && missing.length === 1 ? `${missing[0]}${suffix}` : value.trim();
 
   function handleGenderChange(g) {
     setGender(g);
@@ -973,7 +991,7 @@ function EventCorrectionRow({ athlete, onSave, onSplit, onDelete }) {
   }
 
   async function handleSave() {
-    const trimmed = value.trim();
+    const trimmed = valueToSave;
     if (!trimmed) return;
     setSaving(true);
     try {
@@ -1036,13 +1054,25 @@ function EventCorrectionRow({ athlete, onSave, onSplit, onDelete }) {
       >
         {GENDER_OPTIONS.map((o) => <option key={o.value} value={o.value}>{tr(o.label, o.labelEn)}</option>)}
       </select>
-      {split ? (
+      {covered.length > 0 && (
+        <span style={{ color: "#166534", fontSize: "0.78rem" }}>
+          ✓ {tr("déjà inscrit·e en", "already entered in")} {covered.map((d) => `${d}${suffix}`).join(", ")}
+          {allCovered && ` — ${tr("cette fiche est un doublon", "this entry is a duplicate")}`}
+        </span>
+      )}
+      {allCovered ? (
+        !confirmingDelete && (
+          <button className="button button--secondary button--small" type="button" onClick={() => setConfirmingDelete(true)} disabled={saving}>
+            {tr("Supprimer le doublon", "Delete duplicate")}
+          </button>
+        )
+      ) : split ? (
         <button className="button button--secondary button--small" type="button" onClick={handleSplit} disabled={saving}>
           {saving ? "…" : tr(`Dupliquer sur ${split.disciplines.length} épreuves`, `Duplicate to ${split.disciplines.length} events`)}
         </button>
       ) : (
-        <button className="button button--secondary button--small" type="button" onClick={handleSave} disabled={saving || !value.trim()}>
-          {saving ? "…" : tr("Enregistrer", "Save")}
+        <button className="button button--secondary button--small" type="button" onClick={handleSave} disabled={saving || !valueToSave}>
+          {saving ? "…" : rawSplit && missing.length === 1 ? tr(`Enregistrer en ${valueToSave}`, `Save as ${valueToSave}`) : tr("Enregistrer", "Save")}
         </button>
       )}
       {saved && <span style={{ color: "#166534", fontSize: "0.78rem" }}>✓ {split ? tr("fiches créées", "entries created") : tr("enregistré", "saved")}</span>}
@@ -1067,7 +1097,7 @@ function EventCorrectionRow({ athlete, onSave, onSplit, onDelete }) {
             {tr("Annuler", "Cancel")}
           </button>
         </>
-      ) : (
+      ) : !allCovered && (
         <button
           className="button button--ghost button--small"
           type="button"
@@ -2599,6 +2629,23 @@ function AthletesListPage({ Panel }) {
     [athletes],
   );
 
+  // Same person's other, already clean entries — so the "à vérifier" panel
+  // doesn't offer to duplicate her into a race she's already in. Same person
+  // = same WAID, same registry link, or same first + last name.
+  function otherEntriesOf(athlete) {
+    const nameKey = (a) => `${a.lastName || ""}|${a.firstName || ""}`
+      .normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
+    const key = nameKey(athlete);
+    return athletesParsed
+      .filter((o) => o.id !== athlete.id && o._std.standardized)
+      .filter((o) => !athlete.editionId || !o.editionId || o.editionId === athlete.editionId)
+      .filter((o) =>
+        (athlete.waid && String(o.waid || "") === String(athlete.waid)) ||
+        (athlete.registryAthleteId && o.registryAthleteId === athlete.registryAthleteId) ||
+        (key !== "|" && nameKey(o) === key))
+      .map((o) => ({ label: o._std.label, gender: o._ev.gender || o._std.gender || null }));
+  }
+
   // ── Build dropdown option lists ─────────────────────────────────────────────
   const filterOptions = useMemo(() => {
     const disciplines = new Set();
@@ -3239,6 +3286,7 @@ function AthletesListPage({ Panel }) {
                                     <EventCorrectionRow
                                       key={a.id}
                                       athlete={a}
+                                      existing={otherEntriesOf(a)}
                                       onSave={handleFixEvent}
                                       onSplit={handleSplitEvent}
                                       onDelete={handleDeleteAthlete}
