@@ -67,7 +67,7 @@ const PLATFORM_ROLES = [
   { key: "gestionnaire",               label: "Gestionnaire" },
   { key: "chef_equipe",                label: "Chef d'équipe" },
   { key: "benevole",                   label: "Bénévole" },
-  { key: "parent_u14",                 label: "Parent U14" },
+  { key: "parent_u14",                 label: "Parent (U12–U16)" },
   { key: "chef_transport_athletes",    label: "Chef du Transport Athlètes" },
   { key: "benevole_transport_athletes", label: "Bénévole Transport Athlètes" },
 ];

@@ -220,7 +220,7 @@ const platformRoleOptions = [
   { value: "organisation", label: "Membre de l'organisation" },
   { value: "chef_equipe", label: "Chef d'équipe" },
   { value: "benevole", label: "Bénévole" },
-  { value: "parent_u14", label: "Parent U14" },
+  { value: "parent_u14", label: "Parent (U12–U16)" },
   { value: "athlete_preprogram", label: "Athlète courses nationales" },
   { value: "commission_athletes", label: "Commission des athlètes" },
   { value: "kine", label: "Kiné" },
