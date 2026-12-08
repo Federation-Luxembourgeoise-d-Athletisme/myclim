@@ -38,6 +38,7 @@ import {
   ShortcutsCard,
   VolunteerInviteCard,
 } from "./home-dashboard";
+import { MeetingDoctorButton } from "./meeting-doctor";
 import volunteerMissionPhoto from "../assets/site-gallery/gallery-volunteers.jpg";
 import { confirmLeaveIfUnsaved } from "./unsaved-changes-guard";
 import { useHasOwnMeetingTasks, useMyOrganisationTeams } from "./organisation-hooks";
@@ -770,6 +771,7 @@ function DashboardHome() {
               { key: "documents", count: documentsLoading ? "…" : leadDocumentsCount, tone: "info", label: tr("documents pour l'équipe", "team documents"), to: APP_ROUTES.myDocuments, actionLabel: openLabel },
             ]}
           />
+          <div className="home-doctor"><MeetingDoctorButton compact /></div>
           <p className="home-card__sub home-card__sub--soft">{t("dashboardTeamLeadDepartureReminder")}</p>
         </HomeCard>
       );

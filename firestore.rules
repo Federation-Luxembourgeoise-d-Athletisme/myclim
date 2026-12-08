@@ -506,6 +506,12 @@ service cloud.firestore {
 
     // Infos pratiques de l'accueil MyCLIM, une liste par public : lues par
     // tous les connectés, modifiées par l'organisation.
+    // Médecin du meeting : bouton « Appeler » des chefs d'équipe.
+    match /appSettings/meetingDoctor {
+      allow read:  if isAdminOrManager() || isTeamLead();
+      allow write: if isAdminOrManager();
+    }
+
     match /appSettings/homePracticalInfo {
       allow read:  if isSignedIn();
       allow write: if isAdminOrManager();

@@ -8,6 +8,8 @@ import { getDisplayName } from "./utils";
 import { useAuth } from "../context/auth-context";
 import { db } from "../services/firebase";
 import { useTr } from "./use-tr";
+import { getActiveRoles } from "./navigation";
+import { MeetingDoctorButton } from "./meeting-doctor";
 
 // Fonctions d'équipe enregistrées en français, affichées dans la langue choisie.
 const TEAM_ROLE_EN = { "Chef d'équipe": "Team leader", "Bénévole": "Volunteer", "Remplaçant": "Substitute" };
@@ -169,6 +171,7 @@ function TeamPage(props) {
           <h1>{tr("Mon équipe", "My team")}</h1>
           <p>{tr("Les informations et les membres des équipes que vous dirigez.", "Information and members of the teams you lead.")}</p>
         </div>
+        <MeetingDoctorButton canEdit={getActiveRoles(userProfile).some((role) => role === "admin" || role === "gestionnaire")} />
       </section>
 
       {error ? <p className="status-note">{error}</p> : null}
