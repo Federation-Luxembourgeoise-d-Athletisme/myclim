@@ -28,7 +28,10 @@ const APP_ROUTES = {
   emergencyExports: "/app/exports-urgence",
   calendar: "/app/calendrier",
   tasks: "/app/taches",
-  retroplanning: "/app/retroplanning",
+  // Rétroplanning : onglet de Planning pour l'organisation ; les membres qui
+  // ont leurs propres tâches gardent « Mes échéances » à l'ancienne adresse.
+  retroplanning: "/app/planning/retroplanning",
+  myRetroplanning: "/app/retroplanning",
   planning: "/app/planning",
   myPlanning: "/app/mon-planning",
   expenseClaims: "/app/decomptes",
@@ -170,7 +173,7 @@ const LINKS = {
   tasks: () => makeLink(APP_ROUTES.tasks, "navTasks", "Tâches", "check"),
   retroplanning: () => makeLink(APP_ROUTES.retroplanning, "navRetroplanning", "Rétroplanning", "calendar"),
   planning: () => makeLink(APP_ROUTES.planning, "navPlanning", "Planning", "calendar"),
-  myRetroplanning: () => makeLink(APP_ROUTES.retroplanning, "navMyRetroplanning", "Mes échéances", "calendar"),
+  myRetroplanning: () => makeLink(APP_ROUTES.myRetroplanning, "navMyRetroplanning", "Mes échéances", "calendar"),
   myPlanning: () => makeLink(APP_ROUTES.myPlanning, "navMyPlanning", "Mon planning", "calendar"),
   expenseClaims: () => makeLink(APP_ROUTES.expenseClaims, "navExpenseClaims", "Décomptes", "folder"),
   myExpenseClaims: () => makeLink(APP_ROUTES.myExpenseClaims, "navMyExpenseClaims", "Mes décomptes", "folder"),
@@ -261,7 +264,7 @@ function buildNavigationFromRoles(roles, options = {}) {
     return [
       LINKS.home(),
       section("mySpace", [options.hasOrganisationTeams && "myPlanning", "myExpenseClaims"]),
-      section("steering", ["edition", "retroplanning", "planning", "ticketSales", "budget", "expenseClaims", "documents"]),
+      section("steering", ["edition", "planning", "ticketSales", "budget", "expenseClaims", "documents"]),
       section("volunteers", ["applications", "teams"]),
       section("athletes", ["entries", "transport", "roadbook", "visaLetters", "physio", "results"]),
       section("animation", ["animation"]),
@@ -277,7 +280,7 @@ function buildNavigationFromRoles(roles, options = {}) {
     return [
       LINKS.home(),
       section("mySpace", personalLinkKeys(roles, options)),
-      section("steering", [has("gestionnaire_site") && "edition", "retroplanning", "planning", "ticketSales", has("budget") && "budget", has("budget") && "expenseClaims", "documents"]),
+      section("steering", [has("gestionnaire_site") && "edition", "planning", "ticketSales", has("budget") && "budget", has("budget") && "expenseClaims", "documents"]),
       section("volunteers", ["applications", "teams"]),
       // Engagés en lecture seule (modifs et imports : admin / meeting director).
       section("athletes", [

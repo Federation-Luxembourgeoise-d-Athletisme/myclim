@@ -80,6 +80,11 @@ import { db } from "./services/firebase";
 import "./App.css";
 import cmcmLogo from "./assets/cmcm-logo.png";
 
+const PLANNING_TABS = [
+  { to: "/app/planning", end: true, labelKey: "navPlanning", label: "Planning" },
+  { to: "/app/planning/retroplanning", labelKey: "navRetroplanning", label: "Rétroplanning" },
+];
+
 const VOLUNTEER_SUPPORT_AVAILABILITY_OPTIONS = [
   "Avant-meeting - vendredi matin",
   "Avant-meeting - vendredi après-midi",
@@ -712,8 +717,9 @@ export default function App() {
                 <Route path="ventes-billets" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navTicketSales" title="Ventes billets" tabs={[]} />}>
                   <Route index element={<TicketSalesPage />} />
                 </Route>
-                <Route path="planning" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navPlanning" title="Planning" tabs={[]} />}>
+                <Route path="planning" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navPlanning" title="Planning" tabs={PLANNING_TABS} />}>
                   <Route index element={<MeetingDayProgrammePage />} />
+                  <Route path="retroplanning" element={<RetroplanningPage />} />
                 </Route>
                 <Route path="u14/*" element={<U14Page />} />
                 <Route path="accreditations/*" element={<AccreditationsPage />} />
