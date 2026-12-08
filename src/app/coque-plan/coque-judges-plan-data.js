@@ -246,6 +246,12 @@ export function normalizeJudgesElements(list, teams) {
         const rot = Math.round(num(raw.rot, 0));
         el.rot = ((((rot + 180) % 360) + 360) % 360) - 180;
       }
+      // Taille (repères, flèches) : 1 = standard, pas enregistrée dans ce cas
+      delete el.scale;
+      if (el.kind === "mark" || el.kind === "door") {
+        const scale = Math.round(Math.min(2, Math.max(0.4, num(raw.scale, 1))) * 100) / 100;
+        if (scale !== 1) el.scale = scale;
+      }
       return el;
     })
     .filter(Boolean);
@@ -264,7 +270,14 @@ export const teamColor = (teams, id) => teams.find((t) => t.id === id)?.color ||
 // Position en unités du plan (lignes, poignées) et taille d'une zone en % du cadre
 export const jPoint = (el) => ({ X: B.x + (el.x / 100) * B.w, Y: B.y + (el.y / 100) * B.h });
 // Rotation d'un repère ou d'une zone rectangulaire (une zone dessinée tourne dans le SVG)
-export const jTransform = (el) =>
-  (el.kind === "mark" || (el.kind === "area" && !el.shape)) && el.rot ? `translate(-50%, -50%) rotate(${el.rot}deg)` : undefined;
+// + taille d'un repère ou d'une flèche (scale, 1 = taille standard)
+export const JUDGES_SCALE = { min: 0.4, max: 2, step: 0.05 };
+export const jScale = (el) => ((el.kind === "mark" || el.kind === "door") && Number(el.scale) > 0 ? Number(el.scale) : 1);
+export const jTransform = (el) => {
+  const rot = (el.kind === "mark" || (el.kind === "area" && !el.shape)) && el.rot ? el.rot : 0;
+  const scale = jScale(el);
+  if (!rot && scale === 1) return undefined;
+  return `translate(-50%, -50%)${rot ? ` rotate(${rot}deg)` : ""}${scale !== 1 ? ` scale(${scale})` : ""}`;
+};
 export const jAreaSize = (el) => ({ width: `${(el.w / B.w) * 100}%`, height: `${(el.h / B.h) * 100}%` });
 
