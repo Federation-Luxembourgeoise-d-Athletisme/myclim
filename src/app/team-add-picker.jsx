@@ -3,6 +3,7 @@ import { collection, getDocs, query, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { searchUserAccounts } from "./organisation-hooks";
 import { useTr } from "./use-tr";
+import { rolesLinkedToTeam } from "./team-linked-roles";
 import { platformRoleOptions } from "./seed-data";
 
 // « Ajouter quelqu'un » dans une carte d'équipe (Affectations). Margot,
@@ -31,12 +32,9 @@ function fullName(person) {
 // (synchro App.jsx). Margot, 12/11/2026 : un rôle transport donné à la main
 // (invitation) ne met personne dans l'équipe Transport ; la carte Transport
 // propose donc ces personnes, sans avertissement pour ces rôles-là.
-const TEAM_ROLES = {
-  transport: ["chef_transport_athletes", "benevole_transport_athletes"],
-};
-
+// Liste des équipes liées : team-linked-roles.js (Transport, équipe médicale ↔ Kiné).
 function teamRolesOf(teamName) {
-  return TEAM_ROLES[normalize(teamName).trim()] || [];
+  return rolesLinkedToTeam(teamName);
 }
 
 function roleWarnings(userTypes = [], teamName = "") {

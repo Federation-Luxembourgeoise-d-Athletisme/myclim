@@ -34,6 +34,7 @@ import { VolunteerAssignmentsPage as VolunteerAssignmentsPageScreen } from "./ap
 import { MeetingDayProgrammePage } from "./app/meeting-day-programme-page";
 import { OrganisationTeamsPage } from "./app/organisation-teams-page";
 import { RetroplanningPage } from "./app/retroplanning-page";
+import { isMedicalTeam, isTransportTeam } from "./app/team-linked-roles";
 import { EmergencyContactsSettingsPage } from "./app/meeting-doctor";
 import { MyPlanningPage } from "./app/my-planning-page";
 import { MyExpenseClaimsPage } from "./app/my-expense-claims-page";
@@ -162,7 +163,9 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
         : [],
   );
 
-  const isTransport = assignedRoles.some((r) => r.toLowerCase() === "transport");
+  const isTransport = assignedRoles.some((r) => isTransportTeam(r));
+  // Équipe médicale = les kinés : rôle Kiné (page Kiné, créneaux athlètes).
+  const isMedical = assignedRoles.some((r) => isMedicalTeam(r));
   const isTransportChief = isTransport && volunteer?.teamRole === "Chef d'équipe";
   // Chef d'au moins une équipe (rôle d'équipe principal ou par équipe) :
   // rôle plateforme chef_equipe (Mon équipe, Présences de l'équipe).
@@ -194,7 +197,7 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
     { merge: true },
   );
 
-  // Sync team-lead and transport platform roles based on team assignment. The roles can
+  // Sync team-lead, transport and physio (kine) platform roles based on team assignment. The roles can
   // also be given by hand (roles page, invitation — a transport chief rarely
   // fills the volunteer form), so the sync only removes what it added itself,
   // tracked in teamGrantedRoles.
@@ -202,6 +205,7 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
     ...(isTeamLead ? ["chef_equipe"] : []),
     ...(isTransport ? ["benevole_transport_athletes"] : []),
     ...(isTransportChief ? ["chef_transport_athletes"] : []),
+    ...(isMedical ? ["kine"] : []),
   ];
   const userSnapshot = await getDoc(doc(db, "users", userId));
   const userData = userSnapshot.exists() ? userSnapshot.data() : {};
