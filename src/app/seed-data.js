@@ -201,14 +201,9 @@ const volunteerWorkflowStatusOptions = [
   "Confirmé",
   "Annulé",
 ];
-const supportTaskOptions = [
-  "Montage",
-  "Préparation logistique",
-  "Accueil bénévoles",
-  "Distribution matériel",
-  "Démontage",
-  "Support terrain",
-];
+// Autour du meeting (Margot, 08/12/2026) : deux tâches seulement, surtout
+// Athlete shuttle (reliée à l'équipe du même nom), sinon l'aide au set-up.
+const supportTaskOptions = ["Athlete shuttle", "Aide au set-up"];
 const supportTaskDayOptions = ["Vendredi", "Samedi", "Dimanche", "Lundi"];
 
 const platformRoleOptions = [
