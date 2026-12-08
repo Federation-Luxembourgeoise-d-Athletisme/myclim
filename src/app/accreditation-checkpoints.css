@@ -104,3 +104,10 @@
 .ctl-types { display: grid; gap: 5px; margin-top: 10px; }
 .ctl-types > span { font-size: 10.5px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #6c7f8d; }
 .ctl-types small { font-size: 11px; color: #8a9aa7; text-transform: none; letter-spacing: 0; font-weight: 500; }
+
+/* Plan « Points de contrôle » sous la règle du contrôle choisi */
+.ctl-map { margin-top: 12px; padding-top: 10px; border-top: 1px solid #e3e9ee; }
+.ctl-map h4 { margin: 0 0 6px; font-size: 12px; font-weight: 700; color: #0b1b2b; }
+.ctl-map h4 small { font-weight: 500; color: #8a9aa7; margin-left: 4px; }
+.ctl-map .coque-plan { border: 1px solid #e3e9ee; border-radius: 6px; }
+.ctl-map .coque-plan__el[data-id^="ctrl"] { cursor: pointer; }
