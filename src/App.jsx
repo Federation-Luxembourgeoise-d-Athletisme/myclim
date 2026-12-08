@@ -34,6 +34,7 @@ import { VolunteerAssignmentsPage as VolunteerAssignmentsPageScreen } from "./ap
 import { MeetingDayProgrammePage } from "./app/meeting-day-programme-page";
 import { OrganisationTeamsPage } from "./app/organisation-teams-page";
 import { RetroplanningPage } from "./app/retroplanning-page";
+import { EmergencyContactsSettingsPage } from "./app/meeting-doctor";
 import { MyPlanningPage } from "./app/my-planning-page";
 import { MyExpenseClaimsPage } from "./app/my-expense-claims-page";
 import { ExpenseClaimsAdminPage } from "./app/expense-claims-admin-page";
@@ -272,8 +273,9 @@ const ENTRIES_TABS = [
 ];
 
 const SETTINGS_TABS = [
-  { to: "/app/reglages", end: true, label: "Certificat bénévole" },
-  { to: "/app/reglages/portail-athletes", label: "Portail athlètes" },
+  { to: "/app/reglages", end: true, labelKey: "tabVolunteerCertificate", label: "Certificat bénévole" },
+  { to: "/app/reglages/portail-athletes", labelKey: "tabAthletePortalSettings", label: "Portail athlètes" },
+  { to: "/app/reglages/contacts-urgence", label: "Contacts d'urgence", labelKey: "tabEmergencyContacts" },
   { to: "/app/reglages/maintenance", label: "Maintenance" },
 ];
 
@@ -690,6 +692,7 @@ export default function App() {
                 <Route path="reglages" element={<TabbedPage eyebrowKey="navSectionAdministration" titleKey="navSettings" title="Réglages" tabs={SETTINGS_TABS} />}>
                   <Route index element={<CertificateSettingsPage />} />
                   <Route path="portail-athletes" element={<AthletePortalSettingsPage />} />
+                  <Route path="contacts-urgence" element={<EmergencyContactsSettingsPage />} />
                   <Route path="maintenance" element={<MaintenancePage />} />
                 </Route>
               </Route>

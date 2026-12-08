@@ -33,3 +33,20 @@
 .doctor-call--edit input { min-width: 0; flex: 1 1 160px; padding: 6px 8px; border: 1px solid #c9d6e2; border-radius: 8px; font: inherit; font-size: 13px; }
 .doctor-call--empty { padding: 8px 12px; border: 1px dashed #e7a29b; border-radius: 10px; background: #fdecea; color: #7a1d14; font-size: 13px; }
 .doctor-call__error { color: #b42318; font-size: 12px; }
+a.doctor-call__ghost { text-decoration: none; }
+.doctor-settings { max-width: 720px; }
+.doctor-settings__card { display: grid; gap: 12px; padding: 16px 18px; border: 1px solid rgba(130, 148, 166, 0.24); border-radius: 14px; background: #fff; }
+.doctor-settings__head { display: flex; gap: 12px; align-items: flex-start; }
+.doctor-settings__head .doctor-call__icon { background: #b42318; }
+.doctor-settings__head h2 { margin: 0; font-size: 16px; }
+.doctor-settings__head p { margin: 2px 0 0; font-size: 13px; color: #627788; }
+.doctor-settings__form { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.doctor-settings__form label { display: grid; gap: 4px; font-size: 12.5px; font-weight: 600; color: #17324a; }
+.doctor-settings__form input { padding: 7px 9px; border: 1px solid #c9d6e2; border-radius: 8px; font: inherit; font-size: 13.5px; font-weight: 400; }
+.doctor-settings__actions { grid-column: 1 / -1; display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+.doctor-settings__msg { margin-right: auto; font-size: 12.5px; }
+.doctor-settings__msg--ok { color: #0f7a4a; }
+.doctor-settings__msg--error { color: #b42318; }
+.doctor-settings__preview { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; padding-top: 10px; border-top: 1px solid rgba(130, 148, 166, 0.24); font-size: 12.5px; color: #627788; }
+.doctor-settings__note { margin: 0; font-size: 13px; color: #627788; }
+@media (max-width: 560px) { .doctor-settings__form { grid-template-columns: 1fr; } }

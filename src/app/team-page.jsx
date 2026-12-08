@@ -171,7 +171,7 @@ function TeamPage(props) {
           <h1>{tr("Mon équipe", "My team")}</h1>
           <p>{tr("Les informations et les membres des équipes que vous dirigez.", "Information and members of the teams you lead.")}</p>
         </div>
-        <MeetingDoctorButton canEdit={getActiveRoles(userProfile).some((role) => role === "admin" || role === "gestionnaire")} />
+        <MeetingDoctorButton isAdmin={getActiveRoles(userProfile).includes("admin")} />
       </section>
 
       {error ? <p className="status-note">{error}</p> : null}
