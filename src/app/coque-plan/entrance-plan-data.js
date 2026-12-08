@@ -202,7 +202,7 @@ export function entranceBaseSvgInner({ lang = "fr", grid = false } = {}) {
   const sy0 = (i1[1] + i2[1] + o1[1] + o2[1]) / 4;
   const sasAngle = r1((Math.atan2(-uy, -ux) * 180) / Math.PI);
   const doors = `${doorRow(i1, i2)}${doorRow(o1, o2)}
-    <text x="${r1(sx0)}" y="${r1(sy0 + 2.4)}" transform="rotate(${sasAngle} ${r1(sx0)} ${r1(sy0)})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="7" letter-spacing="1.5" fill="#0f8a5f">SAS</text>`;
+    <text x="${r1(sx0)}" y="${r1(sy0 + 2.4)}" transform="rotate(${sasAngle} ${r1(sx0)} ${r1(sy0)})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="7" letter-spacing="1.5" fill="#0f8a5f">${en ? "MAIN ENTRANCE" : "ENTRÉE PRINCIPALE"}</text>`;
   return `<defs><pattern id="${hatch}" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#d3dae0" stroke-width="1.6" /></pattern></defs>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" />
     <path d="${PLAN_GYM_PATH}" fill="url(#${hatch})" />
