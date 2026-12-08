@@ -735,7 +735,7 @@ export function VolunteerAssignmentsPage({
                         value=""
                         onChange={(event) => addToTeam(volunteer.id, event.target.value)}
                       >
-                        <option value="">{tr("+ équipe", "+ team")}</option>
+                        <option value="">{tr("Aussi dans une autre équipe…", "Also in another team…")}</option>
                         {addableTeams.map((other) => <option key={other.team.id} value={other.team.roleName}>{other.team.roleName}</option>)}
                       </select>
                     </span>
@@ -937,7 +937,7 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
         </label>
         <label className="tw-set__full">
           {tr("Informations pour l'équipe", "Information for the team")}
-          <textarea rows="3" value={draft.teamInfo} placeholder={team.teamInfoPlaceholder} onChange={set("teamInfo")} />
+          <textarea rows="3" value={draft.teamInfo} placeholder={tr("Vide pour l'instant — consignes, missions, infos utiles pour cette équipe…", "Empty for now — instructions, tasks, useful info for this team…")} onChange={set("teamInfo")} />
         </label>
       </div>
       <div className="tw-set__actions">

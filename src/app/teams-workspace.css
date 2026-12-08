@@ -172,3 +172,5 @@
 .tw-set__offday { display: flex !important; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid #ddd0f3; border-radius: 8px; background: #faf7ff; font-weight: 400 !important; color: #17324a !important; font-size: 12.5px !important; }
 .tw .tw-set__offday input { width: auto; flex: 0 0 auto; margin: 2px 0 0; }
 .tw-set__offday strong { color: #5b3ba3; }
+
+.tw-set__grid textarea::placeholder { color: #a9b6c2; font-style: italic; }
