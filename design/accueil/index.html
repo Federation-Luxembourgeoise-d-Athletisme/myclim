@@ -19,7 +19,7 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
 .roles button.on{background:var(--ink);border-color:var(--ink);color:#fff}
 
 /* Hero */
-.hero{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(120deg,#0f2747 0%,#1a4aa1 62%,#2b63c4 100%);color:#fff;padding:22px 24px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
+.hero{position:relative;overflow:hidden;border-radius:16px;background:linear-gradient(95deg,rgba(12,32,62,.94) 0%,rgba(18,52,120,.82) 48%,rgba(26,74,161,.25) 100%),var(--photo,none) center 35%/cover,#1a4aa1;color:#fff;padding:30px 26px;min-height:230px;display:grid;grid-template-columns:1fr auto;gap:18px;align-items:center}
 .hero::after{content:"";position:absolute;right:-60px;bottom:-90px;width:320px;height:320px;border-radius:50%;border:38px solid rgba(255,255,255,.06)}
 .hero .hi{font-size:12px;letter-spacing:.12em;text-transform:uppercase;opacity:.75;font-weight:700}
 .hero h1{margin:4px 0 6px;font-size:25px;font-weight:700}
@@ -27,7 +27,7 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
 .hero .meta{display:flex;flex-wrap:wrap;gap:6px 16px;margin-top:12px;font-size:13px;opacity:.95}
 .hero .meta span{display:inline-flex;gap:6px;align-items:center}
 .hero .meta svg{width:15px;height:15px;stroke:currentColor;fill:none;stroke-width:1.8}
-.count{position:relative;z-index:1;text-align:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 18px;min-width:132px}
+.count{position:relative;z-index:1;text-align:center;background:rgba(12,32,62,.55);backdrop-filter:blur(6px);border:1px solid rgba(255,255,255,.25);border-radius:14px;padding:12px 18px;min-width:132px}
 .count b{display:block;font-size:34px;line-height:1;font-weight:800}
 .count small{font-size:12px;opacity:.8}
 .tag{display:inline-block;font-size:11px;font-weight:700;border-radius:999px;padding:1px 8px;background:rgba(255,255,255,.16)}
@@ -104,6 +104,27 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
 .btn.ghost{background:#fff;color:var(--blue);border-color:#c5d9f1}
 .quote{font-size:12.5px;color:var(--muted);font-style:italic;margin-top:8px}
 [hidden]{display:none!important}
+.ic{width:28px;height:28px;border-radius:8px;display:inline-grid;place-items:center;background:var(--blue-soft);flex:0 0 auto}
+.ic svg{width:16px;height:16px;stroke:var(--blue);fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.ic.red{background:#fdecee}.ic.red svg{stroke:var(--red)}
+.ic.green{background:var(--green-soft)}.ic.green svg{stroke:var(--green)}
+.ic.amber{background:var(--amber-soft)}.ic.amber svg{stroke:var(--amber)}
+.kpi{display:flex;gap:10px;align-items:center}
+.kpi .ic{width:36px;height:36px;border-radius:10px}.kpi .ic svg{width:19px;height:19px}
+.frow{display:flex;gap:10px;align-items:flex-start;padding:6px 0;border-top:1px solid var(--line);font-size:13px}
+.frow:first-child{border-top:0}
+.frow .ic{width:26px;height:26px}
+.frow small{display:block;color:var(--muted);font-size:11.5px}
+.frow b{font-weight:600}
+.photo-card{padding:0;overflow:hidden}
+.photo-card img{display:block;width:100%;height:150px;object-fit:cover}
+.photo-card .in{padding:12px 16px 14px}
+.gallery{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-top:8px}
+.gallery img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:9px;display:block}
+.mission-photo{width:44px;height:44px;border-radius:50%;object-fit:cover}
+.invite{display:grid;grid-template-columns:92px 1fr;gap:12px;align-items:center}
+.invite img{width:92px;height:92px;border-radius:12px;object-fit:cover}
+.credit{font-size:10.5px;color:var(--dim);margin-top:6px}
 </style>
 </head>
 <body>
@@ -139,7 +160,7 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
     <div class="col">
       <!-- PARENT -->
       <section class="card" data-role="parent">
-        <div class="card-h"><h2>Mes enfants</h2><a class="link" href="#">Gérer mes enfants →</a></div>
+        <div class="card-h"><h2><span class="ic" data-ic="kid"></span>Mes enfants</h2><a class="link" href="#">Gérer mes enfants →</a></div>
         <p class="sub">Inscriptions pour l'édition 2027.</p>
         <div class="focus">
           <div class="avatar">LM</div>
@@ -167,24 +188,24 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
 
       <!-- BENEVOLE -->
       <section class="card" data-role="benevole" hidden>
-        <div class="card-h"><h2>Ma mission</h2><span class="pill ok">Affecté</span></div>
+        <div class="card-h"><h2><span class="ic" data-ic="flag"></span>Ma mission</h2><span class="pill ok">Affecté</span></div>
         <p class="sub">Ce que vous ferez le jour du meeting.</p>
         <div class="focus">
-          <div class="avatar">🏁</div>
+          <img class="mission-photo" src="/src/assets/site-gallery/gallery-volunteers.jpg" alt="">
           <div><div class="n">Chambre d'appel</div><div class="m">Équipe de 8 · chef d'équipe : Paul Weber</div></div>
           <a class="link" href="#">Voir l'équipe →</a>
         </div>
-        <dl class="facts" style="margin-top:6px">
-          <dt>Arrivée</dt><dd>12:30 · entrée bénévoles, côté parking P2</dd>
-          <dt>Briefing</dt><dd>13:00 · salle de réunion, niveau 1</dd>
-          <dt>Fin prévue</dt><dd>19:30</dd>
-          <dt>Repas</dt><dd>Lunch offert 12:30–13:00</dd>
-        </dl>
+        <div style="margin-top:4px">
+          <div class="frow"><span class="ic" data-ic="clock"></span><div><small>Arrivée</small><b>12:30 · entrée bénévoles, côté parking P2</b></div></div>
+          <div class="frow"><span class="ic" data-ic="mic"></span><div><small>Briefing</small><b>13:00 · salle de réunion, niveau 1</b></div></div>
+          <div class="frow"><span class="ic" data-ic="flag"></span><div><small>Fin prévue</small><b>19:30</b></div></div>
+          <div class="frow"><span class="ic amber" data-ic="food"></span><div><small>Repas</small><b>Lunch offert 12:30–13:00</b></div></div>
+        </div>
       </section>
 
       <!-- CHEF -->
       <section class="card" data-role="chef" hidden>
-        <div class="card-h"><h2>Mon équipe · Chambre d'appel</h2><a class="link" href="#">Ouvrir l'équipe →</a></div>
+        <div class="card-h"><h2><span class="ic" data-ic="team"></span>Mon équipe · Chambre d'appel</h2><a class="link" href="#">Ouvrir l'équipe →</a></div>
         <p class="sub">8 places · briefing 13:00.</p>
         <ul class="list">
           <li><span class="pill ok">7 / 8</span><span class="grow">membres affectés — 1 place à pourvoir</span><a class="link" href="#">Compléter</a></li>
@@ -196,29 +217,41 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
 
       <!-- GESTIONNAIRE / ADMIN : à traiter -->
       <section class="card" data-role="gest admin" hidden>
-        <div class="card-h"><h2>À traiter</h2><span class="sub" style="margin:0" id="todoSub">Trié par urgence</span></div>
+        <div class="card-h"><h2><span class="ic red" data-ic="bell"></span>À traiter</h2><span class="sub" style="margin:0" id="todoSub">Trié par urgence</span></div>
         <ul class="list" id="todoList"></ul>
       </section>
 
       <!-- Échéances (tous) -->
       <section class="card">
-        <div class="card-h"><h2>Prochaines échéances</h2><a class="link" href="#">Planning →</a></div>
+        <div class="card-h"><h2><span class="ic" data-ic="cal"></span>Prochaines échéances</h2><a class="link" href="#">Planning →</a></div>
         <ul class="list" id="deadlines"></ul>
+      </section>
+      <section class="card">
+        <div class="card-h"><h2><span class="ic red" data-ic="camera"></span>L'édition 2026 en images</h2><a class="link" href="#">Galerie →</a></div>
+        <div class="gallery">
+          <img src="/src/assets/site-gallery/ambiance-1.jpg" alt="">
+          <img src="/src/assets/site-gallery/preprog-kids-2.jpg" alt="">
+          <img src="/src/assets/site-gallery/gallery-winner.jpg" alt="">
+          <img src="/src/assets/site-gallery/ticket-ambiance-2.jpg" alt="">
+        </div>
       </section>
     </div>
 
     <div class="col">
       <!-- Infos pratiques -->
-      <section class="card">
-        <h2>Infos pratiques</h2>
+      <section class="card photo-card">
+        <img src="/src/assets/site-gallery/Coque2026-2.jpg" alt="La Coque">
+        <div class="in">
+        <h2><span class="ic" data-ic="info"></span>Infos pratiques</h2>
         <p class="sub">Pour le jour du meeting.</p>
-        <dl class="facts" id="facts"></dl>
+        <div id="facts"></div>
         <a class="btn ghost" href="#">Plan d'accès</a>
+        </div>
       </section>
 
       <!-- Contact -->
       <section class="card">
-        <h2>Une question ?</h2>
+        <h2><span class="ic green" data-ic="chat"></span>Une question ?</h2>
         <p class="sub" id="contactSub">L'équipe d'organisation vous répond.</p>
         <div class="contact" id="contact">
           <div class="avatar">PP</div>
@@ -228,17 +261,19 @@ body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var
 
       <!-- Raccourcis -->
       <section class="card">
-        <h2>Accès rapides</h2>
+        <h2><span class="ic" data-ic="grid"></span>Accès rapides</h2>
         <p class="sub">Vos modules.</p>
         <div class="short" id="shortcuts"></div>
       </section>
 
       <!-- Invitation bénévole (parent) -->
       <section class="card invite" data-role="parent">
-        <h2>Envie de vivre le meeting de l'intérieur ?</h2>
+        <img src="/src/assets/site-gallery/gallery-volunteers.jpg" alt="">
+        <div><h2>Envie de vivre le meeting de l'intérieur ?</h2>
         <p class="sub" style="margin-bottom:0">Plus de 150 bénévoles font tourner la journée. Choisissez une mission qui vous laisse voir la course de votre enfant.</p>
-        <a class="btn" href="#">Devenir bénévole</a>
+        <a class="btn" href="#">Devenir bénévole</a></div>
       </section>
+
     </div>
   </div>
 </div>
@@ -253,8 +288,30 @@ const ICON = {
   euro:'<path d="M17 6a7 7 0 1 0 0 12M4 10h9M4 14h9"/>',
   badge:'<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/>',
   map:'<path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2Z"/><path d="M9 4v14M15 6v14"/>',
-  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'
+  chart:'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>',
+  flag:'<path d="M5 21V4M5 4h11l-2 4 2 4H5"/>',
+  bell:'<path d="M6 16V11a6 6 0 0 1 12 0v5l2 2H4l2-2ZM10 21h4"/>',
+  info:'<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/>',
+  chat:'<path d="M4 5h16v11H9l-5 4V5Z"/><path d="M8 10h8M8 13h5"/>',
+  grid:'<rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/>',
+  clock:'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
+  mic:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>',
+  food:'<path d="M7 3v8M5 3v5a2 2 0 0 0 4 0V3M7 11v10M17 3c-2 2-2 6 0 8v10"/>',
+  camera:'<path d="M4 8h3l2-3h6l2 3h3v11H4V8Z"/><circle cx="12" cy="13" r="3.5"/>',
+  pin:'<path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11Z"/><circle cx="12" cy="10" r="2.5"/>',
+  door:'<path d="M6 21V4h10v17M4 21h16M13 12h.5"/>',
+  bag:'<path d="M5 8h14l-1 12H6L5 8Z"/><path d="M9 8V6a3 3 0 0 1 6 0v2"/>',
+  ticket:'<path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z"/><path d="M14 7v10"/>',
+  car:'<path d="M5 16V11l2-5h10l2 5v5M5 16h14M5 16v2M19 16v2"/><circle cx="8" cy="13" r=".8"/><circle cx="16" cy="13" r=".8"/>',
+  shirt:'<path d="M8 4 4 7l2 3 2-1v11h8V9l2 1 2-3-4-3a4 4 0 0 1-8 0Z"/>',
+  radio:'<rect x="6" y="8" width="12" height="13" rx="2"/><path d="M9 8 15 3M10 13h4M10 16h4"/>',
+  run:'<circle cx="14" cy="4.5" r="2"/><path d="M8 21l3-6 3 3 1 3M6 12l3-3 4 1 2 3h3M11 15l1-5"/>'
 };
+const FACT_IC = {"Lieu":"pin","Entrée jeunes":"door","Entrée":"door","Arrivée":"clock","Arrivée chefs":"clock","À prévoir":"bag","Accompagnant":"ticket","Accréditation":"badge","Tenue":"shirt","Parking":"car","Briefing équipe":"mic","Radio":"radio","Ouverture des portes":"door","1re épreuve":"run","Programme principal":"clock"};
+const KPI_IC = ["team","bell","run","ticket"];
+const PHOTO = {parent:"preprog-kids-1",benevole:"gallery-volunteers",chef:"gallery-volunteers",gest:"ambiance-1",admin:"ambiance-1"};
+const icon = (name) => `<svg viewBox="0 0 24 24">${ICON[name]||ICON.info}</svg>`;
+document.querySelectorAll("[data-ic]").forEach(el=>el.innerHTML=icon(el.dataset.ic));
 const sc = (list) => list.map(([i,l]) => `<a href="#"><svg viewBox="0 0 24 24">${ICON[i]}</svg>${l}</a>`).join("");
 
 const R = {
@@ -314,10 +371,11 @@ function show(role){
   document.querySelectorAll("[data-role]").forEach(el=>el.hidden=!el.dataset.role.split(" ").includes(role));
   hiLine.textContent=r.hi; hello.textContent=`${greet()} ${r.name},`; heroText.textContent=r.text;
   kpis.hidden=!r.kpis;
-  kpis.innerHTML=(r.kpis||[]).map(([v,l,c])=>`<div class="kpi ${c||""}"><b>${v}</b><span>${l}</span></div>`).join("");
+  kpis.innerHTML=(r.kpis||[]).map(([v,l,c],i)=>`<div class="kpi ${c||""}"><span class="ic ${c==="warn"?"red":c==="ok"?"green":""}">${icon(KPI_IC[i])}</span><div><b>${v}</b><span>${l}</span></div></div>`).join("");
+  document.querySelector(".hero").style.setProperty("--photo",`url(/src/assets/site-gallery/${PHOTO[role]}.jpg)`);
   todoList.innerHTML=(r.todo||[]).map(([c,n,l])=>`<li><span class="pill ${c}">${n}</span><span class="grow">${l}</span><a class="link" href="#">Ouvrir</a></li>`).join("");
   deadlines.innerHTML=r.deadlines.map(d=>{const [cls,date,label]=d.length===3?d:["",d[0],d[1]];return `<li><span class="d ${cls}">${date}</span><span class="grow">${label}</span>${cls==="late"?'<span class="pill wait">en retard</span>':""}</li>`}).join("");
-  facts.innerHTML=r.facts.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join("");
+  facts.innerHTML=r.facts.map(([k,v])=>`<div class="frow"><span class="ic">${icon(FACT_IC[k])}</span><div><small>${k}</small><b>${v}</b></div></div>`).join("");
   contact.innerHTML=`<div class="avatar">${r.contact[0]}</div><div><b>${r.contact[1]}</b><small>${r.contact[2]}</small></div>`;
   shortcuts.innerHTML=sc(r.shortcuts);
 }
