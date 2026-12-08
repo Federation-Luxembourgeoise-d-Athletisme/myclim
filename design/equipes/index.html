@@ -1,0 +1,315 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Équipes & affectations — une seule page (maquette)</title>
+<style>
+:root{
+  --ink:#17324a;--muted:#627788;--dim:#8aa0b0;--line:rgba(130,148,166,.24);
+  --bg:#eef2f6;--card:#fff;--side:#f6f9fc;--blue:#1a4aa1;--blue-soft:#eaf1fb;
+  --green:#0f7a4a;--green-soft:#e5f5ec;--amber:#a15c00;--amber-soft:#fff3dc;--red:#b42318;--red-soft:#fdecea;
+}
+*{box-sizing:border-box}
+body{margin:0;font:13px/1.4 "Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg)}
+button,input,select,textarea{font:inherit;color:inherit}
+.wrap{max-width:1440px;margin:0 auto;padding:18px 16px 50px}
+.note{background:#fff;border:1px dashed #c5d9f1;border-radius:10px;padding:8px 12px;margin-bottom:14px;color:var(--muted)}
+.note b{color:var(--ink)}
+.eyebrow{font-size:10.5px;font-weight:800;letter-spacing:.13em;text-transform:uppercase;color:var(--muted)}
+h1{margin:2px 0 10px;font-size:22px}
+.tabs{display:flex;gap:6px;margin-bottom:12px}
+.tabs span{border:1px solid #c5d9f1;border-radius:999px;padding:4px 12px;font-weight:600;background:#fff}
+.tabs span.on{background:var(--ink);border-color:var(--ink);color:#fff}
+.tabs span s{color:var(--dim)}
+.kpis{display:flex;align-items:center;gap:18px;background:#fff;border:1px solid var(--line);border-radius:12px;padding:8px 14px;margin-bottom:12px}
+.kpis span{color:var(--muted)} .kpis b{font-size:16px;color:var(--ink);margin-right:3px}
+.kpis .r b{color:var(--red)} .kpis .a b{color:var(--amber)}
+.kpis .sp{flex:1}
+.kpis button span{color:inherit}
+.btn{border:1px solid #c5d9f1;background:#fff;color:var(--blue);border-radius:8px;padding:5px 11px;font-weight:600;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--blue-soft)}
+.btn.pri{background:var(--blue);border-color:var(--blue);color:#fff}
+.btn.red{background:var(--red);border-color:var(--red);color:#fff}
+.btn.sm{padding:2px 8px;font-size:12px}
+.btn.ghost{border-color:transparent}
+.grid{display:grid;grid-template-columns:250px minmax(0,1fr) 290px;gap:12px;align-items:start}
+.panel{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.ph{display:flex;align-items:center;gap:8px;padding:9px 12px;border-bottom:1px solid var(--line)}
+.ph h2{margin:0;font-size:14px}
+.cnt{background:var(--side);border:1px solid var(--line);border-radius:999px;padding:0 7px;font-size:11px;color:var(--muted)}
+.ph .sp{flex:1}
+.search{width:100%;border:1px solid #c9d6e2;border-radius:7px;padding:5px 8px;background:#fff}
+/* team list */
+.tl{list-style:none;margin:0;padding:4px}
+.tl li{display:grid;grid-template-columns:1fr auto;gap:2px 8px;padding:7px 8px;border-radius:8px;cursor:pointer}
+.tl li:hover{background:var(--side)}
+.tl li.on{background:var(--blue-soft);box-shadow:inset 3px 0 0 var(--blue)}
+.tl .n{font-weight:600}
+.tl .f{font-size:12px;font-weight:700}
+.tl .f.ok{color:var(--green)} .tl .f.miss{color:var(--red)}
+.tl .bar{grid-column:1/-1;height:4px;background:#e3eaf1;border-radius:4px;overflow:hidden}
+.tl .bar i{display:block;height:100%;background:var(--blue)}
+.tl .lead{grid-column:1/-1;font-size:11.5px;color:var(--muted)}
+.tl .lead.miss{color:var(--red)}
+.filt{display:flex;align-items:center;gap:6px;padding:6px 12px;border-top:1px solid var(--line);color:var(--muted);font-size:12px}
+/* team detail */
+.th{padding:12px 14px;border-bottom:1px solid var(--line)}
+.th-top{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.th h2{margin:0;font-size:18px}
+.pill{display:inline-flex;align-items:center;gap:4px;border-radius:999px;padding:1px 9px;font-size:12px;font-weight:600}
+.pill.red{background:var(--red-soft);color:var(--red)} .pill.green{background:var(--green-soft);color:var(--green)}
+.pill.amber{background:var(--amber-soft);color:var(--amber)} .pill.blue{background:var(--blue-soft);color:var(--blue)}
+.pill.grey{background:var(--side);color:var(--muted);border:1px solid var(--line)}
+.meta{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px;color:var(--muted);font-size:12.5px}
+.meta b{color:var(--ink);font-weight:600}
+.prog{display:flex;align-items:center;gap:8px;margin-top:8px}
+.prog .bar{flex:1;height:6px;background:#e3eaf1;border-radius:6px;overflow:hidden}
+.prog .bar i{display:block;height:100%;background:var(--blue)}
+.prog span{font-size:12px;font-weight:700}
+/* settings drawer (inline) */
+.set{display:none;padding:12px 14px;background:var(--side);border-bottom:1px solid var(--line)}
+.set.open{display:block}
+.set-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(105px,1fr));gap:8px}
+.set-grid>label:first-child{grid-column:span 2}
+.set input{min-width:0}
+.set label{display:grid;gap:3px;font-size:11.5px;font-weight:600;color:var(--muted)}
+.set input,.set select,.set textarea{border:1px solid #c9d6e2;border-radius:6px;padding:4px 7px;background:#fff;font-weight:400;color:var(--ink)}
+.set .full{grid-column:1/-1}
+.set .langs{display:flex;gap:10px;flex-wrap:wrap;font-weight:400;color:var(--ink)}
+.set-actions{display:flex;justify-content:flex-end;gap:6px;margin-top:8px}
+/* alert */
+.alert{display:flex;align-items:center;gap:8px;margin:10px 14px 0;padding:7px 10px;border-radius:8px;background:var(--red-soft);color:var(--red);font-weight:600}
+.alert select{border:1px solid #e7a29b;border-radius:6px;padding:2px 6px;background:#fff;color:var(--ink);font-weight:400}
+/* members table */
+table{width:100%;border-collapse:collapse}
+th{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--muted);text-align:left;padding:8px 8px 5px;border-bottom:1px solid var(--line)}
+td{padding:5px 8px;border-bottom:1px solid rgba(130,148,166,.14);vertical-align:middle}
+tr:hover td{background:#fafcfe}
+td .nm{font-weight:600}
+td .sub{font-size:11.5px;color:var(--dim)}
+td select{border:1px solid #c9d6e2;border-radius:6px;padding:2px 5px;background:#fff;font-size:12.5px}
+td select.lead{border-color:var(--blue);color:var(--blue);font-weight:600}
+.x{border:0;background:none;color:var(--dim);cursor:pointer;font-size:15px;padding:0 4px}
+.x:hover{color:var(--red)}
+.empty{padding:14px;color:var(--muted);text-align:center}
+.add{position:relative;display:flex;gap:8px;align-items:center;padding:10px 14px;border-top:1px solid var(--line);background:var(--side)}
+.add .search{flex:1}
+.dd{display:none;position:absolute;left:14px;right:200px;top:40px;z-index:5;background:#fff;border:1px solid #c9d6e2;border-radius:8px;box-shadow:0 10px 24px rgba(15,23,42,.12);max-height:260px;overflow:auto}
+.dd.open{display:block}
+.dd div{padding:6px 10px;cursor:pointer}
+.dd div:hover{background:var(--blue-soft)}
+.dd small{color:var(--muted)}
+.newp{display:none;padding:10px 14px;border-top:1px solid var(--line);background:#fff}
+.newp.open{display:grid;grid-template-columns:1fr 1fr 1.6fr 140px auto;gap:6px;align-items:center}
+.newp input,.newp select{border:1px solid #c9d6e2;border-radius:6px;padding:4px 7px}
+.newp p{grid-column:1/-1;margin:0;color:var(--muted);font-size:12px}
+.foot{display:flex;align-items:center;gap:8px;padding:9px 14px;border-top:1px solid var(--line)}
+.foot .sp{flex:1}
+/* suggestions */
+.sg{list-style:none;margin:0;padding:4px}
+.sg li{padding:7px 8px;border-radius:8px;display:grid;grid-template-columns:1fr auto;gap:2px 6px}
+.sg li:hover{background:var(--side)}
+.sg .n{font-weight:600}
+.sg .d{grid-column:1/1;font-size:11.5px;color:var(--muted)}
+.sg .star{color:var(--green);font-weight:700}
+.sg-h{padding:6px 12px 2px;font-size:10.5px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
+.toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:7px 14px;border-radius:8px;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="note"><b>Maquette — une seule page.</b> « Équipes bénévoles » et « Affectations » réunies : à gauche on choisit l'équipe, au centre on la règle et on la compose, à droite les bénévoles à placer. On ne change jamais de page, on reste sur l'équipe choisie. Tout est cliquable (données fictives, rien n'est enregistré).</div>
+
+  <div class="eyebrow">Bénévoles</div>
+  <h1>Équipes & affectations</h1>
+  <div class="tabs"><span class="on">Équipes bénévoles</span><span>Équipes organisation</span><span>Récapitulatif</span><span>Autour du meeting</span><span><s>Affectations</s> → fusionné</span></div>
+
+  <div class="kpis">
+    <span><b id="kPlaces">0</b>places</span>
+    <span><b id="kAff">0</b>affectés</span>
+    <span class="r"><b id="kMiss">0</b>manquants</span>
+    <span class="r"><b id="kLead">0</b>équipes sans chef</span>
+    <span class="a"><b id="kInf">0</b>à informer</span>
+    <span class="sp"></span>
+    <button class="btn red" onclick="toast('Maquette : enverrait les e-mails d\'affectation à toutes les personnes « À informer ».')">Envoyer tous les e-mails (<span id="kInf2">0</span>)</button>
+  </div>
+
+  <div class="grid">
+    <!-- teams -->
+    <section class="panel">
+      <div class="ph"><h2>Équipes</h2><span class="cnt" id="tCount"></span><span class="sp"></span><button class="btn sm" onclick="newTeam()">+ Équipe</button></div>
+      <div style="padding:8px 8px 0"><input class="search" id="tSearch" placeholder="Chercher une équipe…" oninput="renderTeams()"></div>
+      <ul class="tl" id="teams"></ul>
+      <label class="filt"><input type="checkbox" id="onlyMissing" onchange="renderTeams()"> Seulement les incomplètes</label>
+    </section>
+
+    <!-- selected team -->
+    <section class="panel" id="detail"></section>
+
+    <!-- to assign -->
+    <section class="panel">
+      <div class="ph"><h2>À placer</h2><span class="cnt" id="uCount"></span></div>
+      <div style="padding:8px 8px 0"><input class="search" id="uSearch" placeholder="Chercher un bénévole…" oninput="renderSugg()"></div>
+      <div id="sugg"></div>
+    </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const LEAD="Chef d'équipe", MEMBER="Bénévole", SUB="Remplaçant";
+const teams=[
+  {id:"transport",name:"Transport",need:9,leads:1,setup:"",start:"10:00",end:"19:00",brief:"10:30",langs:["Anglais"],info:"Transport pendant le meeting (matériel, navettes internes)."},
+  {id:"shuttle",name:"Athlete shuttle",need:4,leads:1,setup:"",start:"07:00",end:"22:00",brief:"",langs:["Anglais"],info:"Navettes aéroport / hôtel / Coque.",linked:"Rôle lié : chef transport athlètes"},
+  {id:"infield",name:"infield",need:2,leads:1,setup:"",start:"13:30",end:"19:30",brief:"09:30",langs:["Français","Allemand","Anglais"],info:""},
+  {id:"tribune",name:"Tribune management",need:11,leads:1,setup:"",start:"10:03",end:"",brief:"11:00",langs:["Français","Anglais"],info:""},
+  {id:"runner",name:"Runner U12/U14",need:7,leads:0,setup:"",start:"",end:"",brief:"",langs:[],info:""},
+  {id:"hurdle",name:"Hurdle Team",need:11,leads:1,setup:"",start:"",end:"",brief:"12:00",langs:[],info:""},
+  {id:"medical",name:"Médical team",need:3,leads:1,setup:"",start:"09:00",end:"20:00",brief:"",langs:["Anglais"],info:"",linked:"Rôle lié : Kiné"},
+  {id:"entrance",name:"Entrance",need:8,leads:1,setup:"",start:"11:00",end:"19:00",brief:"10:30",langs:["Français","Anglais"],info:""},
+];
+const people=[
+  ["Igor Bidenko",{transport:MEMBER}],["Isabel Casal",{transport:MEMBER}],["Peter Dekelver",{transport:MEMBER}],["Mathias Meneguz Keller",{transport:MEMBER}],["Rachel Uhlarova",{transport:MEMBER,entrance:MEMBER}],
+  ["Martinho Fernandes Monica",{infield:MEMBER}],
+  ["Fulvio Agresta",{tribune:MEMBER}],["Adrian Congiu",{tribune:MEMBER}],["Rui Garcia Freitas",{tribune:MEMBER}],["Mouhamad Ibrahim",{tribune:MEMBER}],["Nella Kita",{tribune:MEMBER}],["Amina Kocan",{tribune:MEMBER}],["Ekaterina Nagornaia",{tribune:MEMBER}],["Solange Parant",{tribune:MEMBER}],["Jonas Weber",{tribune:MEMBER}],["Léa Thill",{tribune:LEAD}],
+  ["Noah Frinchi",{runner:MEMBER}],["Alonso Gallardo",{runner:MEMBER}],["Yannis Krüger",{runner:MEMBER}],["Rim Sleimi",{runner:MEMBER}],
+  ["Lambert Coquillard",{hurdle:MEMBER}],["Mylo Lisboa",{hurdle:MEMBER}],["Maria Stoyk",{hurdle:MEMBER}],
+  ["Philippe Laporte",{},{account:true,role:"Chef transport athlètes",prefs:["shuttle","transport"]}],
+  ["María Emilia Beltrán Galarza",{},{langs:"Anglais, Portugais, Espagnol",prefs:["entrance","infield"]}],
+  ["Lea Clerici",{},{langs:"Anglais, Italien",prefs:["hurdle","transport"]}],
+  ["Louise Jannoni",{},{langs:"Français, Anglais, Italien",prefs:["hurdle","transport","tribune"]}],
+  ["Irene Ortego Lafuente",{},{langs:"Anglais, Espagnol",prefs:["hurdle","transport"]}],
+  ["Darina Tzankova",{},{langs:"Français, Anglais, Espagnol",prefs:["hurdle","entrance","infield"]}],
+  ["Tom Schmit",{},{langs:"Luxembourgeois, Français",prefs:["runner"]}],
+].map(([name,t,x={}],i)=>({id:"p"+i,name,teams:{...t},informed:{},...x}));
+people.forEach(p=>{Object.keys(p.teams).forEach(t=>{p.informed[t]=Math.random()<.15})});
+
+let sel="transport", settingsOpen=false;
+const $=id=>document.getElementById(id);
+const team=id=>teams.find(t=>t.id===id);
+const membersOf=id=>people.filter(p=>p.teams[id]);
+const countable=id=>membersOf(id).filter(p=>p.teams[id]!==SUB).length;
+const leadsOf=id=>membersOf(id).filter(p=>p.teams[id]===LEAD);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+function toast(t){const e=$("toast");e.textContent=t;e.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>e.classList.remove("on"),2600)}
+
+function renderKpis(){
+  const places=teams.reduce((s,t)=>s+t.need,0), aff=teams.reduce((s,t)=>s+Math.min(countable(t.id),t.need),0);
+  let inf=0; people.forEach(p=>Object.keys(p.teams).forEach(t=>{if(!p.informed[t])inf++}));
+  $("kPlaces").textContent=places;$("kAff").textContent=aff;$("kMiss").textContent=places-aff;
+  $("kLead").textContent=teams.filter(t=>t.leads>0&&leadsOf(t.id).length<t.leads).length;
+  $("kInf").textContent=inf;$("kInf2").textContent=inf;
+}
+function renderTeams(){
+  const q=$("tSearch").value.toLowerCase(), only=$("onlyMissing").checked;
+  const list=teams.filter(t=>t.name.toLowerCase().includes(q)&&(!only||countable(t.id)<t.need||leadsOf(t.id).length<t.leads));
+  $("tCount").textContent=teams.length;
+  $("teams").innerHTML=list.map(t=>{
+    const c=countable(t.id), l=leadsOf(t.id), noLead=t.leads>0&&l.length<t.leads;
+    return `<li class="${t.id===sel?"on":""}" onclick="pick('${t.id}')">
+      <span class="n">${esc(t.name)}</span><span class="f ${c>=t.need?"ok":"miss"}">${c}/${t.need}</span>
+      <span class="bar"><i style="width:${Math.min(100,c/t.need*100)}%"></i></span>
+      <span class="lead ${noLead?"miss":""}">${t.leads===0?"pas de chef prévu":noLead?"● chef manquant":"Chef : "+esc(l.map(p=>p.name).join(", "))}</span></li>`}).join("")||`<li class="empty">Aucune équipe</li>`;
+}
+function renderDetail(){
+  const t=team(sel), ms=membersOf(sel), c=countable(sel), l=leadsOf(sel), noLead=t.leads>0&&l.length<t.leads;
+  const toInform=ms.filter(p=>!p.informed[sel]).length;
+  const hours=[t.start&&t.end?`${t.start} – ${t.end}`:t.start?`dès ${t.start}`:"",].filter(Boolean)[0];
+  $("detail").innerHTML=`
+  <div class="th">
+    <div class="th-top"><h2>${esc(t.name)}</h2>
+      ${noLead?`<span class="pill red">Chef manquant</span>`:t.leads?`<span class="pill green">Chef : ${esc(l.map(p=>p.name).join(", "))}</span>`:""}
+      ${t.linked?`<span class="pill blue">${esc(t.linked)}</span>`:""}
+      <span style="flex:1"></span>
+      <button class="btn sm" onclick="toggleSettings()">${settingsOpen?"Fermer les réglages":"⚙ Réglages de l'équipe"}</button>
+    </div>
+    <div class="meta">
+      <span>Horaire <b>${hours||"—"}</b></span><span>Briefing <b>${t.brief||"—"}</b></span>
+      <span>Langues <b>${t.langs.join(", ")||"—"}</b></span><span>Chefs attendus <b>${t.leads}</b></span>
+    </div>
+    <div class="prog"><span class="bar"><i style="width:${Math.min(100,c/t.need*100)}%"></i></span><span style="color:${c>=t.need?"var(--green)":"var(--red)"}">${c}/${t.need}${c<t.need?" · manque "+(t.need-c):" · complet"}</span></div>
+  </div>
+  <div class="set ${settingsOpen?"open":""}">
+    <div class="set-grid">
+      <label>Nom de l'équipe<input value="${esc(t.name)}" onchange="upd('name',this.value)"></label>
+      <label>Besoin<input type="number" min="0" value="${t.need}" onchange="upd('need',+this.value)"></label>
+      <label>Chefs attendus<input type="number" min="0" value="${t.leads}" onchange="upd('leads',+this.value)"></label>
+      <label>Mise en place<input type="time" value="${t.setup}" onchange="upd('setup',this.value)"></label>
+      <label>Début<input type="time" value="${t.start}" onchange="upd('start',this.value)"></label>
+      <label>Fin<input type="time" value="${t.end}" onchange="upd('end',this.value)"></label>
+      <label>Briefing<input type="time" value="${t.brief}" onchange="upd('brief',this.value)"></label>
+      <label class="full">Langues demandées<span class="langs">${["Français","Anglais","Allemand","Luxembourgeois","Portugais"].map(x=>`<label style="display:flex;gap:4px;align-items:center;font-weight:400"><input type="checkbox" ${t.langs.includes(x)?"checked":""} onchange="lang('${x}',this.checked)">${x}</label>`).join("")}</span></label>
+      <label class="full">Informations pour l'équipe<textarea rows="2" onchange="upd('info',this.value)">${esc(t.info)}</textarea></label>
+    </div>
+    <div class="set-actions"><button class="btn sm ghost" style="color:var(--red)" onclick="toast('Maquette : supprimerait l\\'équipe (après confirmation).')">Supprimer l'équipe</button><span style="flex:1"></span><button class="btn sm pri" onclick="settingsOpen=false;render();toast('Réglages enregistrés — vous êtes toujours sur ${esc(t.name)}.')">Enregistrer</button></div>
+  </div>
+  ${noLead&&ms.length?`<div class="alert">● Chef manquant — nommer :
+    <select onchange="if(this.value){setRole(this.value,'${LEAD}')}"><option value="">choisir un membre…</option>${ms.map(p=>`<option value="${p.id}">${esc(p.name)}</option>`).join("")}</select>
+    <span style="font-weight:400">ou ajoutez-le ci-dessous en « Chef d'équipe ».</span></div>`:""}
+  <table>
+    <thead><tr><th>Membre</th><th>Fonction</th><th>E-mail</th><th>Autres équipes</th><th></th></tr></thead>
+    <tbody>${ms.length?ms.sort((a,b)=>(a.teams[sel]===LEAD?-1:0)-(b.teams[sel]===LEAD?-1:0)).map(p=>{
+      const others=Object.keys(p.teams).filter(x=>x!==sel).map(x=>team(x).name);
+      return `<tr><td><div class="nm">${esc(p.name)}</div>${p.account&&p.role?`<div class="sub">compte · ${esc(p.role)}</div>`:""}</td>
+      <td><select class="${p.teams[sel]===LEAD?"lead":""}" onchange="setRole('${p.id}',this.value)">${[MEMBER,LEAD,SUB].map(r=>`<option ${p.teams[sel]===r?"selected":""}>${r}</option>`).join("")}</select></td>
+      <td>${p.informed[sel]?`<span class="pill green">Informé</span>`:`<button class="btn sm" onclick="inform('${p.id}')">À informer</button>`}</td>
+      <td class="sub">${others.length?esc(others.join(", ")):"—"}</td>
+      <td style="text-align:right"><button class="x" title="Retirer de l'équipe" onclick="removeP('${p.id}')">×</button></td></tr>`}).join(""):`<tr><td colspan="5" class="empty">Personne dans cette équipe pour l'instant. Ajoutez quelqu'un ci-dessous ou depuis « À placer ».</td></tr>`}</tbody>
+  </table>
+  <div class="add">
+    <input class="search" id="addQ" placeholder="Ajouter quelqu'un à ${esc(t.name)}… (nom ou e-mail, tous les bénévoles et comptes)" oninput="renderDD()" onfocus="renderDD()">
+    <select id="addRole" style="border:1px solid #c9d6e2;border-radius:6px;padding:4px 6px"><option>${MEMBER}</option><option ${noLead?"selected":""}>${LEAD}</option><option>${SUB}</option></select>
+    <button class="btn sm" onclick="toggleNew()">+ Sans candidature</button>
+    <div class="dd" id="dd"></div>
+  </div>
+  <div class="newp" id="newp">
+    <input placeholder="Prénom" id="npF"><input placeholder="Nom" id="npL"><input placeholder="E-mail" id="npE">
+    <select id="npR"><option>${MEMBER}</option><option ${noLead?"selected":""}>${LEAD}</option></select>
+    <button class="btn sm pri" onclick="createNew()">Créer et envoyer le lien</button>
+    <p>Fiche créée directement dans ${esc(t.name)}, sans formulaire. Pas encore de compte : un lien d'activation part par e-mail.</p>
+  </div>
+  <div class="foot"><span class="sub" style="color:var(--muted)">${ms.length} membre(s) · ${toInform} à informer</span><span class="sp"></span>
+    <button class="btn sm pri" ${toInform?"":"disabled"} onclick="informTeam()">Envoyer les e-mails de ${esc(t.name)} (${toInform})</button></div>`;
+}
+function scoreFor(p){const i=(p.prefs||[]).indexOf(sel);return i<0?99:i}
+function renderSugg(){
+  const q=$("uSearch").value.toLowerCase();
+  const free=people.filter(p=>!Object.keys(p.teams).length&&p.name.toLowerCase().includes(q));
+  $("uCount").textContent=free.length;
+  const pref=free.filter(p=>scoreFor(p)<99).sort((a,b)=>scoreFor(a)-scoreFor(b)), rest=free.filter(p=>scoreFor(p)===99);
+  const li=p=>`<li><span class="n">${esc(p.name)}</span><button class="btn sm" onclick="addP('${p.id}')">+ ${esc(team(sel).name)}</button>
+    <span class="d">${scoreFor(p)===0?`<span class="star">★ 1er choix</span> · `:scoreFor(p)<99?`choix n°${scoreFor(p)+1} · `:""}${p.account?esc(p.role||"compte")+" · pas de candidature":esc(p.langs||"")}</span></li>`;
+  $("sugg").innerHTML=(pref.length?`<div class="sg-h">Veulent ${esc(team(sel).name)}</div><ul class="sg">${pref.map(li).join("")}</ul>`:"")+
+    (rest.length?`<div class="sg-h">Autres, sans équipe</div><ul class="sg">${rest.map(li).join("")}</ul>`:"")+
+    (!free.length?`<p class="empty">Tout le monde est placé.</p>`:"");
+}
+function renderDD(){
+  const q=$("addQ").value.toLowerCase(), dd=$("dd");
+  const list=people.filter(p=>!p.teams[sel]&&(q.length<1||p.name.toLowerCase().includes(q))).sort((a,b)=>scoreFor(a)-scoreFor(b)).slice(0,8);
+  dd.innerHTML=list.map(p=>{const o=Object.keys(p.teams).map(x=>team(x).name);return `<div onclick="addP('${p.id}',$('addRole').value)"><b>${esc(p.name)}</b> <small>${o.length?"déjà dans "+esc(o.join(", ")):p.account?"compte · "+esc(p.role||""):"sans équipe"}</small></div>`}).join("")||`<div><small>Personne. Utilisez « + Sans candidature ».</small></div>`;
+  dd.classList.add("open");
+}
+document.addEventListener("click",e=>{if(!e.target.closest(".add"))$("dd")?.classList.remove("open")});
+function pick(id){sel=id;render()}
+function toggleSettings(){settingsOpen=!settingsOpen;renderDetail()}
+function toggleNew(){$("newp").classList.toggle("open")}
+function upd(k,v){team(sel)[k]=v;render(false)}
+function lang(x,on){const t=team(sel);t.langs=on?[...t.langs,x]:t.langs.filter(y=>y!==x);render(false)}
+function addP(pid,role){const p=people.find(x=>x.id===pid),t=team(sel);
+  // Titulaire du rôle lié au chef (ex. chef transport athlètes) → chef d'équipe directement.
+  if(!role) role=t.id==="shuttle"&&p.role==="Chef transport athlètes"?LEAD:MEMBER;
+  p.teams[sel]=role;p.informed[sel]=false;render();toast(`${p.name} → ${t.name} (${role}).`)}
+function setRole(pid,role){const p=people.find(x=>x.id===pid);p.teams[sel]=role;render();toast(`${p.name} : ${role}.`)}
+function removeP(pid){const p=people.find(x=>x.id===pid);if(!confirm(`Retirer ${p.name} de ${team(sel).name} ?`))return;delete p.teams[sel];render()}
+function inform(pid){const p=people.find(x=>x.id===pid);p.informed[sel]=true;render();toast(`E-mail d'affectation envoyé à ${p.name}.`)}
+function informTeam(){membersOf(sel).forEach(p=>p.informed[sel]=true);render();toast(`E-mails envoyés à l'équipe ${team(sel).name}.`)}
+function createNew(){const f=$("npF").value.trim(),l=$("npL").value.trim(),e=$("npE").value.trim();if(!f||!l||!e){toast("Prénom, nom et e-mail sont nécessaires.");return}
+  people.push({id:"n"+Date.now(),name:f+" "+l,teams:{[sel]:$("npR").value},informed:{[sel]:true}});render();toast(`${f} ${l} créé(e) dans ${team(sel).name}, lien d'activation envoyé.`)}
+function newTeam(){const id="t"+Date.now();teams.push({id,name:"Nouvelle équipe",need:1,leads:1,setup:"",start:"",end:"",brief:"",langs:[],info:""});sel=id;settingsOpen=true;render()}
+function render(full=true){renderKpis();renderTeams();if(full)renderDetail();renderSugg()}
+render();
+</script>
+</body>
+</html>
