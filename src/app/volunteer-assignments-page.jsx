@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { arrayUnion, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
@@ -817,10 +817,19 @@ export function VolunteerAssignmentsPage({
                   <span />
                 </div>
               ))}
-              {entry.members.map(({ volunteer, memberRole }) => {
+              {/* Chefs d'abord, puis une fine séparation avant le reste de l'équipe. */}
+              {[...entry.members]
+                .sort((a, b) => (b.memberRole === TEAM_LEAD_ROLE) - (a.memberRole === TEAM_LEAD_ROLE))
+                .map(({ volunteer, memberRole }, index, sorted) => {
                 const otherTeams = getAssignedTeams(volunteer).filter((name) => !sameName(name, team.roleName));
+                const hasLeads = entry.organisationLeads.length > 0 || sorted.some((item) => item.memberRole === TEAM_LEAD_ROLE);
+                const firstOfTeam = memberRole !== TEAM_LEAD_ROLE && (index === 0 || sorted[index - 1].memberRole === TEAM_LEAD_ROLE);
                 return (
-                  <div key={volunteer.id} className="tw-row">
+                  <Fragment key={volunteer.id}>
+                  {hasLeads && firstOfTeam ? (
+                    <div className="tw-row-sep">{tr("Équipe", "Team")}</div>
+                  ) : null}
+                  <div className="tw-row">
                     <span className="tw-row__name">
                       <strong>{nameOf(volunteer)}</strong>
                       <small>{[volunteer.phone, volunteer.languages.join(", ")].filter(Boolean).join(" · ")}</small>
@@ -854,6 +863,7 @@ export function VolunteerAssignmentsPage({
                       ×
                     </button>
                   </div>
+                  </Fragment>
                 );
               })}
             </div>

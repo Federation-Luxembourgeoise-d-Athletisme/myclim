@@ -212,6 +212,8 @@
 .tw .tw-row.tw-row--org { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; background: rgba(23, 50, 74, 0.03); }
 .tw-row--org .tw-row__name { flex: 1 1 160px; }
 .tw-row--org > span:empty { display: none; }
+/* Séparation entre les chefs d'équipe et le reste de l'équipe. */
+.tw-row-sep { padding: 10px 14px 3px; border-top: 1px solid var(--tw-line); font-size: 10px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: var(--tw-dim); }
 .tw-org-lead { font-size: 12px; font-weight: 700; color: var(--tw-ink); }
 .tw-org-muted { font-size: 12px; color: var(--tw-muted); }
 
