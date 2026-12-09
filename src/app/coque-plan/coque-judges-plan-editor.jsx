@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
 import { useLanguage } from "../language-context";
-import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg } from "./coque-plan-data";
+import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg, planScale, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
 import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesPlanSvg, teamColor } from "./coque-judges-plan-data";
 import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judges-plan-hooks";
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
-import { RotationField } from "./coque-plan-editor";
+import { RotationField, ScaleField } from "./coque-plan-editor";
 import { PlanMarker } from "./coque-plan-view";
+import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 import "./coque-plan.css";
 import "./coque-judges-plan.css";
 
@@ -76,6 +77,9 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   const patchTeam = (id, values) => changeTeams((list) => list.map((t) => (t.id === id ? { ...t, ...values } : t)));
   const newId = (prefix) => `${prefix}-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 5)}`;
 
+  // Listes de gauche : glisser une ligne pour la déplacer (juges dans leur équipe, repères entre eux).
+  const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
+
   function addJudge(teamId) {
     const mates = elements.filter((el) => el.kind === "judge" && el.team === teamId);
     const last = mates[mates.length - 1];
@@ -109,7 +113,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   }
   function duplicate(el) {
     const id = newId(el.kind === "judge" ? "j" : el.kind);
-    change((list) => [...list, { ...el, id, x: Math.min(97, el.x + 3) }]);
+    change((list) => insertAfter(list, el.id, { ...el, id, x: Math.min(97, el.x + 3) }));
     setSelected({ type: "el", id });
   }
   function removeEl(el) {
@@ -197,8 +201,23 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
     handleRef.current = { id: el.id, ox: X - sign * el.dx, oy: Y - sign * el.dy, sign };
     canvasRef.current?.setPointerCapture?.(event.pointerId);
   }
+  // Poignée ronde au-dessus d'un repère ou d'une zone : tourner à la souris
+  function onRotatePointerDown(event, el) {
+    event.preventDefault();
+    event.stopPropagation();
+    const { X, Y } = jPoint(el);
+    handleRef.current = { rotate: true, id: el.id, cx: X, cy: Y };
+    canvasRef.current?.setPointerCapture?.(event.pointerId);
+  }
   function onPointerMove(event) {
     const handle = handleRef.current;
+    if (handle?.rotate && canvasRef.current) {
+      const rect = canvasRef.current.getBoundingClientRect();
+      const px = JUDGES_BOX.x + ((event.clientX - rect.left) / rect.width) * JUDGES_BOX.w;
+      const py = JUDGES_BOX.y + ((event.clientY - rect.top) / rect.height) * JUDGES_BOX.h;
+      patch(handle.id, { rot: pointerAngle(handle.cx, handle.cy, px, py, event.shiftKey) });
+      return;
+    }
     if (handle && canvasRef.current) {
       const rect = canvasRef.current.getBoundingClientRect();
       const px = JUDGES_BOX.x + Math.min(1, Math.max(0, (event.clientX - rect.left) / rect.width)) * JUDGES_BOX.w;
@@ -301,7 +320,14 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
                   </button>
                 </div>
                 {rows.map((el) => (
-                  <div key={el.id} className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""}`} onClick={() => setSelected({ type: "el", id: el.id })}>
+                  <div
+                    key={el.id}
+                    className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""} ${reorder.rowClass(el.id)}`}
+                    title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+                    onClick={() => setSelected({ type: "el", id: el.id })}
+                    {...reorder.rowProps(el.id, `team:${team.id}`)}
+                  >
+                    <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
                     <span className="cp-judge cp-judge--chip" style={{ background: team.color }}>{jText(el, "label", lang)}</span>
                     <span className="cpe-row__name">{jText(el, "desc", lang) || <em>{tr("rôle à préciser", "role to set")}</em>}</span>
                   </div>
@@ -325,7 +351,14 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
 
           <h3 className="jpe-h3">{tr("Repères", "Markers")}</h3>
           {others.map((el) => (
-            <div key={el.id} className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""}`} onClick={() => setSelected({ type: "el", id: el.id })}>
+            <div
+              key={el.id}
+              className={`jpe-row ${selected?.id === el.id ? "is-selected" : ""} ${reorder.rowClass(el.id)}`}
+              title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+              onClick={() => setSelected({ type: "el", id: el.id })}
+              {...reorder.rowProps(el.id, "markers")}
+            >
+              <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
               {el.kind === "mark" && PLAN_ICONS[el.icon] ? (
                 <span className="cpe-chip" style={{ background: el.color }} dangerouslySetInnerHTML={{ __html: planIconSvg(el.icon) }} />
               ) : (
@@ -354,6 +387,23 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
             <div ref={canvasRef} className="judges-plan" onPointerDown={deselect}>
               <div className="coque-plan__layer" dangerouslySetInnerHTML={{ __html: baseHtml }} />
               {renderItems(drawn)}
+              {selectedEl && (selectedEl.kind === "mark" || (selectedEl.kind === "area" && !selectedEl.shape))
+                ? (() => {
+                    const { X: cx, Y: cy } = jPoint(selectedEl);
+                    const distance = (selectedEl.kind === "area" ? selectedEl.h / 2 : 12 * planScale(selectedEl)) + 18;
+                    const { X, Y } = rotateHandlePoint(cx, cy, selectedEl.rot || 0, distance);
+                    return (
+                      <span
+                        className="cpe-handle cpe-handle--rotate"
+                        title={tr("Tirer pour faire pivoter (Maj : sans palier de 5°)", "Drag to rotate (Shift: no 5° steps)")}
+                        style={{ left: `${((X - JUDGES_BOX.x) / JUDGES_BOX.w) * 100}%`, top: `${((Y - JUDGES_BOX.y) / JUDGES_BOX.h) * 100}%` }}
+                        onPointerDown={(event) => onRotatePointerDown(event, selectedEl)}
+                      >
+                        ⟳
+                      </span>
+                    );
+                  })()
+                : null}
               {selectedEl?.kind === "line"
                 ? [-1, 1].map((sign) => {
                     const { X, Y } = jPoint(selectedEl);
@@ -500,6 +550,7 @@ function ElementDetail({ el, teams, onPatch, onDuplicate, onDelete }) {
             max={80}
             onChange={(lang, value) => onPatch(lang === "fr" ? { desc: value } : { descEn: value })}
           />
+          <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} />
         </>
       ) : (
         <>
@@ -549,6 +600,7 @@ function ElementDetail({ el, teams, onPatch, onDuplicate, onDelete }) {
             </div>
           ) : null}
           {el.kind === "mark" || el.kind === "area" ? <RotationField value={el.rot || 0} onChange={(rot) => onPatch({ rot })} /> : null}
+          {el.kind === "mark" || el.kind === "door" ? <ScaleField value={planScale(el)} onChange={(scale) => onPatch({ scale })} /> : null}
           {el.kind === "area" && !el.shape ? (
             <div className="cpe-field">
               <span>{tr("Taille", "Size")} <small>{tr("unités du plan (≈ 8 par mètre)", "plan units (≈ 8 per metre)")}</small></span>

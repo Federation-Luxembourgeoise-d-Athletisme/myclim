@@ -16,13 +16,30 @@ import { useMeetingEditions } from "./meeting-history-hooks";
 import { useVolunteerApplication, useVolunteerApplicationsList } from "./volunteer-hooks";
 import { formatRoleLabel } from "./volunteer-helpers";
 import { useParentU14Children, useU14RequestsList } from "./u14-hooks";
-import { formatParentRequestSchedule, formatParentRequestStatus, normalizeComparableValue } from "./u14-helpers";
+import { formatParentRequestStatus } from "./u14-helpers";
 import { buildUserIdentitySet, formatVolunteerApplicationStatus, isTeamLeadAssignment } from "./common-helpers";
 import { ACCREDITATION_CONFIGURATION_DOC_PATH, TEAM_CONFIGURATION_DOC_PATH } from "./seed-data";
 import { getDisplayName, normalizeRole } from "./utils";
 import { LanguageSwitch } from "./language";
 import { NotificationBell } from "./notifications/notifications-ui";
 import { InstallAppBanner } from "./install-app-banner";
+import { useTr } from "./use-tr";
+import {
+  ContactCard,
+  GalleryCard,
+  HomeCard,
+  HomeDeadlines,
+  HomeHero,
+  HomeIcon,
+  HomeKpis,
+  HomeTodoList,
+  ParentChildrenCard,
+  PracticalInfoCard,
+  ShortcutsCard,
+  VolunteerInviteCard,
+} from "./home-dashboard";
+import { MeetingDoctorButton } from "./meeting-doctor";
+import volunteerMissionPhoto from "../assets/site-gallery/gallery-volunteers.jpg";
 import { confirmLeaveIfUnsaved } from "./unsaved-changes-guard";
 import { useHasOwnMeetingTasks, useMyOrganisationTeams } from "./organisation-hooks";
 import { useLanguage } from "./language-context";
@@ -430,9 +447,9 @@ function useOpenCommunicationTasks(enabled) {
   return enabled ? tasks : [];
 }
 
-function DashboardHome(props) {
-  const { Panel } = props;
+function DashboardHome() {
   const { t } = useLanguage();
+  const tr = useTr();
   const { currentUser, userProfile } = useAuth();
   const roles = getActiveRoles(userProfile);
   const outletContext = useOutletContext() ?? {};
@@ -449,12 +466,12 @@ function DashboardHome(props) {
   const { application: volunteerApplication } = useVolunteerApplication(currentUser?.uid);
   const { roles: teamRoles, teamAssignments, loading: teamsLoading } = useTeamConfiguration();
   const { applications: volunteerApplications, loading: volunteerApplicationsLoading } = useVolunteerApplicationsList(
-    roles.includes("admin"),
+    roles.includes("admin") || roles.includes("gestionnaire"),
   );
   const { documents, loading: documentsLoading } = useDocumentsCollection(
-    roles.includes("admin") || roles.includes("benevole") || roles.includes("chef_equipe"),
+    roles.includes("admin") || roles.includes("gestionnaire") || roles.includes("benevole") || roles.includes("chef_equipe"),
   );
-  const { requests: u14Requests, loading: u14RequestsLoading } = useU14RequestsList(roles.includes("admin"));
+  const { requests: u14Requests, loading: u14RequestsLoading } = useU14RequestsList(roles.includes("admin") || roles.includes("gestionnaire"));
   const { rows: parentRequestRows, loading: parentRowsLoading } = useParentU14Children(currentUser?.uid);
   const shouldPromptParentToVolunteer = roles.includes("parent_u14") && !volunteerApplication;
   const userIdentitySet = useMemo(
@@ -565,9 +582,6 @@ function DashboardHome(props) {
   const volunteerAssignmentSummary =
     nextVolunteerRole?.roleName || userProfile?.assignedRole || t("dashboardNoAssignmentYet");
   const volunteerShiftSummary = userProfile?.shift || nextVolunteerRole?.shiftTime || t("assignmentsToBeConfirmed");
-  const volunteerBriefingSummary = nextVolunteerRole?.briefingTime || t("dashboardBriefingToBeConfirmed");
-  const parentConfirmedCount = parentRequestRows.filter((child) => normalizeComparableValue(child.status) === "valide").length;
-  const parentPendingCount = parentRequestRows.length - parentConfirmedCount;
   const adminDataLoading = teamsLoading || volunteerApplicationsLoading || documentsLoading || u14RequestsLoading;
   const volunteerDataLoading = teamsLoading || documentsLoading;
   const leadDataLoading = teamsLoading || documentsLoading;
@@ -611,257 +625,216 @@ function DashboardHome(props) {
       ...(date.getFullYear() !== new Date().getFullYear() ? { year: "numeric" } : {}),
     });
 
-  function renderTodoPanel(subtitleKey, items) {
-    return (
-      <section className="panel-grid">
-        <Panel title={t("dashboardTodoTitle")} subtitle={t(subtitleKey)}>
-          <ul className="compact-list dashboard-todo">{items}</ul>
-        </Panel>
-      </section>
-    );
-  }
+  // ─── Nouvel accueil (maquette design/accueil, validée le 2026-12-08) ────
+  const isStaffHome = activeRole === "admin" || activeRole === "gestionnaire";
+  const homeRole = isStaffHome ? "staff" : activeRole === "parent_u14" ? "parent" : activeRole === "chef_equipe" ? "teamLead" : activeRole === "benevole" ? "volunteer" : "other";
+  const activeEditionRecord = (meetingEditions || []).find((edition) => String(edition.year) === String(activeEditionId));
+  const meetingDay = toDateOrNull(activeEditionRecord?.date);
+  const editionYear = Number(activeEditionId) || meetingDay?.getFullYear() || 0;
+  // Label World Athletics : Bronze 2021–2024, Silver depuis 2025 (cf. statistics-levels.js).
+  const levelLabel = editionYear >= 2025 ? "Silver" : editionYear >= 2021 ? "Bronze" : "";
+  const firstName = String(userProfile?.firstName || "").trim() || getDisplayName(userProfile, currentUser?.email);
+  const heroByRole = {
+    parent: {
+      eyebrow: tr("Espace parent", "Parent space"),
+      intro: tr(
+        "Merci d'accompagner votre enfant au CMCM Luxembourg Indoor Meeting. Retrouvez ici son inscription, sa progression et tout ce qu'il faut savoir pour le jour J.",
+        "Thank you for bringing your child to the CMCM Luxembourg Indoor Meeting. Here you'll find their registration, its progress and everything you need for meeting day.",
+      ),
+    },
+    volunteer: {
+      eyebrow: tr("Espace bénévole", "Volunteer space"),
+      intro: t("volunteerHomeIntro"),
+    },
+    teamLead: {
+      eyebrow: tr("Espace chef d'équipe", "Team lead space"),
+      intro: tr(
+        "Merci de mener votre équipe ! Voici où elle en est et ce qu'il reste à boucler avant le meeting.",
+        "Thank you for leading your team! Here is where it stands and what is left to wrap up before the meeting.",
+      ),
+    },
+    other: {
+      eyebrow: tr("Mon espace", "My space"),
+      intro: t("dashboardIntro"),
+    },
+    staff: {
+      eyebrow: activeRole === "admin" ? tr("Administration", "Administration") : tr("Gestion du meeting", "Meeting management"),
+      intro: tr(
+        "Vue d'ensemble de l'édition : ce qui avance, ce qui attend une action et les prochaines échéances.",
+        "Edition overview: what is moving, what needs action and the next deadlines.",
+      ),
+    },
+  };
+  const totalNeededPlaces = teamRoles.reduce((sum, role) => sum + (Number(role.neededCount) || 0), 0);
+  const selectedYouthCount = u14Requests.filter((request) => String(request.adminApprovalStatus || "").trim().toLowerCase() === "approved").length;
+  const staffKpis = isStaffHome
+    ? [
+        { key: "volunteers", icon: "team", value: adminDataLoading ? "…" : totalNeededPlaces ? `${teamAssignments.length} / ${totalNeededPlaces}` : teamAssignments.length, label: tr("bénévoles affectés", "volunteers assigned"), to: APP_ROUTES.teams },
+        { key: "teams", icon: "bell", value: adminDataLoading ? "…" : incompleteTeamsCount, label: tr("équipes incomplètes", "incomplete teams"), tone: incompleteTeamsCount > 0 ? "warn" : "ok", to: APP_ROUTES.teams },
+        { key: "youth", icon: "run", value: u14RequestsLoading ? "…" : selectedYouthCount, label: tr("jeunes retenus (pré-programme)", "young athletes selected"), tone: "ok", to: APP_ROUTES.u14 },
+        { key: "applications", icon: "doc", value: adminDataLoading ? "…" : pendingApplicationsCount, label: tr("candidatures à traiter", "applications to process"), tone: pendingApplicationsCount > 0 ? "warn" : "", to: APP_ROUTES.applications },
+      ]
+    : [];
+  const openLabel = tr("Ouvrir", "Open");
+  const staffTodo = [
+    { key: "applications", count: pendingApplicationsCount, label: tr("candidatures bénévoles à traiter", "volunteer applications to process"), to: APP_ROUTES.applications },
+    { key: "u14", count: submittedU14RequestsCount, label: tr("demandes pré-programme reçues", "pre-programme requests received"), to: APP_ROUTES.u14 },
+    { key: "teams", count: incompleteTeamsCount, label: tr("équipes incomplètes", "incomplete teams"), to: APP_ROUTES.teams },
+    { key: "documents", count: documents.length, label: tr("documents partagés à relire", "shared documents to review"), to: APP_ROUTES.documents, tone: "info" },
+  ]
+    .map((item) => ({ ...item, tone: item.tone || (item.count > 0 ? "wait" : "ok"), actionLabel: openLabel }))
+    .sort((left, right) => (right.count > 0) - (left.count > 0));
+  const shortcutsByRole = {
+    parent: [
+      { to: APP_ROUTES.myChildren, icon: "kid", label: tr("Mes enfants", "My children") },
+      { to: APP_ROUTES.account, icon: "badge", label: tr("Mon compte", "My account") },
+    ],
+    volunteer: [
+      { to: APP_ROUTES.myAssignments, icon: "cal", label: t("navMyAssignments") },
+      { to: APP_ROUTES.myDocuments, icon: "doc", label: t("navMyDocuments"), badge: !documentsLoading && myDocumentsCount > 0 ? myDocumentsCount : null },
+      ...(volunteerApplication ? [{ to: `${APP_ROUTES.myAssignments}/mon-dossier`, icon: "kid", label: t("navMyVolunteerFile") }] : []),
+    ],
+    teamLead: [
+      { to: APP_ROUTES.myTeam, icon: "team", label: tr("Mon équipe", "My team") },
+      { to: APP_ROUTES.myTeamAttendance, icon: "check", label: tr("Présences", "Attendance") },
+      { to: APP_ROUTES.myDocuments, icon: "doc", label: t("navMyDocuments") },
+    ],
+    staff: [
+      { to: APP_ROUTES.teams, icon: "team", label: tr("Équipes", "Teams") },
+      { to: APP_ROUTES.applications, icon: "doc", label: tr("Candidatures", "Applications") },
+      { to: APP_ROUTES.accreditations, icon: "badge", label: tr("Accréditations", "Accreditations") },
+      { to: APP_ROUTES.u14, icon: "run", label: tr("Pré-programme", "Pre-programme") },
+      { to: APP_ROUTES.planning, icon: "cal", label: tr("Planning", "Planning") },
+      ...(activeRole === "admin" ? [{ to: APP_ROUTES.budget, icon: "euro", label: tr("Budget", "Budget") }] : []),
+    ],
+  };
+  const deadlinesCard = (
+    <HomeCard icon="cal" title={t("dashboardDeadlinesTitle")} subtitle={t("dashboardDeadlinesSubtitle")}>
+      <HomeDeadlines deadlines={deadlines} formatDate={formatDeadlineDate} emptyLabel={t("dashboardDeadlinesNone")} lateLabel={t("dashboardDeadlineLate")} />
+    </HomeCard>
+  );
 
-  function renderRoleSummary() {
-    if (activeRole === "admin") {
-      return renderTodoPanel("dashboardAdminPrioritiesSubtitle", (
-        <>
-          <TodoItem to={APP_ROUTES.applications}>{adminDataLoading ? t("dashboardLoadingApplications") : t("dashboardAdminApplicationsToProcess").replace("{count}", pendingApplicationsCount)}</TodoItem>
-          <TodoItem to={APP_ROUTES.teams}>{adminDataLoading ? t("dashboardLoadingTeams") : t("dashboardAdminIncompleteTeams").replace("{count}", incompleteTeamsCount)}</TodoItem>
-          <TodoItem to={APP_ROUTES.documents}>{documentsLoading ? t("dashboardLoadingDocuments") : t("dashboardAdminDocumentsToReview").replace("{count}", documents.length)}</TodoItem>
-          <TodoItem to={APP_ROUTES.u14}>{u14RequestsLoading ? t("dashboardLoadingU14Requests") : t("dashboardAdminU14RequestsToFollow").replace("{count}", submittedU14RequestsCount)}</TodoItem>
-        </>
-      ));
-    }
-
-    if (activeRole === "benevole") {
-      const hasMission = Boolean(nextVolunteerRole || userProfile?.assignedRole);
-      const volunteerTiles = [
-        {
-          to: APP_ROUTES.myAssignments,
-          label: t("navMyAssignments"),
-          hint: t("volunteerHomeAssignmentsHint"),
-          tone: "red",
-          icon: (
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <rect x="4" y="5" width="16" height="15" rx="3" />
-              <path d="M8 3v4M16 3v4M4 10h16M8.5 14.5l2 2 4-4" />
-            </svg>
-          ),
-        },
-        {
-          to: APP_ROUTES.myDocuments,
-          label: t("navMyDocuments"),
-          hint: t("volunteerHomeDocumentsHint"),
-          badge: !documentsLoading && myDocumentsCount > 0 ? myDocumentsCount : null,
-          tone: "blue",
-          icon: (
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path d="M7 3h7l5 5v11a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Z" />
-              <path d="M14 3v5h5M9 13h6M9 17h4" />
-            </svg>
-          ),
-        },
-        ...(volunteerApplication
-          ? [
-              {
-                to: `${APP_ROUTES.myAssignments}/mon-dossier`,
-                label: t("navMyVolunteerFile"),
-                hint: t("volunteerHomeFileHint"),
-                tone: "navy",
-                icon: (
-                  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                    <circle cx="12" cy="8" r="4" />
-                    <path d="M4.5 20a7.5 7.5 0 0 1 15 0" />
-                  </svg>
-                ),
-              },
-            ]
-          : []),
-      ];
-
+  function renderRoleBlock() {
+    if (homeRole === "parent") {
       return (
-        <>
-          <section className="volunteer-mission" aria-labelledby="volunteer-mission-title">
-            <div className="volunteer-mission__top">
-              <span className="volunteer-mission__eyebrow">{t("volunteerHomeMissionLabel")}</span>
-              {volunteerApplication ? (
-                <span className="volunteer-mission__status">{formatVolunteerApplicationStatus(volunteerApplication.status, t)}</span>
-              ) : null}
-            </div>
-            <h2 id="volunteer-mission-title" className={hasMission ? "" : "volunteer-mission__role--pending"}>
-              {volunteerDataLoading ? t("dashboardLoadingAssignment") : volunteerAssignmentSummary}
-            </h2>
-            {!volunteerDataLoading && !hasMission ? (
-              <p className="volunteer-mission__pending">{t("volunteerHomeNoMissionYet")}</p>
-            ) : null}
-            <dl className="volunteer-mission__facts">
-              <div>
-                <dt>{t("dashboardPlannedShift")}</dt>
-                <dd>{volunteerShiftSummary}</dd>
-              </div>
-              <div>
-                <dt>{t("dashboardBriefingLabel")}</dt>
-                <dd>{nextVolunteerRole?.briefingTime || t("assignmentsToBeConfirmed")}</dd>
-              </div>
-            </dl>
-          </section>
-
-          <nav className="volunteer-tiles" aria-label={t("dashboardQuickAccessTitle")}>
-            {volunteerTiles.map((tile) => (
-              <NavLink key={tile.to} to={tile.to} className={`volunteer-tile volunteer-tile--${tile.tone}`}>
-                <span className="volunteer-tile__icon">{tile.icon}</span>
-                <span className="volunteer-tile__text">
-                  <strong>{tile.label}</strong>
-                  <span>{tile.hint}</span>
-                </span>
-                {tile.badge ? <span className="volunteer-tile__badge">{tile.badge}</span> : null}
-                <svg className="volunteer-tile__chevron" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-                  <path d="m9 6 6 6-6 6" />
-                </svg>
-              </NavLink>
-            ))}
-          </nav>
-
-          <p className="volunteer-reminder">
-            <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <circle cx="12" cy="12" r="9" />
-              <path d="M12 7.5v5l3 2" />
-            </svg>
-            <span>{t("dashboardVolunteerDepartureReminder")}</span>
-          </p>
-        </>
+        <ParentChildrenCard
+          rows={parentRequestRows}
+          loading={parentRowsLoading}
+          formatStatus={(status) => formatParentRequestStatus(status, t)}
+          childrenRoute={APP_ROUTES.myChildren}
+        />
       );
     }
 
-    if (activeRole === "gestionnaire") {
-      return renderTodoPanel("dashboardManagerPrioritiesSubtitle", (
-        <>
-          <TodoItem to={APP_ROUTES.attendance}>{t("dashboardManagerTaskCheckIn")}</TodoItem>
-          <TodoItem to={APP_ROUTES.attendance}>{t("dashboardManagerTaskLunch")}</TodoItem>
-          <TodoItem to={APP_ROUTES.attendance}>{t("dashboardManagerTaskAttendance")}</TodoItem>
-        </>
-      ));
+    if (homeRole === "volunteer") {
+      const hasMission = Boolean(nextVolunteerRole || userProfile?.assignedRole);
+      return (
+        <HomeCard
+          icon="flag"
+          title={t("volunteerHomeMissionLabel")}
+          action={volunteerApplication ? <span className="home-pill home-pill--ok">{formatVolunteerApplicationStatus(volunteerApplication.status, t)}</span> : null}
+        >
+          <div className="home-mission">
+            <img src={volunteerMissionPhoto} alt="" />
+            <div>
+              <strong>{volunteerDataLoading ? t("dashboardLoadingAssignment") : volunteerAssignmentSummary}</strong>
+              {!volunteerDataLoading && !hasMission ? <span>{t("volunteerHomeNoMissionYet")}</span> : null}
+            </div>
+          </div>
+          <div className="home-fact"><HomeIcon name="clock" /><div><small>{t("dashboardPlannedShift")}</small><b>{volunteerShiftSummary}</b></div></div>
+          <div className="home-fact"><HomeIcon name="mic" /><div><small>{t("dashboardBriefingLabel")}</small><b>{nextVolunteerRole?.briefingTime || t("assignmentsToBeConfirmed")}</b></div></div>
+          <div className="home-fact"><HomeIcon name="check" tone="amber" /><div><small>{tr("Le jour J", "On the day")}</small><b>{t("dashboardVolunteerDepartureReminder")}</b></div></div>
+        </HomeCard>
+      );
     }
 
-    if (activeRole === "parent_u14") {
-      return renderTodoPanel("dashboardParentPrioritiesSubtitle", (
-        <>
-          {parentRowsLoading ? <TodoItem>{t("dashboardLoadingU14Requests")}</TodoItem> : null}
-          {!parentRowsLoading && parentRequestRows.length === 0 ? <TodoItem to={APP_ROUTES.myChildren}>{t("dashboardNoU14Request")}</TodoItem> : null}
-          {!parentRowsLoading && parentRequestRows.map((child) => (
-            <TodoItem key={child.id} to={APP_ROUTES.myChildren}>{child.name}: {formatParentRequestStatus(child.status, t)} - {formatParentRequestSchedule(child, t)}</TodoItem>
-          ))}
-          {!parentRowsLoading && parentRequestRows.length > 0 ? (
-            <TodoItem>
-              {t("dashboardParentConfirmedPending")
-                .replace("{confirmed}", parentConfirmedCount)
-                .replace("{pending}", parentPendingCount)}
-            </TodoItem>
-          ) : null}
-        </>
-      ));
+    if (homeRole === "teamLead") {
+      const teamNames = ledRoles.map((role) => role.roleName).join(", ");
+      return (
+        <HomeCard
+          icon="team"
+          title={teamNames ? `${tr("Mon équipe", "My team")} · ${teamNames}` : tr("Mon équipe", "My team")}
+          action={<NavLink className="home-link" to={APP_ROUTES.myTeam}>{tr("Ouvrir l'équipe →", "Open team →")}</NavLink>}
+        >
+          <HomeTodoList
+            items={[
+              {
+                key: "open",
+                count: leadDataLoading ? "…" : totalOpenPositions,
+                tone: totalOpenPositions > 0 ? "wait" : "ok",
+                label: totalOpenPositions > 0 ? tr("place(s) à pourvoir", "open position(s)") : t("dashboardAllTeamsFull"),
+                to: APP_ROUTES.myTeam,
+                actionLabel: openLabel,
+              },
+              { key: "members", count: leadDataLoading ? "…" : totalLeadMembers, tone: "info", label: tr("membres affectés", "members assigned"), to: APP_ROUTES.myTeam, actionLabel: openLabel },
+              { key: "replacements", count: leadDataLoading ? "…" : totalReplacements, tone: "info", label: tr("remplaçants identifiés", "replacements identified"), to: APP_ROUTES.myTeam, actionLabel: openLabel },
+              { key: "documents", count: documentsLoading ? "…" : leadDocumentsCount, tone: "info", label: tr("documents pour l'équipe", "team documents"), to: APP_ROUTES.myDocuments, actionLabel: openLabel },
+            ]}
+          />
+          <div className="home-doctor"><MeetingDoctorButton compact /></div>
+          <p className="home-card__sub home-card__sub--soft">{t("dashboardTeamLeadDepartureReminder")}</p>
+        </HomeCard>
+      );
     }
 
-    if (activeRole === "chef_equipe") {
-      return renderTodoPanel("dashboardTeamLeadPrioritiesSubtitle", (
-        <>
-          <TodoItem to={APP_ROUTES.myTeam}>
-            {leadDataLoading
-              ? t("dashboardLoadingTeams")
-              : totalOpenPositions > 0
-                ? t("dashboardOpenPositions")
-                    .replace("{count}", totalOpenPositions)
-                    .replace("{roles}", ledRoles.map((role) => role.roleName).join(", "))
-                : t("dashboardAllTeamsFull")}
-          </TodoItem>
-          <TodoItem to={APP_ROUTES.myTeam}>{leadDataLoading ? t("dashboardLoadingAssignments") : t("dashboardTeamMembersCount").replace("{count}", totalLeadMembers)}</TodoItem>
-          <TodoItem to={APP_ROUTES.myDocuments}>{documentsLoading ? t("dashboardLoadingTeamDocuments") : t("dashboardTeamDocumentsAvailable").replace("{count}", leadDocumentsCount)}</TodoItem>
-          <TodoItem to={APP_ROUTES.myTeam}>{leadDataLoading ? t("dashboardLoadingReplacements") : t("dashboardReplacementsIdentified").replace("{count}", totalReplacements)}</TodoItem>
-          <TodoItem to={APP_ROUTES.myTeamAttendance}>{t("dashboardTeamLeadDepartureReminder")}</TodoItem>
-        </>
-      ));
-    }
+    if (homeRole !== "staff") return null;
 
-    return null;
+    return (
+      <HomeCard icon="bell" tone="red" title={tr("À traiter", "To do")} subtitle={tr("Trié par urgence.", "Sorted by urgency.")}>
+        <HomeTodoList items={staffTodo.map((item) => ({ ...item, count: adminDataLoading ? "…" : item.count }))} />
+      </HomeCard>
+    );
   }
 
   return (
-    <div className="page">
-      {activeRole === "benevole" ? (
-        <section className="volunteer-greeting">
-          <h1>
-            {t("volunteerHomeHello")} {String(userProfile?.firstName || "").trim() || getDisplayName(userProfile, currentUser?.email)}
-          </h1>
-          <p>{t("volunteerHomeIntro")}</p>
-        </section>
-      ) : (
-        <section className="page-header">
-          <div>
-            <p className="eyebrow">{t("navHome")}</p>
-            <h1>{t("dashboardWelcome")} {getDisplayName(userProfile, currentUser?.email)}</h1>
-            <p>{t("dashboardIntro")}</p>
-          </div>
-        </section>
-      )}
+    <div className="page home">
+      <HomeHero
+        homeRole={homeRole}
+        eyebrow={heroByRole[homeRole].eyebrow}
+        firstName={firstName}
+        intro={heroByRole[homeRole].intro}
+        meetingDate={meetingDay}
+        venue={activeEditionRecord?.venue || ""}
+        levelLabel={levelLabel}
+      />
 
-      {renderRoleSummary()}
+      <HomeKpis items={staffKpis} />
 
-      <section className="panel-grid">
-        <Panel title={t("dashboardDeadlinesTitle")} subtitle={t("dashboardDeadlinesSubtitle")}>
-          {deadlines.length ? (
-            <ul className="compact-list dashboard-todo">
-              {deadlines.map((deadline) => (
-                <TodoItem key={deadline.id} to={deadline.to}>
-                  <strong>{formatDeadlineDate(deadline.date)}</strong>
-                  {deadline.late ? <span className="status-pill status-pill--warn"> {t("dashboardDeadlineLate")}</span> : null}
-                  {" — "}
-                  {deadline.label}
-                </TodoItem>
-              ))}
-            </ul>
-          ) : (
-            <p className="panel-note">{t("dashboardDeadlinesNone")}</p>
-          )}
-        </Panel>
-      </section>
+      <div className="home-grid">
+        <div className="home-col">
+          {renderRoleBlock()}
+          {deadlinesCard}
+          {volunteerApplication && homeRole !== "volunteer" ? (
+            <HomeCard
+              icon="kid"
+              title={t("navMyVolunteerFile")}
+              subtitle={t("dashboardVolunteerFileSubtitle")}
+              action={<NavLink className="home-link" to="/app/mes-affectations/mon-dossier">{t("dashboardOpenMyFile")} →</NavLink>}
+            >
+              <ul className="home-list">
+                <li><span className="home-list__grow">{t("assignmentsStatusLabel")}</span><span className="home-pill home-pill--info">{formatVolunteerApplicationStatus(volunteerApplication.status, t)}</span></li>
+                <li><span className="home-list__grow">{t("statedPreferences")}: {Array.isArray(volunteerApplication.missionPreferences) && volunteerApplication.missionPreferences.length ? volunteerApplication.missionPreferences.join(", ") : t("dashboardToComplete")}</span></li>
+              </ul>
+            </HomeCard>
+          ) : null}
+          <GalleryCard />
+        </div>
+
+        <div className="home-col">
+          <PracticalInfoCard homeRole={homeRole === "other" ? "staff" : homeRole} venue={activeEditionRecord?.venue || ""} canEdit={isStaffHome} />
+          <ContactCard
+            extra={
+              homeRole === "volunteer" && nextVolunteerRole?.leaderName
+                ? tr(`ou ${nextVolunteerRole.leaderName}, votre chef d'équipe`, `or ${nextVolunteerRole.leaderName}, your team lead`)
+                : ""
+            }
+          />
+          <ShortcutsCard items={shortcutsByRole[homeRole] || []} />
+          {shouldPromptParentToVolunteer ? <VolunteerInviteCard to="/app/mes-affectations/mon-dossier" /> : null}
+        </div>
+      </div>
 
       <InstallAppBanner />
-
-      {volunteerApplication && activeRole !== "benevole" ? (
-        <section className="panel-grid panel-grid--2">
-          <Panel
-            title={t("navMyVolunteerFile")}
-            subtitle={t("dashboardVolunteerFileSubtitle")}
-            actions={<NavLink className="button button--primary button-link" to="/app/mes-affectations/mon-dossier">{t("dashboardOpenMyFile")}</NavLink>}
-          >
-            <ul className="compact-list">
-              <li>{t("assignmentsStatusLabel")}: {formatVolunteerApplicationStatus(volunteerApplication.status, t)}</li>
-              <li>{t("statedPreferences")}: {Array.isArray(volunteerApplication.missionPreferences) && volunteerApplication.missionPreferences.length ? volunteerApplication.missionPreferences.join(", ") : t("dashboardToComplete")}</li>
-              <li>{t("dashboardAvailabilityLabel")}: {Array.isArray(volunteerApplication.availability) && volunteerApplication.availability.length ? volunteerApplication.availability.join(", ") : t("dashboardToComplete")}</li>
-            </ul>
-          </Panel>
-          <article className="info-card">
-            <h3>{t("dashboardWhatYouCanDoTitle")}</h3>
-            <p>{t("dashboardWhatYouCanDoBody")}</p>
-          </article>
-        </section>
-      ) : null}
-
-      {shouldPromptParentToVolunteer ? (
-        <section className="panel-grid panel-grid--2">
-          <Panel
-            title={t("dashboardJoinVolunteersTitle")}
-            subtitle={t("dashboardJoinVolunteersSubtitle")}
-            actions={<NavLink className="button button--primary button-link" to="/app/mes-affectations/mon-dossier">{t("dashboardBecomeVolunteer")}</NavLink>}
-          >
-            <ul className="compact-list">
-              <li>{t("dashboardJoinVolunteersPoint1")}</li>
-              <li>{t("dashboardJoinVolunteersPoint2")}</li>
-              <li>{t("dashboardJoinVolunteersPoint3")}</li>
-            </ul>
-          </Panel>
-        </section>
-      ) : null}
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   sortAccreditationZones,
   toggleIdInList,
 } from "./accreditation-helpers";
+import { splitOffMeetingDayBadges } from "./off-meeting-day";
 import {
   ACCREDITATION_BADGE_VISUALS,
   ACCREDITATION_PRINT_STATUS_OPTIONS,
@@ -286,9 +287,11 @@ function AccreditationsPage(props) {
   // Plan des badges : les zones portent le nom de la liste des zones (plan-zone-sync.js).
   const coquePlanElements = useMemo(() => syncPlanZones(coquePlan.elements, sortedZones), [coquePlan.elements, sortedZones]);
   const zonePlacement = useMemo(() => getZonePlacement(coquePlan.rawElements, sortedZones), [coquePlan.rawElements, sortedZones]);
+  // Équipes hors jour J (Athlete shuttle…) : badge bénévole à part, sans jour ;
+  // quelqu'un aussi dans une équipe du dimanche a deux badges (off-meeting-day.js).
   const volunteers = useMemo(
-    () => buildAccreditationUsers(users, teamAssignments),
-    [buildAccreditationUsers, teamAssignments, users],
+    () => splitOffMeetingDayBadges(buildAccreditationUsers(users, teamAssignments), roles),
+    [buildAccreditationUsers, roles, teamAssignments, users],
   );
   const [selectedVolunteerId, setSelectedVolunteerId] = useState("");
 

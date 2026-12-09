@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTr } from "./use-tr";
 import { BADGE_CATEGORIES } from "./accreditation-config";
-import { attachPlanIcons, CTRL_BADGE_NAMES, normalizePlanElements, PLAN_PRINT_CSS, planBoxHtml, planDesc } from "./coque-plan/coque-plan-data";
+import { attachPlanIcons, CTRL_BADGE_NAMES, normalizePlanElements, PLAN_PRINT_CSS, planBoxHtml, planColorOf, planDesc } from "./coque-plan/coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
+import { PlanCanvas } from "./coque-plan/coque-plan-view";
 import "./accreditation-checkpoints.css";
 
 // Accréditations › Contrôles : la règle de chaque point de contrôle. On laisse passer un badge
@@ -39,6 +40,14 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
     [elements],
   );
   const selected = checkpoints.find((el) => el.id === selectedId) || checkpoints[0] || null;
+  // Plan « Points de contrôle » : le contrôle choisi en rouge, les autres en bleu nuit ; les zones
+  // qu'il laisse passer en rouge, les autres en gris. Cliquer sur une lettre la sélectionne.
+  const mapElements = useMemo(() => attachPlanIcons(elements, plan.icons), [elements, plan.icons]);
+  const mapColor = (el) => {
+    if (el.kind === "ctrl") return el.id === selected?.id ? "#c8102e" : "#0a2540";
+    if (el.kind === "zone") return (selected?.zoneNums || []).includes(el.num) ? "#c8102e" : "#c3ccd3";
+    return undefined;
+  };
   const typeName = (key) => (key === "vip" ? tr("Badge VIP", "VIP badge") : CTRL_BADGE_NAMES[key]);
   const typeColor = (key) => BADGE_TYPES.find((type) => type.key === key)?.color || "#4a5d6c";
 
@@ -284,6 +293,17 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
           ) : (
             <p className="ctl-empty">{tr("Choisissez un point de contrôle.", "Pick a checkpoint.")}</p>
           )}
+          <div className="ctl-map">
+            <h4>{tr("Sur le plan", "On the map")} <small>{tr("cliquer une lettre pour la choisir", "click a letter to pick it")}</small></h4>
+            <PlanCanvas
+              elements={mapElements}
+              mapKey="ctrl"
+              lang={lang}
+              selectedId={selected?.id}
+              colorFor={(el) => mapColor(el) || planColorOf(el)}
+              onElementPointerDown={(event, el) => { if (el.kind === "ctrl") setSelectedId(el.id); }}
+            />
+          </div>
         </aside>
       </div>
     </div>

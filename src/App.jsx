@@ -14,6 +14,7 @@ import {
   Navigate,
   Route,
   Routes,
+  useLocation,
 } from "react-router-dom";
 import { AuthFormField } from "./app/form-components";
 import { LanguageProvider } from "./app/language";
@@ -34,6 +35,8 @@ import { VolunteerAssignmentsPage as VolunteerAssignmentsPageScreen } from "./ap
 import { MeetingDayProgrammePage } from "./app/meeting-day-programme-page";
 import { OrganisationTeamsPage } from "./app/organisation-teams-page";
 import { RetroplanningPage } from "./app/retroplanning-page";
+import { isAthleteShuttleTeam, isMedicalTeam } from "./app/team-linked-roles";
+import { EmergencyContactsSettingsPage } from "./app/meeting-doctor";
 import { MyPlanningPage } from "./app/my-planning-page";
 import { MyExpenseClaimsPage } from "./app/my-expense-claims-page";
 import { ExpenseClaimsAdminPage } from "./app/expense-claims-admin-page";
@@ -79,6 +82,11 @@ import { getU14CategoryFromBirthDate } from "./app/utils";
 import { db } from "./services/firebase";
 import "./App.css";
 import cmcmLogo from "./assets/cmcm-logo.png";
+
+const PLANNING_TABS = [
+  { to: "/app/planning", end: true, labelKey: "navPlanning", label: "Planning" },
+  { to: "/app/planning/retroplanning", labelKey: "navRetroplanning", label: "Rétroplanning" },
+];
 
 const VOLUNTEER_SUPPORT_AVAILABILITY_OPTIONS = [
   "Avant-meeting - vendredi matin",
@@ -156,8 +164,11 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
         : [],
   );
 
-  const isTransport = assignedRoles.some((r) => r.toLowerCase() === "transport");
-  const isTransportChief = isTransport && volunteer?.teamRole === "Chef d'équipe";
+  // Navettes athlètes (équipe séparée de « Transport » pendant le meeting).
+  const shuttleTeams = assignedRoles.filter((r) => isAthleteShuttleTeam(r));
+  const isTransport = shuttleTeams.length > 0;
+  // Équipe médicale = les kinés : rôle Kiné (page Kiné, créneaux athlètes).
+  const isMedical = assignedRoles.some((r) => isMedicalTeam(r));
   // Chef d'au moins une équipe (rôle d'équipe principal ou par équipe) :
   // rôle plateforme chef_equipe (Mon équipe, Présences de l'équipe).
   const teamRoleAssignments =
@@ -167,6 +178,12 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
     [volunteer?.teamRole, ...assignedRoles.map((team) => teamRoleAssignments[team])].some((teamRole) =>
       isTeamLeadAssignment({ teamRole }),
     );
+
+  // Chef de l'équipe navettes (fonction par équipe, sinon la fonction principale
+  // si c'est sa première équipe).
+  const isTransportChief = shuttleTeams.some((team) =>
+    isTeamLeadAssignment({ teamRole: teamRoleAssignments[team] || (assignedRoles[0] === team ? volunteer?.teamRole : "") }),
+  );
 
   await setDoc(
     doc(db, "users", userId),
@@ -188,7 +205,7 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
     { merge: true },
   );
 
-  // Sync team-lead and transport platform roles based on team assignment. The roles can
+  // Sync team-lead, transport and physio (kine) platform roles based on team assignment. The roles can
   // also be given by hand (roles page, invitation — a transport chief rarely
   // fills the volunteer form), so the sync only removes what it added itself,
   // tracked in teamGrantedRoles.
@@ -196,6 +213,7 @@ async function syncVolunteerAssignmentToUserProfile(volunteer) {
     ...(isTeamLead ? ["chef_equipe"] : []),
     ...(isTransport ? ["benevole_transport_athletes"] : []),
     ...(isTransportChief ? ["chef_transport_athletes"] : []),
+    ...(isMedical ? ["kine"] : []),
   ];
   const userSnapshot = await getDoc(doc(db, "users", userId));
   const userData = userSnapshot.exists() ? userSnapshot.data() : {};
@@ -267,28 +285,27 @@ const ENTRIES_TABS = [
 ];
 
 const SETTINGS_TABS = [
-  { to: "/app/reglages", end: true, label: "Certificat bénévole" },
-  { to: "/app/reglages/portail-athletes", label: "Portail athlètes" },
+  { to: "/app/reglages", end: true, labelKey: "tabVolunteerCertificate", label: "Certificat bénévole" },
+  { to: "/app/reglages/portail-athletes", labelKey: "tabAthletePortalSettings", label: "Portail athlètes" },
+  { to: "/app/reglages/contacts-urgence", label: "Contacts d'urgence", labelKey: "tabEmergencyContacts" },
   { to: "/app/reglages/maintenance", label: "Maintenance" },
 ];
 
 const MY_ASSIGNMENTS_TABS = [
-  { to: "/app/mes-affectations", end: true, label: "Mes missions" },
-  { to: "/app/mes-affectations/mon-dossier", label: "Mon dossier bénévole" },
+  { to: "/app/mes-affectations", end: true, labelKey: "tabMyMissions", label: "Mes missions" },
+  { to: "/app/mes-affectations/mon-dossier", labelKey: "navMyVolunteerFile", label: "Mon dossier bénévole" },
 ];
 
 const APPLICATIONS_TABS = [
-  { to: "/app/candidatures", end: true, label: "À traiter" },
-  { to: "/app/candidatures/tous", label: "Tous les bénévoles" },
-  { to: "/app/candidatures/alertes", label: "Alertes" },
+  { to: "/app/candidatures", end: true, labelKey: "tabApplicationsToProcess", label: "À traiter" },
+  { to: "/app/candidatures/tous", labelKey: "tabApplicationsAll", label: "Tous les bénévoles" },
+  { to: "/app/candidatures/alertes", labelKey: "tabApplicationsAlerts", label: "Alertes" },
 ];
 
 const TEAMS_TABS = [
-  { to: "/app/equipes", end: true, label: "Équipes bénévoles" },
-  { to: "/app/equipes/organisation", label: "Équipes organisation" },
-  { to: "/app/equipes/affectations", label: "Affectations" },
-  { to: "/app/equipes/recapitulatif", label: "Récapitulatif" },
-  { to: "/app/equipes/autour-du-meeting", label: "Autour du meeting" },
+  { to: "/app/equipes", end: true, labelKey: "tabTeamsVolunteer", label: "Équipes bénévoles" },
+  { to: "/app/equipes/organisation", labelKey: "tabTeamsOrganisation", label: "Équipes organisation" },
+  { to: "/app/equipes/autour-du-meeting", labelKey: "tabTeamsSupport", label: "Autour du meeting" },
 ];
 
 function AppShell() {
@@ -374,6 +391,12 @@ function TeamsPage({ view }) {
 // bénévoles qui se proposent pour les faire, sur la même page.
 // Équipes & affectations › Affectations : le seul écran pour affecter,
 // changer la fonction, retirer et informer les bénévoles.
+// Ancienne adresse Affectations : même page, équipe choisie (?equipe=…) gardée.
+function RedirectKeepingSearch({ to }) {
+  const { search } = useLocation();
+  return <Navigate replace to={`${to}${search}`} />;
+}
+
 function VolunteerAssignmentsPage() {
   return (
     <VolunteerAssignmentsPageScreen
@@ -685,6 +708,7 @@ export default function App() {
                 <Route path="reglages" element={<TabbedPage eyebrowKey="navSectionAdministration" titleKey="navSettings" title="Réglages" tabs={SETTINGS_TABS} />}>
                   <Route index element={<CertificateSettingsPage />} />
                   <Route path="portail-athletes" element={<AthletePortalSettingsPage />} />
+                  <Route path="contacts-urgence" element={<EmergencyContactsSettingsPage />} />
                   <Route path="maintenance" element={<MaintenancePage />} />
                 </Route>
               </Route>
@@ -700,20 +724,22 @@ export default function App() {
                   <Route path="alertes" element={<VolunteersPage view="alerts" />} />
                 </Route>
                 <Route path="equipes" element={<TabbedPage eyebrowKey="navSectionVolunteers" titleKey="navTeamsAssignments" title="Équipes & affectations" tabs={TEAMS_TABS} />}>
-                  <Route index element={<TeamsPage view="configuration" />} />
-                  <Route path="affectations" element={<VolunteerAssignmentsPage />} />
+                  {/* Équipes bénévoles = réglages + affectations sur une seule page (08/12/2026). */}
+                  <Route index element={<VolunteerAssignmentsPage />} />
+                  <Route path="affectations" element={<RedirectKeepingSearch to="/app/equipes" />} />
                   <Route path="organisation" element={<OrganisationTeamsPage />} />
                   {/* Planning : page à part dans le menu (Pilotage) ; anciennes adresses redirigées. */}
                   <Route path="planning" element={<Navigate replace to="/app/planning" />} />
                   <Route path="programme-dimanche" element={<Navigate replace to="/app/planning" />} />
-                  <Route path="recapitulatif" element={<TeamsPage view="overview" />} />
+                  <Route path="recapitulatif" element={<Navigate replace to="/app/equipes" />} />
                   <Route path="autour-du-meeting" element={<MeetingSupportPage />} />
                 </Route>
                 <Route path="ventes-billets" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navTicketSales" title="Ventes billets" tabs={[]} />}>
                   <Route index element={<TicketSalesPage />} />
                 </Route>
-                <Route path="planning" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navPlanning" title="Planning" tabs={[]} />}>
+                <Route path="planning" element={<TabbedPage eyebrowKey="navSectionSteering" titleKey="navPlanning" title="Planning" tabs={PLANNING_TABS} />}>
                   <Route index element={<MeetingDayProgrammePage />} />
+                  <Route path="retroplanning" element={<RetroplanningPage />} />
                 </Route>
                 <Route path="u14/*" element={<U14Page />} />
                 <Route path="accreditations/*" element={<AccreditationsPage />} />

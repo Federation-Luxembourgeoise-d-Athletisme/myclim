@@ -410,3 +410,24 @@
 .ep-measure { margin: -2px 0 8px; font-size: 12.5px; color: #4a5d6c; }
 .ep-actions { display: flex; gap: 6px; margin-top: 4px; }
 .ep-print button { flex: none; padding: 5px 10px; font-size: 12.5px; font-weight: 600; }
+
+/* Taille d'un élément (les trois plans) */
+.cpe-scale input[type=range] { flex: 1; min-width: 0; }
+.cpe-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+
+/* Liste des éléments : glisser pour réordonner */
+.cpe-row[draggable="true"] { cursor: grab; }
+.cpe-grip { color: #b5c2cd; font-size: 10px; letter-spacing: -2px; line-height: 1; user-select: none; }
+.cpe-row:hover .cpe-grip { color: #6b7f90; }
+.cpe-row.is-moving { opacity: 0.45; }
+.cpe-row.is-drop-before { box-shadow: inset 0 2px 0 #1a4aa1; }
+.cpe-row.is-drop-after { box-shadow: inset 0 -2px 0 #1a4aa1; }
+.cpe-row[draggable="true"] { grid-template-columns: 8px 18px 1fr repeat(4, 20px); }
+.cpe-handle--edge { border-radius: 50%; background: #fff; border-color: #1a4aa1; }
+.ep-row[draggable="true"] { grid-template-columns: 8px 18px 1fr; }
+
+/* Poignée de rotation (les trois plans) */
+.cpe-handle--rotate { display: grid; place-items: center; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; background: #fff; border: 1.5px solid #1a4aa1; color: #1a4aa1; font-size: 12px; line-height: 1; cursor: grab; user-select: none; z-index: 6; }
+.cpe-handle--rotate:active { cursor: grabbing; }
+.ep-canvas .ep-handle--rotate { fill: #fff; stroke: #1a4aa1; stroke-width: 0.9; cursor: grab; }
+.ep-canvas .ep-rotate-arm { stroke: #1a4aa1; stroke-width: 0.5; stroke-dasharray: 1.2 1; pointer-events: none; }

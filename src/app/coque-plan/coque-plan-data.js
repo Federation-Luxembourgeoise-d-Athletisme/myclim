@@ -99,13 +99,55 @@ export const planPictoBg = (el, color) => (el.iconImg && !el.iconImg.mono ? "#ff
 // Rotation d'une étiquette de texte (degrés, -180 à 180) ; les icônes et le reste restent droits.
 // Icône + texte : l'icône dans l'étiquette (showText sur un repère qui a une icône).
 export const planShowsText = (el) => el.kind === "mark" && (!planHasIcon(el) || Boolean(el.showText));
-export const planRotation = (el) => (planShowsText(el) ? el.rot || 0 : 0);
+// Stands rectangulaires (zone de stand) : rotation aussi.
+export const planRotates = (el) => planShowsText(el) || (el.kind === "area" && !el.shape);
+export const planRotation = (el) => (planRotates(el) ? el.rot || 0 : 0);
 // Icône à gauche dans l'étiquette (HTML) : blanche sur la couleur, ou image en couleurs sur un rond blanc.
 export const planPillIconHtml = (el) =>
   `<span class="cp-pill__ico${el.iconImg && !el.iconImg.mono ? " is-img" : ""}">${planIconHtml(el)}</span>`;
+// Taille d'un élément ponctuel (repère, flèche, zone numérotée, contrôle, juge) : 1 = taille standard.
+export const PLAN_SCALE = { min: 0.4, max: 2, step: 0.05 };
+export const PLAN_SCALABLE_KINDS = ["mark", "door", "zone", "ctrl", "judge"];
+export const normalizePlanScale = (value) => {
+  const n = Number(value);
+  if (!Number.isFinite(n) || n <= 0) return 1;
+  return Math.round(Math.min(PLAN_SCALE.max, Math.max(PLAN_SCALE.min, n)) * 100) / 100;
+};
+export const planScalable = (el) => PLAN_SCALABLE_KINDS.includes(el?.kind);
+export const planScale = (el) => (planScalable(el) ? normalizePlanScale(el.scale ?? 1) : 1);
+// Poignée de rotation : angle (degrés, -180 à 180) du pointeur autour du centre, poignée au-dessus
+// de l'élément à 0°. Calé par 5° ; Maj = libre (1°).
+export function pointerAngle(cx, cy, px, py, free = false) {
+  const deg = (Math.atan2(py - cy, px - cx) * 180) / Math.PI + 90;
+  const step = free ? 1 : 5;
+  const snapped = Math.round(deg / step) * step;
+  return ((((snapped + 180) % 360) + 360) % 360) - 180;
+}
+// Position de la poignée : à `distance` du centre, vers le « haut » de l'élément tourné.
+export function rotateHandlePoint(cx, cy, rot = 0, distance = 20) {
+  const a = (rot * Math.PI) / 180;
+  return { X: cx + Math.sin(a) * distance, Y: cy - Math.cos(a) * distance };
+}
+
+// Bords d'un stand rectangulaire tourné : axe x (largeur) ou y (hauteur), côté -1 / +1.
+export function areaEdgeAxis(rot = 0, axis = "x") {
+  const a = (rot * Math.PI) / 180;
+  return axis === "x" ? { ux: Math.cos(a), uy: Math.sin(a) } : { ux: -Math.sin(a), uy: Math.cos(a) };
+}
+// Tirer un bord : le bord opposé reste en place. Renvoie { cx, cy, size } (unités du plan).
+export function dragAreaEdge({ cx, cy, w, h, rot = 0 }, axis, sign, px, py, min = 20) {
+  const { ux, uy } = areaEdgeAxis(rot, axis);
+  const half = (axis === "x" ? w : h) / 2;
+  const fx = cx - sign * half * ux;
+  const fy = cy - sign * half * uy;
+  const size = Math.max(min, sign * ((px - fx) * ux + (py - fy) * uy));
+  return { cx: fx + (sign * size * ux) / 2, cy: fy + (sign * size * uy) / 2, size: Math.round(size) };
+}
 export const planElTransform = (el) => {
   const rot = planRotation(el);
-  return rot ? `translate(-50%, -50%) rotate(${rot}deg)` : undefined;
+  const scale = planScale(el);
+  if (!rot && scale === 1) return undefined;
+  return `translate(-50%, -50%)${rot ? ` rotate(${rot}deg)` : ""}${scale !== 1 ? ` scale(${scale})` : ""}`;
 };
 
 const on = (...keys) => Object.fromEntries(PLAN_MAPS.map((m) => [m.key, keys.includes(m.key)]));
@@ -259,6 +301,8 @@ export function normalizePlanElement(raw = {}, index = 0) {
     element.showText = Boolean(raw.showText) && Boolean(element.icon);
   }
   if (kind === "door") element.angle = num(raw.angle, 0);
+  // Taille (1 = standard, alors pas enregistrée)
+  if (PLAN_SCALABLE_KINDS.includes(kind) && normalizePlanScale(raw.scale ?? 1) !== 1) element.scale = normalizePlanScale(raw.scale);
   if (kind === "facility") element.facility = PLAN_FACILITIES[raw.facility] ? raw.facility : "sprint";
   if (kind === "line") {
     element.dx = Math.max(-600, Math.min(600, num(raw.dx, 60)));
@@ -280,6 +324,8 @@ export function normalizePlanElement(raw = {}, index = 0) {
     } else {
       element.w = Math.max(20, num(raw.w, 140));
       element.h = Math.max(20, num(raw.h, 90));
+      const rot = Math.round(num(raw.rot, 0));
+      if (rot) element.rot = ((((rot + 180) % 360) + 360) % 360) - 180;
     }
   }
   return element;
@@ -361,8 +407,11 @@ export const planPos = (el, crop = false) =>
 export const PLAN_ARCADES_PATH = "M418 108 C300 230 120 470 62 740 L62 930 C120 1190 290 1400 418 1530 C560 1400 720 1180 772 930 L716 930 L716 640 L773 630 L892 602 C860 585 830 555 798 520 C770 490 735 440 713 403 C700 380 676 330 658 283 L625 222 C600 228 575 215 560 195 C538 160 548 80 590 60 L586 44 Z";
 export const PLAN_GYM_PATH = "M625 222 L658 283 C676 330 700 380 713 403 C735 440 770 490 798 520 C830 555 860 585 892 602 L1020 602 L1020 30 L690 30 L662 60 L662 120 L640 205 Z";
 export const PLAN_GYM_EDGE = "M625 222 L658 283 C676 330 700 380 713 403 C735 440 770 490 798 520 C830 555 860 585 892 602";
-export const PLAN_HALL_PATH = "M716 640 L773 630 L893 600 L920 627 L924 705 L1001 739 L1001 921 L847 857 L824 898 L772 930 L716 930 Z";
-export const PLAN_HALL_FACADE = "M893 600 L920 627 L924 705 L1001 739 L1001 921 L847 857 L824 898 L772 930";
+// Façade du hall relevée sur la vue d'ensemble du plan d'architecte (page 1) : la page 2 est coupée
+// au bord droit (x ≈ 1003). Inclut le retour de la tour Hôtel / Entrée et la rangée intérieure
+// des portes du SAS (1023,804 → 956,913).
+export const PLAN_HALL_PATH = "M716 640 L773 630 L893 600 L906 626 L919 732 L1022 736 L1037 756 L1038 795 L1023 804 L956 913 L909 938 L843 853 L772 889 L772 930 L716 930 Z";
+export const PLAN_HALL_FACADE = "M893 600 L906 626 L919 732 L1022 736 L1037 756 L1038 795 L1023 804 L956 913 L909 938 L843 853 L772 889";
 
 let planSvgCount = 0;
 

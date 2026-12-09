@@ -11,11 +11,18 @@ import {
   PLAN_ICONS,
   PLAN_PALETTE,
   planIconSvg,
+  normalizePlanScale,
 } from "./coque-plan-data";
 import { PLAN_WALLS } from "./coque-plan-walls";
+import { ENTRANCE_ARCHI_PATH, ENTRANCE_DOORS_INNER, ENTRANCE_DOORS_OUTER, ENTRANCE_SAS_PATH } from "./entrance-plan-archi";
 
-// Cadre du zoom (unités du plan) : le hall, le couloir des WC et le bord des tribunes
-export const ENTRANCE_VIEW = { x: 664, y: 568, w: 356, h: 384 };
+// Cadre du zoom (unités du plan) : le hall, le couloir des WC, le bord des tribunes, le SAS et
+// ~10 m dehors devant les portes extérieures (barrières). Façade, SAS et tours relevés sur la vue
+// d'ensemble du plan d'architecte (voir entrance-plan-archi.js).
+export const ENTRANCE_VIEW = { x: 664, y: 568, w: 476, h: 384 };
+// Dehors : tout ce qui est au-delà de l'enveloppe (tours, portes extérieures du SAS)
+const ENTRANCE_OUTSIDE_PATH =
+  "M1020 568 L1140 568 L1140 952 L909 952 L909 938 L956.1 912.5 L975.6 926 L988.6 935 L1059.5 819.7 L1046.6 810.7 L1023 804 L1038 795 L1037 756 L1022 736 L1020 602 Z";
 // Échelle approximative du plan retracé (60 m de sprint ≈ 500 unités) : 1 m ≈ 8 unités.
 // Sert à dessiner le mobilier à sa vraie taille et à compter les barrières.
 export const UNITS_PER_M = 8;
@@ -39,7 +46,11 @@ export const ENTRANCE_LINE_STYLES = {
   separation: { label: "Séparation (pointillés)", en: "Separation (dashed)" },
   rope: { label: "Corde / ruban", en: "Rope / tape" },
   flow: { label: "Sens de passage (flèche)", en: "Walking direction (arrow)" },
+  door: { label: "Porte (battants)", en: "Door (leaves)" },
 };
+// Porte : un battant d'environ 1,20 m ; une porte large = plusieurs battants
+export const DOOR_LEAF_M = 1.2;
+export const doorLeafCount = (item) => Math.max(1, Math.round(lineMeters(item) / DOOR_LEAF_M));
 
 export const ENTRANCE_KINDS = ["zone", "furniture", "line", "mark"];
 export const ENTRANCE_COLORS = PLAN_PALETTE;
@@ -63,7 +74,7 @@ export function normalizeEntranceItem(raw = {}, index = 0) {
     desc: text(raw.desc, 400),
     descEn: text(raw.descEn, 400),
     color: /^#[0-9a-f]{6}$/i.test(String(raw.color || "")) ? raw.color : "#4a5d6c",
-    x: clamp(num(raw.x, 850), 0, 1020),
+    x: clamp(num(raw.x, 850), 0, ENTRANCE_VIEW.x + ENTRANCE_VIEW.w),
     y: clamp(num(raw.y, 760), 0, 1620),
   };
   if (kind === "zone") {
@@ -88,6 +99,8 @@ export function normalizeEntranceItem(raw = {}, index = 0) {
     item.icon = PLAN_ICONS[raw.icon] ? raw.icon : "";
     item.showText = item.icon ? Boolean(raw.showText) : true;
     item.rot = angle(raw.rot);
+    // Taille (1 = standard, alors pas enregistrée)
+    if (normalizePlanScale(raw.scale ?? 1) !== 1) item.scale = normalizePlanScale(raw.scale);
   }
   return item;
 }
@@ -173,20 +186,40 @@ export function entranceBaseSvgInner({ lang = "fr", grid = false } = {}) {
       <path d="M${sx + s5 / 5} ${sy}v1M${sx + (2 * s5) / 5} ${sy}v1M${sx + (3 * s5) / 5} ${sy}v1M${sx + (4 * s5) / 5} ${sy}v1" stroke="#4a5d6c" stroke-width=".6" />
       <text x="${sx + s5 + 3}" y="${sy + 1}">5 m</text>
     </g>`;
+  // SAS Entrée 1 : deux rangées de portes ; u = sens de la rangée extérieure
+  const [o1, o2] = ENTRANCE_DOORS_OUTER;
+  const [i1, i2] = ENTRANCE_DOORS_INNER;
+  const ol = Math.hypot(o2[0] - o1[0], o2[1] - o1[1]);
+  const ux = (o2[0] - o1[0]) / ol;
+  const uy = (o2[1] - o1[1]) / ol;
+  // Dehors : au-delà de l'enveloppe (~10 m devant les portes extérieures)
+  const outside = `<path d="${ENTRANCE_OUTSIDE_PATH}" fill="#eef4ec" />
+    <text x="${x + w - 10}" y="${y + h / 2 + 60}" transform="rotate(90 ${x + w - 10} ${y + h / 2 + 60})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="9" letter-spacing="1.5" fill="#6f8a6a">${en ? "OUTSIDE" : "EXTÉRIEUR"}</text>`;
+  const sas = `<path d="${ENTRANCE_SAS_PATH}" fill="#e3f1ea" />`;
+  const doorRow = (a, b) =>
+    `<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#fff" stroke-width="2.6" /><path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}" stroke="#0f8a5f" stroke-width="1.3" stroke-dasharray="2 1.2" />`;
+  const sx0 = (i1[0] + i2[0] + o1[0] + o2[0]) / 4;
+  const sy0 = (i1[1] + i2[1] + o1[1] + o2[1]) / 4;
+  const sasAngle = r1((Math.atan2(-uy, -ux) * 180) / Math.PI);
+  const doors = `${doorRow(i1, i2)}${doorRow(o1, o2)}
+    <text x="${r1(sx0)}" y="${r1(sy0 + 2.4)}" transform="rotate(${sasAngle} ${r1(sx0)} ${r1(sy0)})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="7" letter-spacing="1.5" fill="#0f8a5f">${en ? "MAIN ENTRANCE" : "ENTRÉE PRINCIPALE"}</text>`;
   return `<defs><pattern id="${hatch}" patternUnits="userSpaceOnUse" width="8" height="8" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="8" stroke="#d3dae0" stroke-width="1.6" /></pattern></defs>
     <rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fff" />
     <path d="${PLAN_GYM_PATH}" fill="url(#${hatch})" />
     <path d="${PLAN_ARCADES_PATH}" fill="#eef1f4" />
     <path d="${PLAN_HALL_PATH}" fill="#f7f9fa" />
     <path d="M682 568 L682 952" stroke="#c9d3db" stroke-width="10" />
+    ${outside}
+    ${sas}
     ${gridSvg}
     <path d="${PLAN_WALLS}" fill="none" stroke="#4a5d6c" stroke-width="1" stroke-linejoin="round" stroke-linecap="round" />
+    <path d="${ENTRANCE_ARCHI_PATH}" fill="none" stroke="#4a5d6c" stroke-width=".6" stroke-linejoin="round" stroke-linecap="round" />
     <path d="${PLAN_HALL_FACADE}" fill="none" stroke="#5f6f7c" stroke-width="2.4" stroke-linejoin="round" />
     <path d="${PLAN_GYM_EDGE}" fill="none" stroke="#5f6f7c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
+    ${doors}
     ${label(960, 600, en ? "GYM" : "GYMNASE", 10, "#a9b5be")}
     ${label(860, 652, en ? "ENTRANCE HALL" : "HALL D'ENTRÉE", 9)}
     <text x="676" y="${y + h / 2}" transform="rotate(-90 676 ${y + h / 2})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="7" letter-spacing="1.5" fill="#8a9aa7">${en ? "STANDS · TRACK" : "TRIBUNES · PISTE"}</text>
-    <text x="1013" y="830" transform="rotate(90 1013 830)" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="6.5" letter-spacing="1.5" fill="#0f8a5f">${en ? "OUTSIDE ▸ DOORS" : "EXTÉRIEUR ▸ PORTES"}</text>
     ${scale}`;
 }
 
@@ -255,6 +288,21 @@ function lineSvg(item) {
   if (item.style === "rope") {
     return `<line ${seg} stroke="${item.color}" stroke-width=".9" /><circle cx="${x1}" cy="${y1}" r="1.6" fill="${item.color}" /><circle cx="${x2}" cy="${y2}" r="1.6" fill="${item.color}" />`;
   }
+  if (item.style === "door") {
+    // Ouverture blanche + battants en quart de cercle (côté gauche du sens de tracé ; la tourner pour l'autre côté)
+    const count = doorLeafCount(item);
+    const leaf = len / count;
+    const arcs = Array.from({ length: count }, (_, i) => {
+      const sx = x1 + ux * leaf * i;
+      const sy = y1 + uy * leaf * i;
+      const ex = sx + ux * leaf;
+      const ey = sy + uy * leaf;
+      const tx = sx + uy * leaf;
+      const ty = sy - ux * leaf;
+      return `<path d="M${r1(sx)} ${r1(sy)}L${r1(tx)} ${r1(ty)}A${r1(leaf)} ${r1(leaf)} 0 0 1 ${r1(ex)} ${r1(ey)}" fill="none" stroke="${item.color}" stroke-width=".7" />`;
+    }).join("");
+    return `<line ${seg} stroke="#fff" stroke-width="3.2" /><line ${seg} stroke="${item.color}" stroke-width="1.2" stroke-dasharray="2 1.2" />${arcs}`;
+  }
   if (item.style === "flow") {
     const head = 4.5;
     const bx = x2 - ux * head;
@@ -294,7 +342,8 @@ export function entranceItemSvg(item, { lang = "fr", selected = false } = {}) {
     return `<g data-id="${esc(item.id)}"${sel}>${hit}${lineSvg(item)}</g>`;
   }
   const rot = item.rot ? ` rotate(${item.rot})` : "";
-  const transform = `translate(${r1(item.x)} ${r1(item.y)})${rot}`;
+  const scale = item.kind === "mark" && item.scale && item.scale !== 1 ? ` scale(${item.scale})` : "";
+  const transform = `translate(${r1(item.x)} ${r1(item.y)})${rot}${scale}`;
   if (item.kind === "zone") return `<g data-id="${esc(item.id)}"${sel} transform="${transform}">${zoneSvg(item, lang)}</g>`;
   if (item.kind === "furniture") return `<g data-id="${esc(item.id)}"${sel} transform="${transform}">${furnitureSvg(item)}</g>`;
   return `<g data-id="${esc(item.id)}"${sel} transform="${transform}">${pillSvg(item, entranceLabel(item, lang))}</g>`;

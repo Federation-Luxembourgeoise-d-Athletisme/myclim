@@ -267,6 +267,7 @@ function useParentU14Children(parentUserId) {
         submittedAt: request?.submittedAt ? formatDateTimeForDisplay(request.submittedAt) : "-",
         schedule: practicalInfo,
         requestType: request?.requestType || "",
+        category: request?.category || child.category || "",
         requestedEvent: request?.requestedEvent || "",
         raceCode:
           request?.raceCode ||

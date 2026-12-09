@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
-import { PLAN_ICONS, planIconSvg } from "./coque-plan-data";
+import { PLAN_ICONS, planIconSvg, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
+import { ScaleField } from "./coque-plan-editor";
+import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 import {
   barrierCount,
   ENTRANCE_COLORS,
@@ -33,7 +35,7 @@ const KIND_TITLES = {
   line: ["Ligne", "Line"],
   furniture: ["Mobilier", "Furniture"],
 };
-const LEGEND_LINE_LABELS = { barrier: ["Barrière", "Barrier"], separation: ["Séparation", "Separation"], rope: ["Corde", "Rope"], flow: ["Sens de passage", "Walking direction"] };
+const LEGEND_LINE_LABELS = { barrier: ["Barrière", "Barrier"], separation: ["Séparation", "Separation"], rope: ["Corde", "Rope"], flow: ["Sens de passage", "Walking direction"], door: ["Porte", "Door"] };
 
 const r1 = (v) => Math.round(v * 10) / 10;
 const isTyping = (target) => target && (target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName));
@@ -72,6 +74,8 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
   const selected = items.find((item) => item.id === selectedId) || null;
   const totals = useMemo(() => entranceTotals(items), [items]);
 
+  // Liste de gauche : glisser une ligne pour la déplacer dans son groupe.
+  const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
   function change(updater) {
     setItems((current) => updater(current));
     setDirty(true);
@@ -96,7 +100,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
 
   function duplicate(item) {
     const id = `${item.kind}-${Date.now().toString(36)}`;
-    change((list) => [...list, normalizeEntranceItem({ ...item, id, x: item.x + 6, y: item.y + 6 })]);
+    change((list) => insertAfter(list, item.id, normalizeEntranceItem({ ...item, id, x: item.x + 6, y: item.y + 6 })));
     setSelectedId(id);
   }
 
@@ -151,7 +155,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
 
   function onPointerDown(event) {
     if (event.button !== 0) return;
-    const target = event.target.closest?.("[data-handle], [data-resize], [data-id]");
+    const target = event.target.closest?.("[data-handle], [data-resize], [data-rotate], [data-id]");
     const p = svgPoint(event);
     if (!target || !p) {
       setSelectedId(null);
@@ -162,6 +166,10 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
     if (target.dataset.handle && selected) {
       const sign = Number(target.dataset.handle);
       dragRef.current = { mode: "end", id: selected.id, ox: selected.x - sign * selected.dx, oy: selected.y - sign * selected.dy, sign };
+      return;
+    }
+    if (target.dataset.rotate && selected) {
+      dragRef.current = { mode: "rotate", id: selected.id, cx: selected.x, cy: selected.y };
       return;
     }
     if (target.dataset.resize && selected) {
@@ -190,6 +198,8 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
         dx: r1((drag.sign * (px - drag.ox)) / 2),
         dy: r1((drag.sign * (py - drag.oy)) / 2),
       });
+    } else if (drag.mode === "rotate") {
+      patch(drag.id, { rot: pointerAngle(drag.cx, drag.cy, p.x, p.y, event.shiftKey) });
     } else if (drag.mode === "resize") {
       const [lx, ly] = rotate(p.x - drag.cx, p.y - drag.cy, -drag.rot);
       patch(drag.id, { w: snap(Math.max(4, 2 * Math.abs(lx))), h: snap(Math.max(4, 2 * Math.abs(ly))) });
@@ -232,6 +242,12 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
   } else if (selected?.kind === "zone") {
     const [hx, hy] = rotate(selected.w / 2, selected.h / 2, selected.rot || 0);
     handles = `<rect data-resize="1" class="ep-handle ep-handle--resize" x="${r1(selected.x + hx - 2.2)}" y="${r1(selected.y + hy - 2.2)}" width="4.4" height="4.4" rx=".6" />`;
+  }
+  // Poignée ronde au-dessus de l'élément (zone, équipement, repère) : tourner à la souris
+  if (selected && "rot" in selected) {
+    const half = selected.kind === "zone" ? selected.h / 2 : selected.kind === "furniture" ? (selected.dCm / 100) * UNITS_PER_M / 2 : 6;
+    const { X, Y } = rotateHandlePoint(selected.x, selected.y, selected.rot || 0, half + 9);
+    handles += `<line class="ep-rotate-arm" x1="${r1(selected.x)}" y1="${r1(selected.y)}" x2="${r1(X)}" y2="${r1(Y)}" /><circle data-rotate="1" class="ep-handle ep-handle--rotate" cx="${r1(X)}" cy="${r1(Y)}" r="2.6"><title>${tr("Tirer pour faire pivoter (Maj : sans palier de 5°)", "Drag to rotate (Shift: no 5° steps)")}</title></circle>`;
   }
   const svg = entranceSvg(items, { lang, grid, selectedId, extra: handles });
 
@@ -288,7 +304,14 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
               <div key={kind}>
                 <div className="cpe-group ep-group"><span>{tr(fr, en)}</span><b>{rows.length}</b></div>
                 {rows.map((item) => (
-                  <div key={item.id} className={`cpe-row ep-row ${item.id === selectedId ? "is-selected" : ""}`} onClick={() => setSelectedId(item.id)}>
+                  <div
+                    key={item.id}
+                    className={`cpe-row ep-row ${item.id === selectedId ? "is-selected" : ""} ${reorder.rowClass(item.id)}`}
+                    title={tr("Glisser pour changer l'ordre", "Drag to reorder")}
+                    onClick={() => setSelectedId(item.id)}
+                    {...reorder.rowProps(item.id, kind)}
+                  >
+                    <span className="cpe-grip" aria-hidden="true">⋮⋮</span>
                     <ItemChip item={item} />
                     <span className="cpe-row__name">{rowName(item)}</span>
                   </div>
@@ -302,6 +325,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
             <button type="button" className="cpe-btn" onClick={() => addItem("mark")}>{tr("Accueil / repère", "Desk / marker")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("line")}>{tr("Barrière", "Barrier")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("line", { style: "flow", color: "#0f8a5f" })}>{tr("Flèche", "Arrow")}</button>
+            <button type="button" className="cpe-btn" onClick={() => addItem("line", { style: "door", color: "#0f8a5f", label: tr("Porte", "Door"), dx: 12, dy: 0 })}>{tr("Porte", "Door")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("line", { style: "rope", color: "#c8102e" })}>{tr("Corde", "Rope")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("furniture", { type: "table" })}>{tr("Table", "Table")}</button>
             <button type="button" className="cpe-btn" onClick={() => addItem("furniture", { type: "chair", count: 2 })}>{tr("Chaises", "Chairs")}</button>
@@ -524,6 +548,7 @@ function ItemDetail({ item, onPatch, onDuplicate, onDelete }) {
             ) : null}
           </div>
           <RotationButtons value={item.rot} onChange={(rot) => onPatch({ rot })} />
+          <ScaleField value={item.scale || 1} onChange={(scale) => onPatch({ scale })} />
           {colors}
         </>
       ) : null}

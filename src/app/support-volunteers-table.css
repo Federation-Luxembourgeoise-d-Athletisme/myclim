@@ -1,0 +1,46 @@
+/* Autour du meeting : bénévoles disponibles, une tâche par créneau. */
+.svt { display: grid; gap: 8px; font-size: 13px; color: #17324a; }
+.svt-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 16px; padding: 8px 12px; background: #fff; border: 1px solid rgba(130, 148, 166, 0.24); border-radius: 10px; color: #627788; }
+.svt-bar b { color: #17324a; font-size: 15px; margin-right: 3px; }
+.svt-count--shuttle b { color: #1a4aa1; }
+.svt-count--setup b { color: #0f7a4a; }
+.svt-count--none b { color: #a15c00; }
+.svt .svt-bar select { width: auto; margin-left: auto; border: 1px solid #c9d6e2; border-radius: 7px; padding: 4px 8px; background: #fff; font: inherit; }
+.svt-note { margin: 0; padding: 7px 10px; border-radius: 8px; background: #fff3dc; color: #7a4600; }
+.svt-table { width: 100%; border-collapse: collapse; background: #fff; border: 1px solid rgba(130, 148, 166, 0.24); border-radius: 10px; overflow: hidden; }
+.svt-table th { padding: 7px 10px; text-align: left; font-size: 10.5px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #627788; border-bottom: 1px solid rgba(130, 148, 166, 0.24); background: #f6f9fc; }
+.svt-table td { padding: 6px 10px; border-bottom: 1px solid rgba(130, 148, 166, 0.14); vertical-align: middle; }
+.svt-table tr:last-child td { border-bottom: 0; }
+.svt-who { width: 30%; }
+.svt-who > div { display: grid; min-width: 0; }
+.svt-who button { justify-self: start; padding: 0; border: 0; background: none; font: 600 13px inherit; font-family: inherit; color: #17324a; cursor: pointer; text-align: left; }
+.svt-who button:hover { color: #1a4aa1; text-decoration: underline; }
+.svt-who small { font-size: 11.5px; color: #8aa0b0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svt-team { width: 20%; font-size: 12.5px; color: #627788; }
+.svt-dim { color: #b3c1cc; }
+.svt-empty { text-align: center; color: #627788; padding: 14px; }
+.svt-hint { font-size: 12px; color: #8aa0b0; }
+.svt-slots { display: flex; flex-wrap: wrap; gap: 4px; }
+.svt-slot { display: inline-flex; align-items: center; gap: 4px; height: 20px; padding: 0 7px; border: 1px solid #d7e1ea; border-radius: 5px; background: #fff; color: #627788; font: 500 11.5px/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.svt-slot:hover { border-color: #9db8e6; }
+.svt-slot b { font-weight: 700; }
+.svt-slot.is-shuttle { border-color: #1a4aa1; background: #1a4aa1; color: #fff; }
+.svt-slot.is-setup { border-color: #0f7a4a; background: #e5f5ec; color: #0f7a4a; }
+.svt-slot.is-other { border-color: #e2b462; background: #fff3dc; color: #7a4600; }
+
+/* Téléphone : une carte par bénévole. */
+@media (max-width: 760px) {
+  .svt .svt-bar select { margin-left: 0; width: 100%; }
+  .svt-table, .svt-table tbody, .svt-table tr, .svt-table td { display: block; width: auto; }
+  .svt-table thead { display: none; }
+  .svt-table tr { padding: 8px 10px; border-bottom: 1px solid rgba(130, 148, 166, 0.2); }
+  .svt-table td { padding: 2px 0; border: 0; }
+  .svt-slot { height: 28px; padding: 0 10px; font-size: 13px; }
+}
+
+/* Créneaux du haut (Tâches autour du meeting) : champs et boutons compacts. */
+.support-config-table th, .support-config-table td { padding: 4px 8px; }
+.support-config-table select, .support-config-table input { height: 28px; min-height: 0; padding: 0 8px; line-height: 26px; font-size: 12.5px; border-radius: 6px; box-sizing: border-box; }
+.support-config-table select { min-width: 96px; }
+.support-config-table .button { display: inline-flex; align-items: center; min-height: 0; height: 26px; padding: 0 10px; line-height: 1; font-size: 12px; border-radius: 6px; }
+.support-config-toolbar .button { display: inline-flex; align-items: center; line-height: 1; min-height: 0; height: 28px; padding: 0 12px; font-size: 12.5px; border-radius: 7px; }

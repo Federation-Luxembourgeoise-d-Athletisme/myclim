@@ -1,6 +1,7 @@
 import { addDoc, collection, doc, getDocs, limit, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { getAppBaseUrl } from "../services/app-url";
+import { isMedicalTeam } from "./team-linked-roles";
 
 // Chef d'équipe nommé directement (Margot, 12/11/2026 : « Jane Doe sera
 // cheffe de la VIP team, je sais où elle va, pourquoi lui faire remplir le
@@ -66,7 +67,8 @@ async function createDirectMember(
     email: normalizedEmail,
     firstName: application.firstName,
     lastName: application.lastName,
-    roles: isLead ? ["benevole", "chef_equipe"] : ["benevole"],
+    // Équipe médicale = kinés : le rôle Kiné dès l'activation (team-linked-roles.js).
+    roles: [...(isLead ? ["benevole", "chef_equipe"] : ["benevole"]), ...(isMedicalTeam(teamName) ? ["kine"] : [])],
     roleLabels: [`${memberRole} · ${teamName}`],
     token,
     status: "pending",

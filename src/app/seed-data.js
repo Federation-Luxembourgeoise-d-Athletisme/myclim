@@ -201,14 +201,9 @@ const volunteerWorkflowStatusOptions = [
   "Confirmé",
   "Annulé",
 ];
-const supportTaskOptions = [
-  "Montage",
-  "Préparation logistique",
-  "Accueil bénévoles",
-  "Distribution matériel",
-  "Démontage",
-  "Support terrain",
-];
+// Autour du meeting (Margot, 08/12/2026) : deux tâches seulement, surtout
+// Athlete shuttle (reliée à l'équipe du même nom), sinon l'aide au set-up.
+const supportTaskOptions = ["Athlete shuttle", "Aide au set-up"];
 const supportTaskDayOptions = ["Vendredi", "Samedi", "Dimanche", "Lundi"];
 
 const platformRoleOptions = [
@@ -220,7 +215,7 @@ const platformRoleOptions = [
   { value: "organisation", label: "Membre de l'organisation" },
   { value: "chef_equipe", label: "Chef d'équipe" },
   { value: "benevole", label: "Bénévole" },
-  { value: "parent_u14", label: "Parent U14" },
+  { value: "parent_u14", label: "Parent (U12–U16)" },
   { value: "athlete_preprogram", label: "Athlète courses nationales" },
   { value: "commission_athletes", label: "Commission des athlètes" },
   { value: "kine", label: "Kiné" },

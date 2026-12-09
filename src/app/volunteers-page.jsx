@@ -5,7 +5,6 @@ import { getWorkflowStatusClass } from "./common-helpers";
 import {
   TEAM_CONFIGURATION_DOC_PATH,
   VOLUNTEER_ALERT_LOG_DOC_PATH,
-  supportTaskOptions,
   volunteerWorkflowStatusOptions,
 } from "./seed-data";
 import { mapVolunteerApplicationToAdminVolunteer } from "./volunteer-helpers";
@@ -14,6 +13,8 @@ import { useVolunteerAlertLog, useVolunteerApplicationsList } from "./volunteer-
 import { defaultTeamRoles, normalizeSubRoles, normalizeTeamConfigurationPayload } from "./team-config";
 import { db } from "../services/firebase";
 import { useLanguage } from "./language-context";
+import { SupportVolunteersTable } from "./support-volunteers-table";
+import { ATHLETE_SHUTTLE_TEAM_NAME, isAthleteShuttleTeam } from "./team-linked-roles";
 
 const DEFAULT_LIST_PAGE_SIZE = 10;
 
@@ -676,27 +677,40 @@ function VolunteersPage(props) {
     });
   }
 
-  function updateSupportTask(id, slot, task) {
+  // Équipe des navettes athlètes (nom libre, reconnue par team-linked-roles).
+  const shuttleTeamName = teamBoard.find((entry) => isAthleteShuttleTeam(entry.team.roleName))?.team.roleName || "";
+
+  // Tâche « Athlete shuttle » sur un créneau : la personne rejoint aussi
+  // l'équipe Athlete shuttle (rôles navettes, Mon équipe…). Retirer la tâche
+  // ne la retire pas de l'équipe : cela se fait dans Équipes bénévoles.
+  async function updateSupportTask(id, slot, task) {
     const volunteer = volunteers.find((entry) => entry.id === id);
     if (!volunteer) return;
-
-    persistVolunteerPatch(id, {
-      supportTasks: {
-        ...(volunteer.supportTasks ?? {}),
-        [slot]: task,
-      },
-    });
+    const supportTasks = { ...(volunteer.supportTasks ?? {}), [slot]: task };
+    const teamPatch = task === ATHLETE_SHUTTLE_TEAM_NAME && shuttleTeamName ? buildAddTeamPatch(volunteer, shuttleTeamName) : null;
+    if (!teamPatch) {
+      persistVolunteerPatch(id, { supportTasks });
+      return;
+    }
+    clearVolunteerActionStatus();
+    const next = await persistVolunteerPatchAndSync(id, { supportTasks, ...teamPatch }, { persistenceErrorMessage: t("sheetAssignError") });
+    if (next) {
+      setVolunteerActionStatus({ tone: "success", message: fillVolunteerNote("sheetAssignedNote", volunteer, shuttleTeamName) });
+    }
   }
 
   return (
     <div className="page">
-      <section className="page-header">
-        <div>
-          <p className="eyebrow">Admin</p>
-          <h1>{t("adminVolPageTitle")}</h1>
-          <p>{t("adminVolPageSubtitle")}</p>
-        </div>
-      </section>
+      {/* Autour du meeting : ni en-tête ni légende des statuts (compact, 08/12/2026). */}
+      {activeVolunteerView === "support" ? null : (
+        <section className="page-header">
+          <div>
+            <p className="eyebrow">Admin</p>
+            <h1>{t("adminVolPageTitle")}</h1>
+            <p>{t("adminVolPageSubtitle")}</p>
+          </div>
+        </section>
+      )}
       {volunteerApplicationsError ? <p className="status-note status-note--error">{volunteerApplicationsError}</p> : null}
       {volunteerAlertLogError ? <p className="status-note status-note--error">{volunteerAlertLogError}</p> : null}
       {volunteerApplicationsLoading ? <p className="status-note">Chargement des candidatures bénévoles...</p> : null}
@@ -709,7 +723,7 @@ function VolunteersPage(props) {
       ) : null}
 
       {/* Légende compacte : le détail de chaque statut est en infobulle. */}
-      <div className="status-legend-compact">
+      <div className="status-legend-compact" hidden={activeVolunteerView === "support"}>
         <span className={getWorkflowStatusClass("Candidature reçue")} title={t("statusReceivedDesc")}>{t("statusReceived")}</span>
         <span className={getWorkflowStatusClass("Affecté")} title={t("statusAssignedDesc")}>{t("statusAssigned")}</span>
         <span className={getWorkflowStatusClass("Informé")} title={t("statusInformedDesc")}>{t("statusInformed")}</span>
@@ -834,7 +848,7 @@ function VolunteersPage(props) {
                   </button>
                 ) : null}
               </span>
-              <NavLink className="sheet-toolbar-link" to="/app/equipes/affectations">
+              <NavLink className="sheet-toolbar-link" to="/app/equipes">
                 {t("editInAssignments")}
               </NavLink>
             </>
@@ -928,12 +942,12 @@ function VolunteersPage(props) {
                 <thead>
                   <tr>
                     <th>{t("colVolunteer")}</th>
+                    <th>{t("colTeams")}</th>
                     <th>{t("colRequestDate")}</th>
                     <th>{t("colEmail")}</th>
                     <th>{t("colPhone")}</th>
                     <th>{t("colLanguages")}</th>
                     <th>{t("colStatus")}</th>
-                    <th>{t("colTeams")}</th>
                     <th>{t("colPreferences")}</th>
                     <th />
                   </tr>
@@ -967,6 +981,17 @@ function VolunteersPage(props) {
                           </button>
                           {Number.isFinite(volunteer.age) ? <span className="sheet-muted"> {volunteer.age} {t("ageUnit")}</span> : null}
                         </td>
+                        <td className="sheet-teams">
+                          <SheetTeamCell
+                            volunteer={volunteer}
+                            assignedRoles={getVolunteerAssignedRoles(volunteer)}
+                            getMemberRole={(assignedRole) => getVolunteerTeamRoleForAssignedRole(volunteer, assignedRole)}
+                            teamBoard={teamBoard}
+                            onAdd={(teamName) => addVolunteerToTeam(volunteer, teamName)}
+                            onRemove={(teamName) => removeVolunteerFromTeam(volunteer, teamName)}
+                            t={t}
+                          />
+                        </td>
                         <td className="sheet-nowrap" title={formatVolunteerTimestamp(volunteer.submittedAt) || undefined}>
                           {formatVolunteerRequestAge(volunteer.submittedAt) || <span className="sheet-muted">—</span>}
                         </td>
@@ -990,17 +1015,6 @@ function VolunteersPage(props) {
                               {t("withdrawalRequestedLabel")}
                             </span>
                           ) : null}
-                        </td>
-                        <td className="sheet-teams">
-                          <SheetTeamCell
-                            volunteer={volunteer}
-                            assignedRoles={getVolunteerAssignedRoles(volunteer)}
-                            getMemberRole={(assignedRole) => getVolunteerTeamRoleForAssignedRole(volunteer, assignedRole)}
-                            teamBoard={teamBoard}
-                            onAdd={(teamName) => addVolunteerToTeam(volunteer, teamName)}
-                            onRemove={(teamName) => removeVolunteerFromTeam(volunteer, teamName)}
-                            t={t}
-                          />
                         </td>
                         <td className="sheet-ellipsis sheet-muted" title={volunteer.missionPreferences.join(", ")}>
                           {volunteer.missionPreferences.join(", ")}
@@ -1205,98 +1219,14 @@ function VolunteersPage(props) {
           </div>
         ) : (
           <div className="section-stack">
-            <div className="section-intro">
-              <h3>Bénévoles disponibles autour du meeting</h3>
-              <p>
-                Cette vue regroupe les disponibilités complémentaires avant et après le meeting. Une
-                même personne peut être disponible sur plusieurs créneaux.
-              </p>
-            </div>
-
-            <div className="table-wrap">
-              <table className="data-table data-table--admin">
-                <thead>
-                  <tr>
-                    <th>Bénévole</th>
-                    <th>Coordonnées</th>
-                    <th>Langues</th>
-                    <th>Statut</th>
-                    <th>Rôle meeting</th>
-                    <th>Disponibilités complémentaires</th>
-                    <th>Tâches par disponibilité</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {visibleSupportVolunteers.length === 0 ? (
-                    <tr>
-                      <td colSpan={7} className="table-empty-state">
-                        Aucun bénévole disponible autour du meeting pour le moment.
-                      </td>
-                    </tr>
-                  ) : null}
-                  {visibleSupportVolunteers.map((volunteer) => (
-                    <tr key={volunteer.id}>
-                      <td>
-                        <div className="table-stack">
-                          <button
-                            className="name-link-button"
-                            type="button"
-                            onClick={() => setSelectedVolunteerId(volunteer.id)}
-                          >
-                            {volunteer.firstName} {volunteer.lastName} ({volunteer.age} {t("ageUnit")})
-                          </button>
-                          <span className={getWorkflowStatusClass(volunteer.workflowStatus)}>
-                            {volunteer.workflowStatus}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="table-stack">
-                          <span>{volunteer.email}</span>
-                          <span>{volunteer.phone}</span>
-                        </div>
-                      </td>
-                      <td>{volunteer.languages.join(", ")}</td>
-                      <td>{volunteer.workflowStatus}</td>
-                      <td>{volunteer.assignedRole || "Non attribué"}</td>
-                      <td>
-                        <div className="support-slot-list">
-                          {volunteer.supportAvailability.split(",").map((slot) => (
-                            <span key={`${volunteer.id}-${slot.trim()}`} className="support-slot-tag">
-                              {slot.trim()}
-                            </span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="support-task-grid">
-                          {volunteer.supportAvailability.split(",").map((slot) => {
-                            const normalizedSlot = slot.trim();
-
-                            return (
-                              <label key={`${volunteer.id}-task-${normalizedSlot}`} className="support-task-row">
-                                <span>{normalizedSlot}</span>
-                                <select
-                                  value={volunteer.supportTasks?.[normalizedSlot] ?? ""}
-                                  onChange={(event) =>
-                                    updateSupportTask(volunteer.id, normalizedSlot, event.target.value)
-                                  }
-                                >
-                                  <option value="">Choisir une tâche</option>
-                                  {supportTaskOptions.map((option) => (
-                                    <option key={option}>{option}</option>
-                                  ))}
-                                </select>
-                              </label>
-                            );
-                          })}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <SupportVolunteersTable
+              allVolunteers={supportVolunteers}
+              getAssignedTeams={getVolunteerAssignedRoles}
+              shuttleTeamName={shuttleTeamName}
+              volunteers={visibleSupportVolunteers}
+              onOpen={setSelectedVolunteerId}
+              onTask={updateSupportTask}
+            />
             {canShowMoreListItems("support-volunteers", supportVolunteers) ? (
               <div className="list-progressive-actions">
                 <button
