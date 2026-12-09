@@ -289,7 +289,12 @@ export function OrganisationTeamsPage() {
 
   function addTeam() {
     const id = newId("org");
-    update((current) => [...current, { id, name: tr("Nouvelle équipe", "New team"), description: "", modules: [], members: [] }]);
+    // Champs badge inclus : sans eux, la barre « Badge de l'équipe » plantait
+    // (badgeZoneIds manquant) dès l'ajout d'une équipe.
+    update((current) => [
+      ...current,
+      { id, name: tr("Nouvelle équipe", "New team"), description: "", modules: [], badgeCategory: "organisation", badgeLabel: "", badgeZoneIds: [], members: [] },
+    ]);
     setSelectedId(id);
   }
 
