@@ -18,6 +18,7 @@ import { useLanguage } from "./language-context";
 import { useTr } from "./use-tr";
 import { AuthFormField } from "./form-components";
 import { getActiveRoles } from "./navigation";
+import { useOrganisationTeams } from "./organisation-hooks";
 import {
   PHYSIO_SLOT_LENGTH_OPTIONS,
   buildPhysioBookingId,
@@ -28,7 +29,26 @@ import {
   validatePhysioSession,
 } from "./physio-helpers";
 
-const EMPTY_SESSION_FORM = { date: "", start: "16:00", end: "19:00", slotMinutes: 20, location: "" };
+const EMPTY_SESSION_FORM = { date: "", start: "16:00", end: "19:00", slotMinutes: 20, location: "", physioKeys: [] };
+
+// Kinés que le staff peut placer sur une plage (Margot, 09/12/2026) : membres
+// des équipes organisation avec l'accès « Kiné », et tous les membres d'une
+// équipe kiné / médicale. Clé « member:<id> » (pas de compte nécessaire) ;
+// l'e-mail sert à retrouver « Mes plages » quand le kiné se connecte.
+function listPhysioCandidates(teams) {
+  const byKey = new Map();
+  teams.forEach((team) => {
+    const medicalTeam = /kin[eé]|m[ée]dic|physio/i.test(team.name || "");
+    (team.members || []).forEach((member) => {
+      if (!medicalTeam && member.access !== "physio") return;
+      const name = personName(member.firstName, member.lastName) || member.email;
+      if (!name) return;
+      const key = `member:${member.id}`;
+      byKey.set(key, { key, name, email: String(member.email || "").trim().toLowerCase() });
+    });
+  });
+  return [...byKey.values()].sort((left, right) => left.name.localeCompare(right.name));
+}
 
 function mapSnapshot(snapshot) {
   return snapshot.docs.map((entry) => ({ id: entry.id, ...entry.data() }));
@@ -44,6 +64,9 @@ function PhysioPage({ Panel }) {
   const tr = useTr();
   const roles = getActiveRoles(userProfile);
   const isManager = roles.includes("admin") || roles.includes("gestionnaire");
+  const { teams: organisationTeams } = useOrganisationTeams(isManager);
+  const physioCandidates = useMemo(() => listPhysioCandidates(organisationTeams), [organisationTeams]);
+  const myEmail = String(currentUser?.email || "").toLowerCase();
   const { activeEditionId, activeEditionLabel, loading: editionLoading } = useActiveEdition(true);
   const [sessions, setSessions] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -99,9 +122,9 @@ function PhysioPage({ Panel }) {
   const mySessions = useMemo(
     () =>
       sessions
-        .filter((session) => isManager || session.physioUid === currentUser?.uid)
+        .filter((session) => isManager || session.physioUid === currentUser?.uid || (myEmail && session.physioEmail === myEmail))
         .sort((left, right) => `${left.date}${left.start}`.localeCompare(`${right.date}${right.start}`)),
-    [currentUser?.uid, isManager, sessions],
+    [currentUser?.uid, isManager, myEmail, sessions],
   );
 
   function countSessionBookings(session) {
@@ -128,25 +151,36 @@ function PhysioPage({ Panel }) {
 
   function handleCreateSession(event) {
     event.preventDefault();
-    const payload = { ...sessionForm, slotMinutes: Number(sessionForm.slotMinutes), location: sessionForm.location.trim() };
+    const { physioKeys, ...form } = sessionForm;
+    const payload = { ...form, slotMinutes: Number(form.slotMinutes), location: form.location.trim() };
     const validationError = validatePhysioSession(payload, tr);
     if (validationError) {
       setError(validationError);
       return undefined;
     }
+    // Le staff choisit les kinés de la plage : une plage par kiné, en parallèle
+    // (une colonne chacun dans le planning). Un kiné connecté crée la sienne.
+    const assigned = isManager ? physioCandidates.filter((candidate) => physioKeys.includes(candidate.key)) : [];
+    if (isManager && !assigned.length && !roles.includes("kine")) {
+      setError(tr("Coche au moins un kiné pour cette plage.", "Tick at least one physio for this window."));
+      return undefined;
+    }
+    const owners = assigned.length
+      ? assigned.map((candidate) => ({ physioUid: candidate.key, physioName: candidate.name, physioEmail: candidate.email }))
+      : [{ physioUid: currentUser.uid, physioName: personName(userProfile?.firstName, userProfile?.lastName) || currentUser.email || "Kiné", physioEmail: myEmail }];
     return runAction(
       "session",
       async () => {
-        await addDoc(collection(db, "physioSessions"), {
-          ...payload,
-          editionId: activeEditionId,
-          physioUid: currentUser.uid,
-          physioName: personName(userProfile?.firstName, userProfile?.lastName) || currentUser.email || "Kiné",
-          createdAt: serverTimestamp(),
-        });
-        setSessionForm((current) => ({ ...EMPTY_SESSION_FORM, date: current.date, location: current.location }));
+        await Promise.all(
+          owners.map((owner) =>
+            addDoc(collection(db, "physioSessions"), { ...payload, ...owner, editionId: activeEditionId, createdBy: currentUser.uid, createdAt: serverTimestamp() }),
+          ),
+        );
+        setSessionForm((current) => ({ ...EMPTY_SESSION_FORM, date: current.date, location: current.location, physioKeys: current.physioKeys }));
       },
-      tr("Plage ajoutée : les athlètes peuvent réserver ces créneaux.", "Window added: athletes can now book these slots."),
+      owners.length > 1
+        ? tr(`${owners.length} plages ajoutées (une par kiné).`, `${owners.length} windows added (one per physio).`)
+        : tr("Plage ajoutée : les athlètes peuvent réserver ces créneaux.", "Window added: athletes can now book these slots."),
     );
   }
 
@@ -166,6 +200,25 @@ function PhysioPage({ Panel }) {
     const dateLabel = formatPhysioDate(session.date, language);
     if (!window.confirm(tr(`Supprimer la plage du ${dateLabel} (${session.start}–${session.end}) ?`, `Delete the window on ${dateLabel} (${session.start}–${session.end})?`))) return undefined;
     return runAction(`session-${session.id}`, () => deleteDoc(doc(db, "physioSessions", session.id)), tr("Plage supprimée.", "Window deleted."));
+  }
+
+  // Changer le kiné d'une plage (staff) : la plage et ses réservations suivent.
+  function handleReassign(session, key) {
+    const candidate = physioCandidates.find((item) => item.key === key);
+    if (!candidate || key === session.physioUid) return undefined;
+    const owner = { physioUid: candidate.key, physioName: candidate.name, physioEmail: candidate.email };
+    return runAction(
+      `session-${session.id}`,
+      async () => {
+        await updateDoc(doc(db, "physioSessions", session.id), { ...owner, updatedAt: serverTimestamp() });
+        await Promise.all(
+          bookings
+            .filter((booking) => booking.sessionId === session.id)
+            .map((booking) => updateDoc(doc(db, "physioBookings", booking.id), { physioUid: owner.physioUid, physioName: owner.physioName, updatedAt: serverTimestamp() })),
+        );
+      },
+      tr(`Plage confiée à ${candidate.name}.`, `Window assigned to ${candidate.name}.`),
+    );
   }
 
   function handleMarkDone(booking) {
@@ -391,6 +444,37 @@ function PhysioPage({ Panel }) {
                     onChange={(event) => setSessionForm((current) => ({ ...current, location: event.target.value }))}
                   />
                 </AuthFormField>
+                {isManager ? (
+                  <fieldset className="physio-picks">
+                    <legend>{tr("Kinés sur cette plage", "Physios on this window")}</legend>
+                    {physioCandidates.length ? (
+                      physioCandidates.map((candidate) => (
+                        <label key={candidate.key} className="physio-pick">
+                          <input
+                            type="checkbox"
+                            checked={sessionForm.physioKeys.includes(candidate.key)}
+                            onChange={(event) =>
+                              setSessionForm((current) => ({
+                                ...current,
+                                physioKeys: event.target.checked
+                                  ? [...current.physioKeys, candidate.key]
+                                  : current.physioKeys.filter((key) => key !== candidate.key),
+                              }))
+                            }
+                          />
+                          {candidate.name}
+                        </label>
+                      ))
+                    ) : (
+                      <small>
+                        {tr(
+                          "Aucun kiné : ajoute-les dans Équipes organisation (Équipe médicale ou accès « Kiné »).",
+                          "No physio yet: add them in Organisation teams (medical team or “Physio” access).",
+                        )}
+                      </small>
+                    )}
+                  </fieldset>
+                ) : null}
                 <button className="button button--primary" type="submit" disabled={busyKey === "session"}>
                   {tr("Ajouter", "Add")}
                 </button>
@@ -427,7 +511,27 @@ function PhysioPage({ Panel }) {
                     {mySessions.map((session) => (
                       <tr key={session.id}>
                         <td>{formatPhysioDate(session.date, language, { weekday: "short", day: "numeric", month: "short" })}</td>
-                        {isManager ? <td>{session.physioName}</td> : null}
+                        {isManager ? (
+                          <td>
+                            {physioCandidates.length ? (
+                              <select
+                                className="physio-reassign"
+                                value={physioCandidates.some((item) => item.key === session.physioUid) ? session.physioUid : ""}
+                                disabled={busyKey === `session-${session.id}`}
+                                onChange={(event) => handleReassign(session, event.target.value)}
+                              >
+                                {physioCandidates.some((item) => item.key === session.physioUid) ? null : <option value="">{session.physioName}</option>}
+                                {physioCandidates.map((candidate) => (
+                                  <option key={candidate.key} value={candidate.key}>
+                                    {candidate.name}
+                                  </option>
+                                ))}
+                              </select>
+                            ) : (
+                              session.physioName
+                            )}
+                          </td>
+                        ) : null}
                         <td>{session.start} – {session.end}</td>
                         <td>{buildSessionSlots(session).length} × {session.slotMinutes} min</td>
                         <td>{session.location}</td>
