@@ -1,0 +1,115 @@
+/* Page publique /vip (invitation VIP) : compacte, sobre, sections avec icônes. */
+
+/* En-tête commun (AuthLayout) plus discret sur cette page. */
+.auth-page:has(.vipp) .auth-page-header { padding-block: 14px; }
+.auth-page:has(.vipp) .auth-header-copy h1 { font-size: clamp(1.25rem, 3.2vw, 1.6rem); margin: 2px 0 4px; }
+.auth-page:has(.vipp) .auth-header-copy p { font-size: 0.9rem; line-height: 1.45; margin: 0; }
+.auth-page:has(.vipp) .auth-panel--form { padding: 0; background: none; border: 0; box-shadow: none; }
+
+.vipp { display: grid; gap: 14px; width: min(760px, 100%); margin: 0 auto; color: #10233f; font-size: 0.92rem; }
+.vipp-card { padding: 20px 22px; border: 1px solid #e3e9f1; border-radius: 14px; background: #fff; box-shadow: 0 6px 24px rgba(16, 35, 63, 0.06); }
+
+/* Bienvenue */
+.vipp-eyebrow { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: #0d6fb8; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.02em; }
+.vipp-eyebrow::first-letter { text-transform: uppercase; }
+.vipp-title { margin: 0 0 6px; font-size: clamp(1.25rem, 3vw, 1.5rem); line-height: 1.2; letter-spacing: -0.01em; }
+.vipp-lead { margin: 0 0 14px; color: #475569; line-height: 1.55; }
+.vipp-perks { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 0 0 14px; padding: 0; list-style: none; }
+.vipp-perks li { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 10px; background: #f6f9fc; }
+.vipp-perks__icon { flex: 0 0 auto; font-size: 1.25rem; line-height: 1.2; }
+.vipp-perks strong { display: block; font-size: 0.86rem; }
+.vipp-perks small { display: block; color: #5d6b82; font-size: 0.78rem; line-height: 1.35; }
+.vipp-programme { padding-top: 12px; border-top: 1px dashed #dbe4f0; }
+.vipp-programme__title { margin: 0 0 6px; color: #5d6b82; font-size: 0.72rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
+.vipp-programme ol { display: grid; gap: 4px; margin: 0 0 8px; padding: 0; list-style: none; }
+.vipp-programme li { display: grid; grid-template-columns: 64px 22px 1fr; align-items: center; gap: 4px; font-size: 0.88rem; }
+.vipp-programme__time { color: #e30d25; font-weight: 700; font-variant-numeric: tabular-nums; }
+.vipp-link { color: #0d6fb8; font-size: 0.84rem; font-weight: 600; text-decoration: none; }
+.vipp-link:hover { text-decoration: underline; }
+
+/* Formulaire */
+.vipp-form { display: grid; gap: 4px; }
+.vipp-form__head h2 { margin: 0 0 2px; font-size: 1.2rem; }
+.vipp-form__head p { margin: 0 0 6px; color: #5d6b82; }
+.vipp-section { padding: 14px 0 12px; border-top: 1px solid #eef2f7; }
+.vipp-section__head { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.vipp-section__icon { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 8px; background: #f1f5fa; font-size: 0.95rem; }
+.vipp-section__head h3 { margin: 0; font-size: 0.95rem; font-weight: 700; }
+.vipp-section__aside { margin-left: auto; color: #94a3b8; font-size: 0.75rem; }
+
+.vipp-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px 12px; }
+.vipp-grid--3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vipp .field { display: grid; gap: 4px; margin: 0; min-width: 0; }
+.vipp .field > span { color: #334155; font-size: 0.8rem; font-weight: 600; }
+.vipp .field small { color: #7a8799; font-size: 0.74rem; }
+.vipp .field input,
+.vipp .field select,
+.vipp-notes { width: 100%; height: 38px; padding: 0 11px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: #10233f; font: inherit; font-size: 0.92rem; box-shadow: none; }
+.vipp-notes { display: block; height: auto; min-height: 64px; padding: 9px 11px; resize: vertical; }
+.vipp .field input:focus,
+.vipp .field select:focus,
+.vipp-notes:focus { outline: none; border-color: #0d6fb8; box-shadow: 0 0 0 3px rgba(13, 111, 184, 0.14); }
+
+/* Choix de la visite */
+.vipp-tours { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.vipp-tour { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border: 1px solid #d5dde8; border-radius: 10px; cursor: pointer; transition: border-color 0.15s, background 0.15s; }
+.vipp-tour:hover { border-color: #9fb6cf; }
+.vipp-tour.is-active { border-color: #0d6fb8; background: #f0f7fd; box-shadow: inset 0 0 0 1px #0d6fb8; }
+.vipp-tour input { flex: 0 0 auto; width: auto; margin: 2px 0 0; accent-color: #0d6fb8; }
+.vipp-tour__text strong { display: block; font-size: 0.86rem; line-height: 1.3; }
+.vipp-tour__text small { display: block; margin-top: 2px; color: #5d6b82; font-size: 0.76rem; }
+
+/* Accompagnant : interrupteur */
+.vipp-switch { display: inline-flex; align-items: center; gap: 10px; margin-bottom: 10px; font-weight: 600; cursor: pointer; }
+.vipp-switch input { appearance: none; position: relative; flex: 0 0 auto; width: 36px; height: 20px; margin: 0; padding: 0; border: 0; border-radius: 999px; background: #cbd5e1; cursor: pointer; transition: background 0.15s; }
+.vipp-switch input::after { content: ""; position: absolute; top: 2px; left: 2px; width: 16px; height: 16px; border-radius: 50%; background: #fff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 0.15s; }
+.vipp-switch input:checked { background: #0d6fb8; }
+.vipp-switch input:checked::after { transform: translateX(16px); }
+.vipp-switch input:focus-visible { outline: 2px solid #0d6fb8; outline-offset: 2px; }
+.vipp-hint { margin: 8px 0 0; color: #6b7a8d; font-size: 0.8rem; }
+.vipp-hint--top { margin: -4px 0 10px; }
+
+/* Enfants */
+.vipp-child { padding: 10px 12px; margin-bottom: 8px; border-radius: 10px; background: #f8fafc; }
+.vipp-child__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; font-size: 0.85rem; }
+.vipp-child__remove { padding: 0; border: 0; background: none; color: #b42318; font: inherit; font-size: 0.8rem; cursor: pointer; }
+.vipp-child__remove:hover { text-decoration: underline; }
+.vipp-add { height: 34px; padding: 0 14px; border: 1px dashed #9fb6cf; border-radius: 8px; background: #fff; color: #0d6fb8; font: inherit; font-weight: 600; cursor: pointer; }
+.vipp-add:hover { background: #f0f7fd; border-style: solid; }
+
+/* Envoi */
+.vipp-legal { margin: 6px 0 4px; color: #7a8799; font-size: 0.74rem; line-height: 1.45; }
+.vipp-btn { width: 100%; height: 46px; border: 0; border-radius: 10px; background: linear-gradient(135deg, #0d6fb8 0%, #e30d25 100%); color: #fff; font: inherit; font-size: 1rem; font-weight: 700; cursor: pointer; box-shadow: 0 8px 20px rgba(227, 13, 37, 0.18); transition: transform 0.1s, box-shadow 0.15s; }
+.vipp-btn:hover:not(:disabled) { transform: translateY(-1px); box-shadow: 0 10px 24px rgba(227, 13, 37, 0.24); }
+.vipp-btn:disabled { opacity: 0.6; cursor: default; }
+.vipp-btn--ghost { width: auto; height: 38px; padding: 0 16px; border: 1px solid #c9d8e8; background: #fff; color: #0d6fb8; box-shadow: none; font-size: 0.9rem; }
+
+/* Confirmation */
+.vipp-success { padding: 28px 22px; text-align: center; }
+.vipp-success__icon { display: block; margin-bottom: 6px; font-size: 2.2rem; }
+.vipp-success h2 { margin: 0 0 6px; font-size: 1.25rem; }
+.vipp-success p { max-width: 460px; margin: 0 auto 14px; color: #475569; line-height: 1.55; }
+
+@media (max-width: 640px) {
+  .vipp-card { padding: 16px 14px; border-radius: 12px; }
+  .vipp-perks, .vipp-tours, .vipp-grid, .vipp-grid--3 { grid-template-columns: 1fr; }
+  .vipp-perks li { padding: 8px 10px; }
+  .vipp-programme li { grid-template-columns: 58px 22px 1fr; font-size: 0.85rem; }
+}
+
+/* Téléphone : indicatif et numéro sur une seule ligne, même hauteur que les autres champs. */
+.vipp .phone-input { display: grid; grid-template-columns: 92px minmax(0, 1fr); gap: 6px; }
+.vipp .phone-picker__trigger { display: flex; align-items: center; justify-content: space-between; width: 100%; height: 38px; padding: 0 10px; border: 1px solid #d5dde8; border-radius: 8px; background: #fff; color: #10233f; font: inherit; font-size: 0.92rem; font-weight: 600; }
+
+/* En-tête plus bas sur téléphone : langues puis petit lien retour. */
+@media (max-width: 640px) {
+  .auth-page:has(.vipp) .auth-header-shell { gap: 10px; padding: 14px; }
+  .auth-page:has(.vipp) .auth-header-brand { gap: 10px; }
+  .auth-page:has(.vipp) .auth-header-logo-shell { width: 72px; height: 44px; padding: 4px 6px; border-radius: 10px; }
+  .auth-page:has(.vipp) .auth-header-copy h1 { font-size: 1.2rem; }
+  .auth-page:has(.vipp) .auth-header-copy p { font-size: 0.82rem; }
+  .auth-page:has(.vipp) .auth-header-actions { display: grid; gap: 6px; min-width: 0; }
+  .auth-page:has(.vipp) .auth-header-actions .language-switch { padding: 3px; }
+  .auth-page:has(.vipp) .auth-header-actions .language-switch__button { min-height: 30px; padding: 0 10px; font-size: 0.82rem; }
+  .auth-page:has(.vipp) .auth-header-link { justify-self: center; min-height: 0; padding: 2px 6px; border: 0; background: none; box-shadow: none; font-size: 0.8rem; text-decoration: underline; }
+}

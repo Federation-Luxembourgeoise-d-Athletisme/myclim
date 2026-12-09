@@ -16,6 +16,7 @@ import { getActiveEditionId, useActiveEdition } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
 import { AuthFormField, AuthLayout, PhoneInput } from "./form-components";
 import { useLanguage } from "./language-context";
+import "./vip-public.css";
 import portalPhoto from "../assets/site-gallery/ambiance-1.jpg";
 import businessRacePhoto from "../assets/site-gallery/preprog-business-1.jpg";
 import { BoxToggle, BusinessRaceBillingSection, BusinessRaceSteps, BusinessRaceTeamsSection, BusinessRaceWelcome } from "./business-race-portal";
@@ -234,7 +235,7 @@ const VIP_CHILD_COPY = {
   fr: {
     eyebrow: "Enfants",
     title: "Vous venez avec des enfants ?",
-    body: `Les enfants ont également besoin d'une entrée. Ajoutez-les ici (${VIP_MAX_CHILDREN} au maximum).`,
+    body: "Les enfants ont également besoin d'une entrée : ajoutez-les ici.",
     add: "+ Enfant",
     remove: "Retirer",
     child: "Enfant",
@@ -247,7 +248,7 @@ const VIP_CHILD_COPY = {
   en: {
     eyebrow: "Children",
     title: "Coming with children?",
-    body: `Children also need an entry. Please add them here (${VIP_MAX_CHILDREN} at most).`,
+    body: "Children also need an entry: please add them here.",
     add: "+ Child",
     remove: "Remove",
     child: "Child",
@@ -260,7 +261,7 @@ const VIP_CHILD_COPY = {
   de: {
     eyebrow: "Kinder",
     title: "Kommen Sie mit Kindern?",
-    body: `Auch Kinder benötigen einen Eintritt. Bitte fügen Sie sie hier hinzu (höchstens ${VIP_MAX_CHILDREN}).`,
+    body: "Auch Kinder benötigen einen Eintritt: Bitte fügen Sie sie hier hinzu.",
     add: "+ Kind",
     remove: "Entfernen",
     child: "Kind",
@@ -282,25 +283,21 @@ function VipChildrenFields({ childList, onChildrenChange }) {
   }
 
   return (
-    <section className="form-section-card vip-children">
-      <div className="form-section-head">
-        <p className="eyebrow">{copy.eyebrow}</p>
-        <h3>{copy.title}</h3>
-        <p className="vip-children__body">{copy.body}</p>
-      </div>
+    <VipSection icon="🧒" title={copy.eyebrow} aside={`${childList.length} / ${VIP_MAX_CHILDREN}`}>
+      <p className="vipp-hint vipp-hint--top">{copy.body}</p>
       {childList.map((child, index) => (
-        <div className="vip-children__row" key={index}>
-          <div className="vip-children__head">
+        <div className="vipp-child" key={index}>
+          <div className="vipp-child__head">
             <strong>{`${copy.child} ${index + 1}`}</strong>
             <button
-              className="vip-children__remove"
+              className="vipp-child__remove"
               type="button"
               onClick={() => onChildrenChange(childList.filter((_, childIndex) => childIndex !== index))}
             >
               {copy.remove}
             </button>
           </div>
-          <div className="field-grid vip-children__grid">
+          <div className="vipp-grid vipp-grid--3">
             <AuthFormField label={copy.lastName} required>
               <input required value={child.lastName} onChange={(event) => updateChild(index, "lastName", event.target.value)} />
             </AuthFormField>
@@ -322,170 +319,274 @@ function VipChildrenFields({ childList, onChildrenChange }) {
         </div>
       ))}
       {childList.length < VIP_MAX_CHILDREN ? (
-        <button
-          className="button button--secondary vip-children__add"
-          type="button"
-          onClick={() => onChildrenChange([...childList, createEmptyVipChild()])}
-        >
+        <button className="vipp-add" type="button" onClick={() => onChildrenChange([...childList, createEmptyVipChild()])}>
           {copy.add}
         </button>
       ) : (
-        <p className="panel-note">{copy.max}</p>
+        <p className="vipp-hint">{copy.max}</p>
       )}
+    </VipSection>
+  );
+}
+
+// Page publique /vip (lien de l'e-mail d'invitation), refaite le 09/12/2026 :
+// plus compacte, sections avec icônes, FR / EN / DE. La date vient de la fiche
+// de l'édition active (meetingEditions), plus de date écrite en dur.
+const VIP_PUBLIC_COPY = {
+  fr: {
+    title: "Vous êtes notre invité",
+    intro:
+      "La Fédération Luxembourgeoise d'Athlétisme est heureuse de vous accueillir au CMCM Luxembourg Indoor Meeting, étape du World Athletics Indoor Tour Silver.",
+    perks: [
+      ["🎟️", "Accueil VIP", "Un accueil réservé dès votre arrivée"],
+      ["🏟️", "Visite exclusive", "La Coque ou les coulisses du meeting"],
+      ["🥂", "Hospitality", "Un espace dédié pour profiter du meeting"],
+    ],
+    programmeTitle: "Programme de l'après-midi",
+    programme: [
+      ["🚪", "14h00", "Ouverture des portes"],
+      ["🧭", "14h15", "Visites VIP (environ 40 min)"],
+      ["🏃", "15h00", "Pré-programme"],
+      ["⭐", "16h00", "Programme international"],
+    ],
+    website: "Site du meeting",
+    formTitle: "Confirmez votre présence",
+    formLead: "Un formulaire par personne invitée, cela prend deux minutes.",
+    required: "* obligatoire",
+    youTitle: "Vos coordonnées",
+    tourTitle: "Votre visite VIP",
+    companionTitle: "Accompagnant",
+    companionToggle: "Je viens accompagné(e)",
+    companionHint: "Les badges sont nominatifs : indiquez son nom si vous le connaissez déjà.",
+    notesTitle: "Un mot pour nous ?",
+    submit: "Confirmer ma présence",
+    successTitle: "Merci, c'est confirmé !",
+    successBody: "Votre inscription VIP est enregistrée. Un e-mail de confirmation vient de vous être envoyé. À très bientôt à la Coque !",
+    successAgain: "Inscrire une autre personne",
+    tours: {
+      coque: ["La Coque comme vous ne l'avez jamais vue", "14h15 · environ 40 min"],
+      coulisses: ["Les coulisses du meeting", "14h15 · environ 40 min"],
+      none: ["Pas de visite", "Je rejoins directement les tribunes"],
+    },
+  },
+  en: {
+    title: "You are our guest",
+    intro:
+      "The Luxembourg Athletics Federation is delighted to welcome you to the CMCM Luxembourg Indoor Meeting, a World Athletics Indoor Tour Silver event.",
+    perks: [
+      ["🎟️", "VIP welcome", "A dedicated welcome as soon as you arrive"],
+      ["🏟️", "Exclusive tour", "The Coque or behind the scenes of the meeting"],
+      ["🥂", "Hospitality", "A dedicated area to enjoy the meeting"],
+    ],
+    programmeTitle: "Afternoon programme",
+    programme: [
+      ["🚪", "2:00 PM", "Doors open"],
+      ["🧭", "2:15 PM", "VIP tours (about 40 min)"],
+      ["🏃", "3:00 PM", "Pre-programme"],
+      ["⭐", "4:00 PM", "International programme"],
+    ],
+    website: "Meeting website",
+    formTitle: "Confirm your attendance",
+    formLead: "One form per invited guest, it takes two minutes.",
+    required: "* required",
+    youTitle: "Your details",
+    tourTitle: "Your VIP tour",
+    companionTitle: "Companion",
+    companionToggle: "I'm bringing a companion",
+    companionHint: "Badges are personal: please give their name if you already know it.",
+    notesTitle: "Anything we should know?",
+    submit: "Confirm my attendance",
+    successTitle: "Thank you, you're all set!",
+    successBody: "Your VIP registration is recorded and a confirmation e-mail is on its way. See you soon at the Coque!",
+    successAgain: "Register another person",
+    tours: {
+      coque: ["The Coque as you've never seen it", "2:15 PM · about 40 min"],
+      coulisses: ["Behind the scenes of the meeting", "2:15 PM · about 40 min"],
+      none: ["No tour", "I'll go straight to the stands"],
+    },
+  },
+  de: {
+    title: "Sie sind unser Gast",
+    intro:
+      "Der Luxemburger Leichtathletikverband freut sich, Sie beim CMCM Luxembourg Indoor Meeting, einer Etappe der World Athletics Indoor Tour Silver, zu begrüßen.",
+    perks: [
+      ["🎟️", "VIP-Empfang", "Ein reservierter Empfang bei Ihrer Ankunft"],
+      ["🏟️", "Exklusive Führung", "Die Coque oder hinter die Kulissen des Meetings"],
+      ["🥂", "Hospitality", "Ein eigener Bereich, um das Meeting zu genießen"],
+    ],
+    programmeTitle: "Programm am Nachmittag",
+    programme: [
+      ["🚪", "14:00", "Einlass"],
+      ["🧭", "14:15", "VIP-Führungen (ca. 40 Min.)"],
+      ["🏃", "15:00", "Vorprogramm"],
+      ["⭐", "16:00", "Internationales Programm"],
+    ],
+    website: "Website des Meetings",
+    formTitle: "Teilnahme bestätigen",
+    formLead: "Ein Formular pro eingeladener Person, es dauert zwei Minuten.",
+    required: "* Pflichtfeld",
+    youTitle: "Ihre Angaben",
+    tourTitle: "Ihre VIP-Führung",
+    companionTitle: "Begleitperson",
+    companionToggle: "Ich komme mit Begleitung",
+    companionHint: "Die Badges sind personalisiert: Bitte geben Sie den Namen an, falls Sie ihn schon kennen.",
+    notesTitle: "Möchten Sie uns etwas mitteilen?",
+    submit: "Teilnahme bestätigen",
+    successTitle: "Vielen Dank, alles bestätigt!",
+    successBody: "Ihre VIP-Anmeldung ist gespeichert und eine Bestätigungs-E-Mail ist unterwegs. Bis bald in der Coque!",
+    successAgain: "Weitere Person anmelden",
+    tours: {
+      coque: ["Die Coque, wie Sie sie noch nie gesehen haben", "14:15 · ca. 40 Min."],
+      coulisses: ["Hinter den Kulissen des Meetings", "14:15 · ca. 40 Min."],
+      none: ["Keine Führung", "Ich gehe direkt zur Tribüne"],
+    },
+  },
+};
+
+const VIP_FIELD_LABELS = {
+  fr: { lastName: "Nom", firstName: "Prénom", organization: "Organisation", email: "E-mail", phone: "Téléphone", phoneHint: "Facultatif, si nous devons vous joindre rapidement.", tour: "Visite souhaitée", companionLast: "Nom", companionFirst: "Prénom", companionEmail: "E-mail (facultatif)", notesPlaceholder: "Mobilité réduite, allergie, arrivée tardive…" },
+  en: { lastName: "Last name", firstName: "First name", organization: "Organisation", email: "E-mail", phone: "Phone", phoneHint: "Optional, in case we need to reach you quickly.", tour: "Preferred tour", companionLast: "Last name", companionFirst: "First name", companionEmail: "E-mail (optional)", notesPlaceholder: "Reduced mobility, allergy, late arrival…" },
+  de: { lastName: "Name", firstName: "Vorname", organization: "Organisation", email: "E-Mail", phone: "Telefon", phoneHint: "Optional, falls wir Sie schnell erreichen müssen.", tour: "Gewünschte Führung", companionLast: "Name", companionFirst: "Vorname", companionEmail: "E-Mail (optional)", notesPlaceholder: "Eingeschränkte Mobilität, Allergie, spätere Ankunft…" },
+};
+
+function VipSection({ icon, title, aside, children }) {
+  return (
+    <section className="vipp-section">
+      <header className="vipp-section__head">
+        <span className="vipp-section__icon" aria-hidden="true">{icon}</span>
+        <h3>{title}</h3>
+        {aside ? <span className="vipp-section__aside">{aside}</span> : null}
+      </header>
+      {children}
     </section>
   );
 }
 
 function VipFormFields({ formData, onChange, onChildrenChange, organizationLocked = false }) {
   const { language } = useLanguage();
-  const copy = VIP_COPY[language] || VIP_COPY.en;
+  const copy = VIP_PUBLIC_COPY[language] || VIP_PUBLIC_COPY.en;
+  const label = VIP_FIELD_LABELS[language] || VIP_FIELD_LABELS.en;
+  const companionOpen =
+    Boolean(formData.hasCompanion) || Boolean(formData.guestFirstName || formData.guestLastName || formData.guestEmail);
+
+  function toggleCompanion(event) {
+    const checked = event.target.checked;
+    onChange({ target: { name: "hasCompanion", value: checked } });
+    if (!checked) {
+      ["guestFirstName", "guestLastName", "guestEmail"].forEach((name) => onChange({ target: { name, value: "" } }));
+    }
+  }
 
   return (
     <>
-      <div className="field-grid">
-        <AuthFormField label={language === "fr" ? "Nom" : language === "de" ? "Name" : "Last name"} required>
-          <input name="lastName" required value={formData.lastName} onChange={onChange} />
-        </AuthFormField>
-        <AuthFormField label={language === "fr" ? "Prénom" : language === "de" ? "Vorname" : "First name"} required>
-          <input name="firstName" required value={formData.firstName} onChange={onChange} />
-        </AuthFormField>
-      </div>
-      <div className="field-grid">
-        <AuthFormField
-          label={
-            language === "fr"
-              ? "Organisation / partenaire"
-              : language === "de"
-                ? "Organisation / Partner"
-                : "Organisation / partner"
-          }
-          required
-        >
-          <input
-            name="organization"
-            readOnly={organizationLocked}
-            required
-            value={formData.organization}
-            onChange={onChange}
-          />
-        </AuthFormField>
-        <AuthFormField label="E-mail" required>
-          <input name="email" required type="email" value={formData.email} onChange={onChange} />
-        </AuthFormField>
-      </div>
-      <div className="field-grid">
-        <AuthFormField
-          label={language === "fr" ? "Téléphone" : language === "de" ? "Telefon" : "Phone"}
-          hint={
-            language === "fr"
-              ? "Facultatif, utile si nous devons vous recontacter rapidement."
-              : language === "de"
-                ? "Optional, hilfreich, falls wir Sie schnell kontaktieren müssen."
-                : "Optional, useful if we need to contact you quickly."
-          }
-        >
-          <PhoneInput name="phone" value={formData.phone} onChange={onChange} />
-        </AuthFormField>
-        <AuthFormField
-          label={
-            language === "fr"
-              ? "Tour VIP souhaité"
-              : language === "de"
-                ? "Gewünschte VIP-Führung"
-                : "Preferred VIP tour"
-          }
-          required
-        >
-          <select name="vipTourChoice" value={formData.vipTourChoice} onChange={onChange}>
-            {VIP_TOUR_OPTIONS.map((option) => (
-              <option key={option.value} value={option.value}>
-                {option.label}
-              </option>
-            ))}
-          </select>
-        </AuthFormField>
-      </div>
-      <section className="form-section-card">
-        <div className="form-section-head">
-          <p className="eyebrow">
-            {language === "fr" ? "Accompagnant" : language === "de" ? "Begleitperson" : "Companion"}
-          </p>
-          <h3>
-            {language === "fr"
-              ? "Invité additionnel dans le même formulaire"
-              : language === "de"
-                ? "Zusätzlicher Gast im selben Formular"
-                : "Additional guest in the same form"}
-          </h3>
-        </div>
-        <div className="field-grid">
-          <AuthFormField
-            label={
-              language === "fr"
-                ? "Nom de l'accompagnant"
-                : language === "de"
-                  ? "Name der Begleitperson"
-                  : "Companion last name"
-            }
-          >
-            <input name="guestLastName" value={formData.guestLastName} onChange={onChange} />
+      <VipSection icon="👤" title={copy.youTitle} aside={copy.required}>
+        <div className="vipp-grid">
+          <AuthFormField label={label.lastName} required>
+            <input autoComplete="family-name" name="lastName" required value={formData.lastName} onChange={onChange} />
           </AuthFormField>
-          <AuthFormField
-            label={
-              language === "fr"
-                ? "Prénom de l'accompagnant"
-                : language === "de"
-                  ? "Vorname der Begleitperson"
-                  : "Companion first name"
-            }
-          >
-            <input name="guestFirstName" value={formData.guestFirstName} onChange={onChange} />
+          <AuthFormField label={label.firstName} required>
+            <input autoComplete="given-name" name="firstName" required value={formData.firstName} onChange={onChange} />
+          </AuthFormField>
+          <AuthFormField label={label.organization} required>
+            <input
+              autoComplete="organization"
+              name="organization"
+              readOnly={organizationLocked}
+              required
+              value={formData.organization}
+              onChange={onChange}
+            />
+          </AuthFormField>
+          <AuthFormField label={label.email} required>
+            <input autoComplete="email" name="email" required type="email" value={formData.email} onChange={onChange} />
+          </AuthFormField>
+          <AuthFormField label={label.phone} hint={label.phoneHint}>
+            <PhoneInput name="phone" value={formData.phone} onChange={onChange} />
           </AuthFormField>
         </div>
-        <AuthFormField
-          label={
-            language === "fr"
-              ? "E-mail de l'accompagnant"
-              : language === "de"
-                ? "E-Mail der Begleitperson"
-                : "Companion email"
-          }
-          hint={copy.formSubtitle}
-        >
-          <input name="guestEmail" type="email" value={formData.guestEmail} onChange={onChange} />
-        </AuthFormField>
-      </section>
+      </VipSection>
+
+      <VipSection icon="🏟️" title={copy.tourTitle}>
+        <div className="vipp-tours" role="radiogroup" aria-label={label.tour}>
+          {VIP_TOUR_OPTIONS.map((option) => (
+            <label key={option.value} className={`vipp-tour${formData.vipTourChoice === option.value ? " is-active" : ""}`}>
+              <input
+                checked={formData.vipTourChoice === option.value}
+                name="vipTourChoice"
+                type="radio"
+                value={option.value}
+                onChange={onChange}
+              />
+              <span className="vipp-tour__text">
+                <strong>{copy.tours[option.value]?.[0] || option.label}</strong>
+                {copy.tours[option.value]?.[1] ? <small>{copy.tours[option.value][1]}</small> : null}
+              </span>
+            </label>
+          ))}
+        </div>
+      </VipSection>
+
+      <VipSection icon="👥" title={copy.companionTitle}>
+        <label className="vipp-switch">
+          <input checked={companionOpen} type="checkbox" onChange={toggleCompanion} />
+          <span>{copy.companionToggle}</span>
+        </label>
+        {companionOpen ? (
+          <>
+            <div className="vipp-grid">
+              <AuthFormField label={label.companionLast}>
+                <input name="guestLastName" value={formData.guestLastName} onChange={onChange} />
+              </AuthFormField>
+              <AuthFormField label={label.companionFirst}>
+                <input name="guestFirstName" value={formData.guestFirstName} onChange={onChange} />
+              </AuthFormField>
+              <AuthFormField label={label.companionEmail}>
+                <input name="guestEmail" type="email" value={formData.guestEmail} onChange={onChange} />
+              </AuthFormField>
+            </div>
+            <p className="vipp-hint">{copy.companionHint}</p>
+          </>
+        ) : null}
+      </VipSection>
+
       {onChildrenChange ? (
         <VipChildrenFields childList={formData.children || []} onChildrenChange={onChildrenChange} />
       ) : null}
-      <AuthFormField
-        label={language === "fr" ? "Remarques utiles" : language === "de" ? "Nützliche Hinweise" : "Useful notes"}
-      >
+
+      <VipSection icon="💬" title={copy.notesTitle}>
         <textarea
+          className="vipp-notes"
           name="notes"
-          rows="3"
-          placeholder={
-            language === "fr"
-              ? "Informations pratiques, contraintes, remarques ou besoins particuliers"
-              : language === "de"
-                ? "Praktische Hinweise, Einschränkungen, Bemerkungen oder besondere Bedürfnisse"
-                : "Practical information, constraints, notes or special requirements"
-          }
+          placeholder={label.notesPlaceholder}
+          rows="2"
           value={formData.notes}
           onChange={onChange}
         />
-      </AuthFormField>
+      </VipSection>
     </>
   );
 }
 
+function formatVipEventDate(edition, language) {
+  const raw = edition?.date;
+  const date = raw?.toDate?.() || (raw ? new Date(raw) : null);
+  if (!date || Number.isNaN(date.getTime())) return "";
+  const locale = language === "fr" ? "fr-LU" : language === "de" ? "de-LU" : "en-GB";
+  return date.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+}
+
 function VipAccessPage({ loadMailQueueModule }) {
-  const { language, t } = useLanguage();
-  const copy = VIP_COPY[language] || VIP_COPY.en;
+  const { language } = useLanguage();
+  const legacy = VIP_COPY[language] || VIP_COPY.en;
+  const copy = VIP_PUBLIC_COPY[language] || VIP_PUBLIC_COPY.en;
+  const { activeEditionId } = useActiveEdition();
+  const { editions } = useMeetingEditions();
+  const edition = editions.find((entry) => String(entry.year || entry.id) === String(activeEditionId)) || null;
+  const dateLabel = formatVipEventDate(edition, language);
   const [formData, setFormData] = useState(() => createEmptyVipFormData());
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState("");
-  const [successMessage, setSuccessMessage] = useState("");
+  const [submitted, setSubmitted] = useState(false);
 
   function handleChange(event) {
     const { name, value } = event.target;
@@ -495,15 +596,14 @@ function VipAccessPage({ loadMailQueueModule }) {
   async function handleSubmit(event) {
     event.preventDefault();
     setError("");
-    setSuccessMessage("");
     setIsSubmitting(true);
 
     try {
-      const activeEditionId = await getActiveEditionId();
+      const editionId = await getActiveEditionId();
       await addDoc(
         collection(db, "vipPublicRegistrations"),
         buildVipRegistrationPayload(formData, {
-          editionId: activeEditionId,
+          editionId,
           source: "public_form",
           status: "submitted",
           submittedLanguage: language,
@@ -512,89 +612,92 @@ function VipAccessPage({ loadMailQueueModule }) {
       );
 
       if (String(formData.email || "").trim()) {
-        const { buildVipRegistrationConfirmationMail, enqueueTransactionalMail } = await loadMailQueueModule();
-        await enqueueTransactionalMail(
-          buildVipRegistrationConfirmationMail({
-            email: formData.email,
-            firstName: formData.firstName,
-            language,
-          }),
-        );
+        try {
+          const { buildVipRegistrationConfirmationMail, enqueueTransactionalMail } = await loadMailQueueModule();
+          await enqueueTransactionalMail(
+            buildVipRegistrationConfirmationMail({ email: formData.email, firstName: formData.firstName, language }),
+          );
+        } catch (mailError) {
+          // L'inscription est enregistrée : un e-mail de confirmation manqué ne doit pas faire croire l'inverse.
+          console.error("VIP confirmation mail failed", mailError);
+        }
       }
 
       setFormData(createEmptyVipFormData());
-      setSuccessMessage(copy.publicAddSuccess);
+      setSubmitted(true);
+      window.scrollTo({ top: 0, behavior: "smooth" });
     } catch (submissionError) {
       console.error("VIP registration failed", submissionError);
-      setError(copy.publicError);
+      setError(legacy.publicError);
     } finally {
       setIsSubmitting(false);
     }
   }
 
   return (
-    <AuthLayout title={copy.publicTitle} subtitle={copy.publicSubtitle}>
-      <div className="stacked-entry">
-        <section className="entry-card vip-entry-card">
-          <div className="vip-intro-card">
-            <p className="eyebrow">{copy.publicIntroEyebrow}</p>
-            <h2>{copy.publicIntroTitle}</h2>
-            <p>{copy.publicIntroBody}</p>
-            <p>{copy.publicIntroBodyTwo}</p>
-            <p>{copy.publicIntroBodyThree}</p>
-          </div>
-          <div className="vip-highlight-grid">
-            <article className="vip-highlight-card">
-              <strong>{copy.highlightOneTitle}</strong>
-              <p>{copy.highlightOneBody}</p>
-            </article>
-            <article className="vip-highlight-card">
-              <strong>{copy.highlightTwoTitle}</strong>
-              <p>{copy.highlightTwoBody}</p>
-            </article>
-            <article className="vip-highlight-card">
-              <strong>{copy.highlightThreeTitle}</strong>
-              <p>{copy.highlightThreeBody}</p>
-            </article>
-          </div>
-          <div className="notice-card notice-card--ok">
-            <strong>{copy.detailsTitle}</strong>
-            <p>{copy.detailsBody}</p>
-            <ul className="vip-practical-list">
-              <li>{copy.practicalDoors}</li>
-              <li>{copy.practicalTours}</li>
-              <li>{copy.practicalPreprogram}</li>
-              <li>{copy.practicalInternational}</li>
-              <li>
-                {copy.practicalWebsiteLabel}:{" "}
-                <a href="https://www.cmcm-luxembourg-indoor-meeting.lu" target="_blank" rel="noreferrer">
-                  www.cmcm-luxembourg-indoor-meeting.lu
-                </a>
+    <AuthLayout title={legacy.publicTitle} subtitle={legacy.publicSubtitle} languages={["fr", "en", "de"]}>
+      <div className="vipp">
+        <section className="vipp-card vipp-welcome">
+          <p className="vipp-eyebrow">
+            <span aria-hidden="true">📅</span> {dateLabel ? `${dateLabel} · ` : ""}Coque, Luxembourg
+          </p>
+          <h2 className="vipp-title">{copy.title}</h2>
+          <p className="vipp-lead">{copy.intro}</p>
+          <ul className="vipp-perks">
+            {copy.perks.map(([icon, title, body]) => (
+              <li key={title}>
+                <span className="vipp-perks__icon" aria-hidden="true">{icon}</span>
+                <span>
+                  <strong>{title}</strong>
+                  <small>{body}</small>
+                </span>
               </li>
-            </ul>
+            ))}
+          </ul>
+          <div className="vipp-programme">
+            <p className="vipp-programme__title">{copy.programmeTitle}</p>
+            <ol>
+              {copy.programme.map(([icon, time, text]) => (
+                <li key={time}>
+                  <span className="vipp-programme__time">{time}</span>
+                  <span aria-hidden="true">{icon}</span>
+                  <span>{text}</span>
+                </li>
+              ))}
+            </ol>
+            <a className="vipp-link" href="https://www.cmcm-luxembourg-indoor-meeting.lu" target="_blank" rel="noreferrer">
+              {copy.website} ↗
+            </a>
           </div>
         </section>
-        <form className="auth-form auth-form--long vip-form-card" onSubmit={handleSubmit}>
-          <div>
-            <p className="eyebrow">{copy.publicTitle}</p>
-            <h2>{copy.formTitle}</h2>
-            <p>{copy.formSubtitle}</p>
-          </div>
-        <VipFormFields
-          formData={formData}
-          onChange={handleChange}
-          onChildrenChange={(children) => setFormData((current) => ({ ...current, children }))}
-        />
-        {error ? <p className="form-error">{error}</p> : null}
-        {successMessage ? <p className="panel-note panel-note--success">{successMessage}</p> : null}
-        <p className="panel-note">{getVipRgpdDisclaimer(language)}</p>
-        <button className="button button--primary" disabled={isSubmitting} type="submit">
-          {isSubmitting ? copy.adding : copy.addButton}
-        </button>
-        <div className="auth-links">
-          <NavLink to="/">{t("returnHome") || copy.publicBackLink}</NavLink>
-        </div>
-        </form>
+
+        {submitted ? (
+          <section className="vipp-card vipp-success" role="status">
+            <span className="vipp-success__icon" aria-hidden="true">🎉</span>
+            <h2>{copy.successTitle}</h2>
+            <p>{copy.successBody}</p>
+            <button className="vipp-btn vipp-btn--ghost" type="button" onClick={() => setSubmitted(false)}>
+              {copy.successAgain}
+            </button>
+          </section>
+        ) : (
+          <form className="vipp-card vipp-form" onSubmit={handleSubmit}>
+            <div className="vipp-form__head">
+              <h2>{copy.formTitle}</h2>
+              <p>{copy.formLead}</p>
+            </div>
+            <VipFormFields
+              formData={formData}
+              onChange={handleChange}
+              onChildrenChange={(children) => setFormData((current) => ({ ...current, children }))}
+            />
+            {error ? <p className="form-error">{error}</p> : null}
+            <p className="vipp-legal">{getVipRgpdDisclaimer(language)}</p>
+            <button className="vipp-btn" disabled={isSubmitting} type="submit">
+              {isSubmitting ? legacy.adding : copy.submit}
+            </button>
+          </form>
+        )}
       </div>
     </AuthLayout>
   );
