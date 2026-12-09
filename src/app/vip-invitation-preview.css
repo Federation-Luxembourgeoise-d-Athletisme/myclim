@@ -1,0 +1,46 @@
+/* Invitations VIP : fenêtre d'aperçu avant l'envoi, sobre façon boîte mail. */
+.vmp { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 24px; background: rgba(15, 23, 42, 0.4); }
+.vmp__box { display: flex; flex-direction: column; width: min(1040px, 100%); height: min(820px, calc(100vh - 48px)); background: #fff; border-radius: 10px; box-shadow: 0 24px 60px rgba(15, 23, 42, 0.22); overflow: hidden; color: #0f172a; font-size: 13px; }
+.vmp__box--single { width: min(760px, 100%); }
+
+.vmp__head { display: flex; align-items: center; padding: 14px 20px; border-bottom: 1px solid #e5e7eb; }
+.vmp__head h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -0.01em; }
+.vmp__x { margin-left: auto; width: 28px; height: 28px; border: 0; border-radius: 6px; background: none; color: #64748b; font-size: 20px; line-height: 1; cursor: pointer; }
+.vmp__x:hover { background: #f1f5f9; color: #0f172a; }
+
+.vmp__body { flex: 1; display: flex; min-height: 0; }
+
+.vmp__list { flex: 0 0 240px; overflow: auto; border-right: 1px solid #e5e7eb; padding: 8px 0; }
+.vmp__list-title { margin: 4px 20px 8px; color: #64748b; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; }
+.vmp__row { display: block; width: 100%; padding: 8px 20px; border: 0; background: none; text-align: left; font: inherit; color: inherit; cursor: pointer; }
+.vmp__row:hover { background: #f8fafc; }
+.vmp__row.is-active { background: #f1f5f9; box-shadow: inset 2px 0 0 #0f172a; }
+.vmp__row.is-off { opacity: 0.45; }
+.vmp__row-name { display: block; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.vmp__row-mail { display: block; color: #64748b; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+.vmp__mail { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.vmp__fields { padding: 4px 24px; border-bottom: 1px solid #e5e7eb; }
+.vmp__fields > div { display: flex; gap: 12px; padding: 8px 0; overflow-wrap: anywhere; }
+.vmp__fields > div + div { border-top: 1px solid #f1f5f9; }
+.vmp__fields span { flex: 0 0 48px; color: #64748b; }
+.vmp__fields strong { font-weight: 600; }
+.vmp__frame { flex: 1; width: 100%; border: 0; background: #f4f7fb; }
+
+.vmp__foot { display: flex; align-items: center; gap: 8px; padding: 12px 20px; border-top: 1px solid #e5e7eb; }
+.vmp__note { flex: 1; margin: 0; color: #64748b; font-size: 12px; }
+.vmp__warn { color: #b45309; }
+.vmp__btn { height: 34px; padding: 0 16px; border: 1px solid #d1d5db; border-radius: 6px; background: #fff; color: #0f172a; font: 500 13px/1 sans-serif; font-family: inherit; cursor: pointer; }
+.vmp__btn:hover:not(:disabled) { background: #f8fafc; }
+.vmp__btn--primary { border-color: #0f172a; background: #0f172a; color: #fff; }
+.vmp__btn--primary:hover:not(:disabled) { background: #1e293b; }
+.vmp__btn:disabled { opacity: 0.5; cursor: default; }
+
+@media (max-width: 760px) {
+  .vmp { padding: 0; }
+  .vmp__box { height: 100vh; border-radius: 0; }
+  .vmp__body { flex-direction: column; }
+  .vmp__list { flex: 0 0 auto; max-height: 150px; border-right: 0; border-bottom: 1px solid #e5e7eb; }
+  .vmp__foot { flex-wrap: wrap; }
+  .vmp__note { flex-basis: 100%; }
+}

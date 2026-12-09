@@ -1,4 +1,5 @@
 import { getAppBaseUrl } from "./app-url";
+import { buildVipGreeting } from "./vip-greeting";
 
 function getMailFunctionUrl() {
   const env = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : {};
@@ -45,7 +46,7 @@ function buildBrandedEmailShell({ title, preheader, content }) {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border-radius:24px;overflow:hidden;">
                 <tr>
                   <td style="background:linear-gradient(135deg,#0d6fb8 0%,#e30d25 100%);padding:32px 32px 24px 32px;text-align:center;">
-                    <img src="${getMeetingLogoUrl()}" alt="CMCM Luxembourg Indoor Meeting" width="88" height="88" style="display:block;margin:0 auto 16px auto;border:0;" />
+                    <img src="${getMeetingLogoUrl()}" alt="CMCM Luxembourg Indoor Meeting" width="200" height="81" style="display:block;width:200px;max-width:100%;height:auto;margin:0 auto 16px auto;border:0;" />
                     <p style="margin:0;color:#dcecff;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;">CMCM Luxembourg Indoor Meeting</p>
                     <h1 style="margin:12px 0 0 0;color:#ffffff;font-size:28px;line-height:1.2;">${title}</h1>
                   </td>
@@ -1083,42 +1084,25 @@ The CMCM Luxembourg Indoor Meeting team`,
 }
 
 export function buildVipInvitationMail({
-  category,
+  civility,
   email,
   firstName,
   greetingLabel,
   invitationUrl,
   language,
   lastName,
-  organization,
 }) {
   const invitationLanguage = String(language || "fr").trim().toLowerCase() === "en" ? "en" : "fr";
-  const fullName = [String(firstName || "").trim(), String(lastName || "").trim()].filter(Boolean).join(" ").trim();
-  const customGreetingLabel = String(greetingLabel || "").trim();
-  const categoryLabel = String(category || "VIP").trim();
-  const organizationLabel = String(organization || "").trim();
   const vipUrl = String(invitationUrl || `${getAppBaseUrl()}/vip`).trim();
-  const automaticGreetingLabel =
-    invitationLanguage === "en"
-      ? categoryLabel
-        ? `Dear ${categoryLabel}`
-        : organizationLabel
-          ? `Dear ${organizationLabel}`
-          : "Hello"
-      : categoryLabel
-        ? `Cher ${categoryLabel}`
-        : organizationLabel
-          ? `Cher ${organizationLabel}`
-          : "Bonjour";
-  const greetingLine =
-    customGreetingLabel || (fullName ? `${invitationLanguage === "en" ? "Dear" : "Bonjour"} ${fullName}` : automaticGreetingLabel);
-  const greetingWithComma = /[,;:]$/.test(greetingLine) ? greetingLine : `${greetingLine},`;
+  const greetingWithComma = buildVipGreeting({ civility, firstName, lastName, greetingLabel, language: invitationLanguage });
   const meetingPlaceFr = "à la Coque, à Luxembourg";
   const meetingPlaceEn = "at the Coque in Luxembourg";
 
   return {
     type: "vip-invitation",
     to: email,
+    // Pour l'aperçu avant envoi (ignoré par le service mail).
+    greeting: greetingWithComma,
     subject:
       invitationLanguage === "en"
         ? "VIP Invitation - CMCM Luxembourg Indoor Meeting"
@@ -1133,6 +1117,7 @@ The meeting will take place ${meetingPlaceEn}.
 We would be pleased to welcome you for this major athletics event.
 
 Doors open from 2:00 PM.
+Please use the main entrance of the Arena, then go to the VIP desk.
 Tours start at 2:15 PM and last around 40 minutes.
 The pre-programme starts around 3:00 PM and the international programme at 4:00 PM.
 
@@ -1141,7 +1126,7 @@ Website: https://www.cmcm-luxembourg-indoor-meeting.lu
 Please confirm your attendance using the link below:
 ${vipUrl}
 
-This form also allows you to register a companion if needed.
+Your invitation is valid for you, one companion and one child, whom you can add in the same form (children also need an entry). For more children, please contact events@fla.lu.
 
 We look forward to welcoming you,
 The CMCM Luxembourg Indoor Meeting team`
@@ -1153,6 +1138,7 @@ Le meeting se déroulera ${meetingPlaceFr}.
 Nous serions ravis de vous accueillir à cette occasion pour partager ensemble ce grand rendez-vous de l'athlétisme.
 
 Les portes ouvrent à partir de 14h00.
+Entrée par la porte principale de l'Arena, puis rendez-vous au bureau VIP.
 Les visites commencent à 14h15 et durent environ 40 min.
 Le pré-programme commencera vers 15h00 et le programme international à 16h00.
 
@@ -1161,7 +1147,7 @@ Site internet : https://www.cmcm-luxembourg-indoor-meeting.lu
 Merci de bien vouloir confirmer votre présence via le lien ci-dessous :
 ${vipUrl}
 
-Ce formulaire permet également d'ajouter un accompagnant si nécessaire.
+Votre invitation est valable pour vous, un accompagnant et un enfant, à ajouter dans le même formulaire (les enfants ont aussi besoin d'une entrée). Pour plus d'enfants, merci de contacter events@fla.lu.
 
 À bientôt,
 L'équipe CMCM Luxembourg Indoor Meeting`,
@@ -1184,6 +1170,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Doors open from <strong>2:00 PM</strong>.<br />
+          Please use the <strong>main entrance of the Arena</strong>, then go to the <strong>VIP desk</strong>.<br />
           Tours start at <strong>2:15 PM</strong> and last around <strong>40 minutes</strong>.<br />
           The pre-programme starts around <strong>3:00 PM</strong> and the international programme at <strong>4:00 PM</strong>.
         </p>
@@ -1194,7 +1181,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           </a>
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Please confirm your attendance through the VIP form below. You may also add a companion there if needed.
+          Please confirm your attendance through the VIP form below. Your invitation is valid for you, one companion and one child (children also need an entry). For more children, please contact <a href="mailto:events@fla.lu">events@fla.lu</a>.
         </p>
         <p style="margin:0 0 28px 0;">
           <a href="${vipUrl}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">
@@ -1217,6 +1204,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Les portes ouvrent à partir de <strong>14h00</strong>.<br />
+          Entrée par la <strong>porte principale de l'Arena</strong>, puis rendez-vous au <strong>bureau VIP</strong>.<br />
           Les visites commencent à <strong>14h15</strong> et durent environ <strong>40 min</strong>.<br />
           Le pré-programme commencera vers <strong>15h00</strong> et le programme international à <strong>16h00</strong>.
         </p>
@@ -1227,7 +1215,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           </a>
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Merci de confirmer votre présence via le formulaire VIP ci-dessous. Vous pourrez également y ajouter un accompagnant si nécessaire.
+          Merci de confirmer votre présence via le formulaire VIP ci-dessous. Votre invitation est valable pour vous, un accompagnant et un enfant (les enfants ont aussi besoin d'une entrée). Pour plus d'enfants, merci de contacter <a href="mailto:events@fla.lu">events@fla.lu</a>.
         </p>
          <p style="margin:0 0 28px 0;">
           <a href="${vipUrl}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">
@@ -1270,6 +1258,7 @@ export function buildVipRegistrationConfirmationMail({ email, firstName, languag
 Your VIP registration for the CMCM Luxembourg Indoor Meeting has been recorded successfully.
 
 Doors open from 2:00 PM.
+Please use the main entrance of the Arena, then go to the VIP desk.
 Tours start at 2:15 PM and last around 40 minutes.
 The pre-programme starts around 3:00 PM and the international programme at 4:00 PM.
 
@@ -1290,6 +1279,7 @@ The CMCM Luxembourg Indoor Meeting team`,
           </p>
           <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
             Doors open from <strong>2:00 PM</strong>.<br />
+            Please use the <strong>main entrance of the Arena</strong>, then go to the <strong>VIP desk</strong>.<br />
             Tours start at <strong>2:15 PM</strong> and last around <strong>40 minutes</strong>.<br />
             The pre-programme starts around <strong>3:00 PM</strong> and the international programme at <strong>4:00 PM</strong>.
           </p>
@@ -1318,6 +1308,7 @@ The CMCM Luxembourg Indoor Meeting team`,
 Ihre VIP-Anmeldung für das CMCM Luxembourg Indoor Meeting wurde erfolgreich gespeichert.
 
 Einlass ab 14:00 Uhr.
+Eingang über den Haupteingang der Arena, danach bitte zum VIP-Schalter.
 Die Führungen beginnen um 14:15 Uhr und dauern etwa 40 Minuten.
 Das Vorprogramm beginnt gegen 15:00 Uhr, das internationale Programm um 16:00 Uhr.
 
@@ -1338,6 +1329,7 @@ Das Team des CMCM Luxembourg Indoor Meeting`,
           </p>
           <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
             Einlass ab <strong>14:00 Uhr</strong>.<br />
+            Eingang über den <strong>Haupteingang der Arena</strong>, danach bitte zum <strong>VIP-Schalter</strong>.<br />
             Die Führungen beginnen um <strong>14:15 Uhr</strong> und dauern etwa <strong>40 Minuten</strong>.<br />
             Das Vorprogramm beginnt gegen <strong>15:00 Uhr</strong>, das internationale Programm um <strong>16:00 Uhr</strong>.
           </p>
@@ -1365,6 +1357,7 @@ Das Team des CMCM Luxembourg Indoor Meeting`,
 Votre inscription VIP pour le CMCM Luxembourg Indoor Meeting a bien été enregistrée.
 
 Les portes ouvrent à partir de 14h00.
+Entrée par la porte principale de l'Arena, puis rendez-vous au bureau VIP.
 Les visites commencent à 14h15 et durent environ 40 min.
 Le pré-programme commencera vers 15h00 et le programme international à 16h00.
 
@@ -1382,6 +1375,7 @@ L'équipe du CMCM Luxembourg Indoor Meeting`,
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Les portes ouvrent à partir de <strong>14h00</strong>.<br />
+          Entrée par la <strong>porte principale de l'Arena</strong>, puis rendez-vous au <strong>bureau VIP</strong>.<br />
           Les visites commencent à <strong>14h15</strong> et durent environ <strong>40 min</strong>.<br />
           Le pré-programme commencera vers <strong>15h00</strong> et le programme international à <strong>16h00</strong>.
         </p>

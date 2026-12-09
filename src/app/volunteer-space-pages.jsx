@@ -19,7 +19,7 @@ const VIP_TOUR_GUIDE_TEAM_NAME = "Guides VIP";
 
 function MyAssignmentsPage(props) {
   const { DataTable, Panel } = props;
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const { currentUser, userProfile } = useAuth();
   const { roles, teamAssignments, loading, error } = useTeamConfiguration();
   const { documents } = useDocumentsCollection(true);
@@ -256,7 +256,15 @@ function MyAssignmentsPage(props) {
                             name: buildVipFullName(registration) || "—",
                             organization: registration.organization || "—",
                             guest:
-                              `${registration.guestFirstName || ""} ${registration.guestLastName || ""}`.trim() || (registration.hasCompanion ? "+1" : "—"),
+                              [
+                                `${registration.guestFirstName || ""} ${registration.guestLastName || ""}`.trim() || (registration.hasCompanion ? "+1" : ""),
+                                ...(Array.isArray(registration.children) ? registration.children : [])
+                                  .map((child) => `${child?.firstName || ""} ${child?.lastName || ""}`.trim())
+                                  .filter(Boolean)
+                                  .map((name) => `${name} (${language === "en" ? "child" : "enfant"})`),
+                              ]
+                                .filter(Boolean)
+                                .join(", ") || "—",
                           }))}
                         />
                       ) : (

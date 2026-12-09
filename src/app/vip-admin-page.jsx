@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
 import {
   addDoc,
   collection,
@@ -41,9 +41,17 @@ import {
   findMatchingVipRegistration,
   getVipTourChoiceLabel,
   normalizeVipComparableValue,
+  getVipEntryChildren,
+  formatVipChildLabel,
+  countVipEntryPlaces,
+  vipEntryHasCompanion,
 } from "./vip-helpers";
 import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
+import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
+import { VipToursTab } from "./vip-tours-tab";
+import { buildVipGreeting } from "../services/vip-greeting";
+import "./vip-tours-tab.css";
 import { getBusinessRacePack, getBusinessRaceTeamCount, isBusinessRacePortal } from "./business-race-helpers";
 
 async function downloadWorkbook(workbook, filename) {
@@ -59,12 +67,18 @@ async function downloadWorkbook(workbook, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+// « Partenaire » avait été mis par défaut à toutes les fiches importées : on
+// ne l'affiche plus (catégorie retirée le 09/12/2026, Margot).
 function mapVipInvitation(snapshot) {
+  const data = snapshot.data();
   return {
     id: snapshot.id,
-    ...snapshot.data(),
+    ...data,
+    category: String(data?.category || "").trim() === "Partenaire" ? "" : data?.category || "",
   };
 }
+
+const VIP_CIVILITY_BUTTON = { "": "?", M: "M.", Mme: "Mme", none: "—" };
 
 function mapVipPublicRegistration(snapshot) {
   return {
@@ -118,13 +132,53 @@ function getRegistrationDocumentRef(registration) {
   return doc(db, "vipAdminRegistrations", registration.id);
 }
 
-function formatMailStatus(status, t) {
-  switch (String(status || "").trim().toLowerCase()) {
-    case "sent":
-      return t("vipMailStatusSent");
-    default:
-      return t("vipMailStatusNotSent");
-  }
+const EMPTY_INVITATION_FILTERS = { organization: "", category: "", invited: "", match: "", language: "" };
+
+// Tri de la liste d'invitation. Les invités « Sans nom » sont classés par
+// organisation ; à valeur égale on garde l'ordre alphabétique des noms.
+const INVITATION_SORT_VALUES = {
+  sent: (invitation) => (invitation.invitationMailStatus === "sent" ? 1 : 0),
+  name: (invitation) => buildVipFullName(invitation) || invitation.organization || "",
+  organization: (invitation) => invitation.organization || "",
+  email: (invitation) => invitation.email || "",
+  invited: (invitation) => (invitation.invitedThisEdition === "oui" ? 0 : 1),
+  matching: (invitation) => (invitation.matchedRegistration ? 0 : 1),
+  // « À choisir » d'abord, pour retrouver vite les civilités manquantes.
+  civility: (invitation) => ({ M: 1, Mme: 2, none: 3 })[invitation.civility] || 0,
+};
+
+// Bouton civilité de la liste : un clic passe à la suivante.
+const VIP_CIVILITY_CYCLE = { "": "M", M: "Mme", Mme: "none", none: "M" };
+
+function compareInvitations(left, right, sort) {
+  const byName = String(INVITATION_SORT_VALUES.name(left)).localeCompare(String(INVITATION_SORT_VALUES.name(right)), "fr", { sensitivity: "base" });
+  const getValue = INVITATION_SORT_VALUES[sort?.key];
+  if (!getValue) return 0;
+  const a = getValue(left);
+  const b = getValue(right);
+  const emptyA = a === "";
+  const emptyB = b === "";
+  if (emptyA !== emptyB) return emptyA ? 1 : -1;
+  const result = typeof a === "number" ? a - b : String(a).localeCompare(String(b), "fr", { sensitivity: "base" });
+  return (result || byName) * sort.direction;
+}
+
+// Légende de la coche « invitation envoyée », avec la date quand on l'a.
+function formatSentTip(sentAt, tr) {
+  const date = typeof sentAt?.toDate === "function" ? sentAt.toDate() : null;
+  if (!date) return tr("Invitation envoyée", "Invitation sent");
+  const day = date.toLocaleDateString("fr-LU", { day: "numeric", month: "short", year: "numeric" });
+  return tr(`Invitation envoyée le ${day}`, `Invitation sent on ${day}`);
+}
+
+// Liste des inscrits : tri et groupes par tour (09/12/2026).
+const REGISTRATION_TOUR_ICON = { coque: "🏟️", coulisses: "🎬", none: "🪑" };
+const REGISTRATION_TOUR_ORDER = { coque: 0, coulisses: 1, none: 2 };
+const REGISTRATION_BADGE_ORDER = { non_imprime: 0, en_file: 1, imprime: 2 };
+
+function registrationTourKey(registration) {
+  const value = String(registration?.vipTourChoice || "none").trim().toLowerCase();
+  return value in REGISTRATION_TOUR_ORDER ? value : "none";
 }
 
 function formatRegistrationSource(sourceType, t) {
@@ -210,7 +264,7 @@ function canOpenVipPartnerPortalLocally() {
 }
 
 function VipAdminPage({ Panel, loadMailQueueModule }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const tr = useTr();
   const { activeEditionId, activeEditionLabel, loading: editionLoading } = useActiveEdition(true);
   const [activeVipTab, setActiveVipTab] = useState("invitations");
@@ -234,13 +288,37 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   const [editingInvitationId, setEditingInvitationId] = useState("");
   const [editingPartnerPortalId, setEditingPartnerPortalId] = useState("");
   const [invitationSearch, setInvitationSearch] = useState("");
+  const [invitationFilters, setInvitationFilters] = useState(EMPTY_INVITATION_FILTERS);
   const [invitationArchiveFilter, setInvitationArchiveFilter] = useState("actifs");
   const [invitationMailFilter, setInvitationMailFilter] = useState("tous");
   const [registrationSearch, setRegistrationSearch] = useState("");
   const [registrationSourceFilter, setRegistrationSourceFilter] = useState("tous");
   const [registrationBadgeFilter, setRegistrationBadgeFilter] = useState("tous");
   const [registrationTourFilter, setRegistrationTourFilter] = useState("tous");
+  const [registrationSort, setRegistrationSort] = useState({ key: "tour", dir: "asc" });
+  function toggleRegistrationSort(key) {
+    setRegistrationSort((current) => (current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
+  }
   const [selectedInvitationIds, setSelectedInvitationIds] = useState(() => new Set());
+  const [mailPreview, setMailPreview] = useState(null);
+  const [mailSending, setMailSending] = useState(false);
+  const [openRowMenuId, setOpenRowMenuId] = useState("");
+  // Tri de la liste d'invitation : clic sur un titre de colonne (2e clic = ordre inverse).
+  const [invitationSort, setInvitationSort] = useState({ key: "", direction: 1 });
+
+  function toggleInvitationSort(key) {
+    setInvitationSort((current) =>
+      current.key === key ? { key, direction: -current.direction } : { key, direction: 1 },
+    );
+  }
+
+  // Menu « ⋯ » d'une ligne : se ferme au clic suivant, où qu'il soit.
+  useEffect(() => {
+    if (!openRowMenuId) return undefined;
+    const close = () => setOpenRowMenuId("");
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [openRowMenuId]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -536,6 +614,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       organization: invitationForm.organization,
       email: String(invitationForm.email || "").trim().toLowerCase(),
       category: invitationForm.category,
+      civility: invitationForm.civility || "",
       invitationMailLanguage: invitationForm.invitationMailLanguage || "fr",
       mailGreetingLabel: invitationForm.mailGreetingLabel,
       notes: invitationForm.notes,
@@ -573,6 +652,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       organization: editingInvitationForm.organization,
       email: String(editingInvitationForm.email || "").trim().toLowerCase(),
       category: editingInvitationForm.category,
+      civility: editingInvitationForm.civility || "",
       invitationMailLanguage: editingInvitationForm.invitationMailLanguage || "fr",
       mailGreetingLabel: editingInvitationForm.mailGreetingLabel,
       notes: editingInvitationForm.notes,
@@ -598,7 +678,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       lastName: invitation.lastName || "",
       email: invitation.email || "",
       organization: invitation.organization || "",
-      category: invitation.category || "Partenaire",
+      category: invitation.category || "",
+      civility: invitation.civility || "",
       invitationMailLanguage: invitation.invitationMailLanguage || "fr",
       mailGreetingLabel: invitation.mailGreetingLabel || "",
       invitedThisEdition: getInvitationCurrentEditionValue(invitation, activeEditionId),
@@ -716,38 +797,79 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
     }
   }
 
-  async function handleSendInvitation(invitation) {
+  function buildInvitationMailFor(buildVipInvitationMail, invitation) {
+    return buildVipInvitationMail({
+      civility: invitation.civility,
+      email: String(invitation.email || "").trim(),
+      firstName: invitation.firstName,
+      greetingLabel: invitation.mailGreetingLabel,
+      invitationUrl: buildAppUrl("/vip"),
+      language: invitation.invitationMailLanguage,
+      lastName: invitation.lastName,
+      organization: invitation.organization,
+    });
+  }
+
+  // Ouvre l'aperçu (une ou plusieurs invitations) : rien ne part avant « Envoyer ».
+  async function openInvitationPreview(list) {
     setError("");
     setStatusMessage("");
 
-    if (!String(invitation.email || "").trim()) {
-      setError(t("vipErrorSendNoEmail"));
+    if (!list.length) {
+      setError(t("vipErrorNoSelectionEmail"));
       return;
     }
 
     try {
-      const { buildVipInvitationMail, enqueueTransactionalMail } = await loadMailQueueModule();
-      await enqueueTransactionalMail(
-          buildVipInvitationMail({
-            category: invitation.category,
-            email: invitation.email,
-            firstName: invitation.firstName,
-            greetingLabel: invitation.mailGreetingLabel,
-            invitationUrl: buildAppUrl("/vip"),
-            language: invitation.invitationMailLanguage,
-            lastName: invitation.lastName,
-            organization: invitation.organization,
-          }),
-      );
-      await updateDoc(doc(db, "vipInvitations", invitation.id), {
-        invitationMailStatus: "sent",
-        invitationSentAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      const mailModule = await loadMailQueueModule();
+      setMailPreview({
+        invitations: list,
+        mailModule,
+        buildMail: (invitation) => buildInvitationMailFor(mailModule.buildVipInvitationMail, invitation),
       });
-      setStatusMessage(t("vipInvitationSentTo").replace("{email}", invitation.email));
+    } catch (loadError) {
+      console.error("VIP invitation preview failed", loadError);
+      setError(loadError?.message || t("vipErrorSendInvitation"));
+    }
+  }
+
+  // Un e-mail par invité, sa seule adresse en « À » (pas de copie) : les
+  // invités ne voient jamais les adresses des autres.
+  async function handleConfirmSendInvitations() {
+    if (!mailPreview) return;
+    const { invitations: list, mailModule } = mailPreview;
+    const invitationsWithEmail = list.filter((invitation) => String(invitation.email || "").trim());
+    setError("");
+    setStatusMessage("");
+    setMailSending(true);
+    let sentCount = 0;
+
+    try {
+      for (const invitation of invitationsWithEmail) {
+        // eslint-disable-next-line no-unused-vars
+        const { greeting, ...payload } = buildInvitationMailFor(mailModule.buildVipInvitationMail, invitation);
+        await mailModule.enqueueTransactionalMail(payload);
+        await updateDoc(doc(db, "vipInvitations", invitation.id), {
+          invitationMailStatus: "sent",
+          invitationSentAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        sentCount += 1;
+      }
+
+      setStatusMessage(
+        invitationsWithEmail.length === 1
+          ? t("vipInvitationSentTo").replace("{email}", invitationsWithEmail[0].email)
+          : t("vipInvitationsSentCount").replace("{count}", sentCount),
+      );
+      setSelectedInvitationIds(new Set());
     } catch (mailError) {
       console.error("VIP invitation mail failed", mailError);
-      setError(mailError?.message || t("vipErrorSendInvitation"));
+      const base = mailError?.message || t("vipErrorSendSelected");
+      setError(sentCount ? `${base} ${tr(`(${sentCount} envoyé(s) avant l'erreur)`, `(${sentCount} sent before the error)`)}` : base);
+    } finally {
+      setMailSending(false);
+      setMailPreview(null);
     }
   }
 
@@ -771,48 +893,33 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
     setSelectedInvitationIds(new Set());
   }
 
-  async function handleSendSelectedInvitations() {
+  async function handleInvitationCivility(invitation, civility) {
+    try {
+      await updateDoc(doc(db, "vipInvitations", invitation.id), { civility, updatedAt: serverTimestamp() });
+    } catch (civilityError) {
+      console.error("VIP civility update failed", civilityError);
+      setError(tr("La civilité n'a pas pu être enregistrée.", "The title could not be saved."));
+    }
+  }
+
+  // Civilité pour toutes les invitations cochées (« Bonjour Monsieur Goergen »).
+  async function handleBulkCivility(civility) {
+    if (!civility || !selectedInvitationIds.size) return;
     setError("");
     setStatusMessage("");
-
-    const selectedInvitations = filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id));
-    const invitationsWithEmail = selectedInvitations.filter((invitation) => String(invitation.email || "").trim());
-
-    if (!invitationsWithEmail.length) {
-      setError(t("vipErrorNoSelectionEmail"));
-      return;
-    }
-
     try {
-      const { buildVipInvitationMail, enqueueTransactionalMail } = await loadMailQueueModule();
-
-      for (const invitation of invitationsWithEmail) {
-        await enqueueTransactionalMail(
-          buildVipInvitationMail({
-            category: invitation.category,
-            email: invitation.email,
-            firstName: invitation.firstName,
-            greetingLabel: invitation.mailGreetingLabel,
-            invitationUrl: buildAppUrl("/vip"),
-            language: invitation.invitationMailLanguage,
-            lastName: invitation.lastName,
-            organization: invitation.organization,
-          }),
-        );
-
-        await updateDoc(doc(db, "vipInvitations", invitation.id), {
-          invitationMailStatus: "sent",
-          invitationSentAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      setStatusMessage(t("vipInvitationsSentCount").replace("{count}", invitationsWithEmail.length));
-      setSelectedInvitationIds(new Set());
-    } catch (mailError) {
-      console.error("VIP bulk invitation mail failed", mailError);
-      setError(mailError?.message || t("vipErrorSendSelected"));
+      await Promise.all(
+        [...selectedInvitationIds].map((id) => updateDoc(doc(db, "vipInvitations", id), { civility, updatedAt: serverTimestamp() })),
+      );
+      setStatusMessage(tr(`Civilité mise à jour pour ${selectedInvitationIds.size} invité(s).`, `Title updated for ${selectedInvitationIds.size} guest(s).`));
+    } catch (bulkError) {
+      console.error("VIP bulk civility failed", bulkError);
+      setError(tr("La civilité n'a pas pu être enregistrée.", "The title could not be saved."));
     }
+  }
+
+  function handleSendSelectedInvitations() {
+    openInvitationPreview(filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id)));
   }
 
   async function handleForceRegistration(invitation) {
@@ -940,11 +1047,12 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         { header: "Badge", key: "badgePrintStatus", width: 16 },
         { header: "Source", key: "sourceType", width: 18 },
         { header: "Invité(e) +1", key: "guestName", width: 20 },
+        { header: "Enfants", key: "children", width: 30 },
         { header: "Notes", key: "notes", width: 30 },
       ];
       sheet.getRow(1).font = { bold: true };
 
-      filteredRegistrationRows.forEach((registration) => {
+      sortedRegistrationRows.forEach((registration) => {
         sheet.addRow({
           firstName: registration.firstName || "",
           lastName: registration.lastName || "",
@@ -959,6 +1067,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           guestName:
             buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName }) ||
             (registration.hasCompanion ? "+1" : ""),
+          children: getVipEntryChildren(registration).map((child) => formatVipChildLabel(child)).join(", "),
           notes: registration.matchedInvitation?.notes || registration.notes || "",
         });
       });
@@ -968,6 +1077,61 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       setStatusMessage(`Export Excel prêt : ${filename}`);
     } catch (exportError) {
       console.error("VIP Excel export failed", exportError);
+      setError("L'export Excel a échoué.");
+    } finally {
+      setIsExportingVip(false);
+    }
+  }
+
+  // Export des tours VIP : une feuille par tour, une ligne par personne
+  // (invité, puis son accompagnant et ses enfants), pour les guides.
+  async function handleExportToursExcel(groups, sourceLabel) {
+    setIsExportingVip(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      const ExcelJSModule = await import("exceljs");
+      const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "MyCLIM";
+      workbook.created = new Date();
+      workbook.title = `Tours VIP ${activeEditionId}`;
+      [
+        ["coque", "Tour Coque"],
+        ["coulisses", "Tour Coulisses"],
+      ].forEach(([tour, sheetName]) => {
+        const sheet = workbook.addWorksheet(sheetName);
+        sheet.columns = [
+          { header: "#", key: "num", width: 5 },
+          { header: "Nom", key: "lastName", width: 18 },
+          { header: "Prénom", key: "firstName", width: 16 },
+          { header: "Rôle", key: "role", width: 16 },
+          { header: "Organisation", key: "organization", width: 24 },
+          { header: "Provenance", key: "source", width: 26 },
+          { header: "Téléphone", key: "phone", width: 16 },
+          { header: "Présent", key: "present", width: 9 },
+        ];
+        sheet.getRow(1).font = { bold: true };
+        let num = 0;
+        (groups[tour] || []).forEach((registration) => {
+          const base = { organization: registration.organization || "", source: sourceLabel(registration) };
+          num += 1;
+          sheet.addRow({ ...base, num, lastName: registration.lastName || "", firstName: registration.firstName || "", role: "Invité", phone: registration.phone || "" });
+          if (vipEntryHasCompanion(registration)) {
+            num += 1;
+            sheet.addRow({ ...base, num, lastName: registration.guestLastName || "(à préciser)", firstName: registration.guestFirstName || "", role: "Accompagnant" });
+          }
+          getVipEntryChildren(registration).forEach((child) => {
+            num += 1;
+            sheet.addRow({ ...base, num, lastName: child.lastName || "", firstName: child.firstName || "", role: child.birthYear ? `Enfant (${child.birthYear})` : "Enfant" });
+          });
+        });
+      });
+      const filename = `vip-tours-${activeEditionId}.xlsx`;
+      await downloadWorkbook(workbook, filename);
+      setStatusMessage(`Export Excel prêt : ${filename}`);
+    } catch (exportError) {
+      console.error("VIP tours Excel export failed", exportError);
       setError("L'export Excel a échoué.");
     } finally {
       setIsExportingVip(false);
@@ -1046,21 +1210,71 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
     [activeEditionId, allRegistrations, invitations],
   );
 
-  const filteredInvitationRows = useMemo(
-    () =>
-      invitationRows.filter((invitation) => {
-        if (!matchesVipSearch(invitation, invitationSearch)) return false;
-
+  // Filtres de la liste d'invitation. `skip` permet de compter les lignes
+  // d'une pastille en ignorant le filtre de cette même pastille.
+  const invitationMatchesFilters = useCallback(
+    (invitation, skip = "") => {
+      if (!matchesVipSearch(invitation, invitationSearch)) return false;
+      if (skip !== "archive") {
         if (invitationArchiveFilter === "actifs" && invitation.archived) return false;
         if (invitationArchiveFilter === "archives" && !invitation.archived) return false;
-
+      }
+      if (skip !== "mail") {
         if (invitationMailFilter === "envoyes" && invitation.invitationMailStatus !== "sent") return false;
         if (invitationMailFilter === "non_envoyes" && invitation.invitationMailStatus === "sent") return false;
-
-        return true;
-      }),
-    [invitationArchiveFilter, invitationMailFilter, invitationRows, invitationSearch],
+      }
+      const { organization, category, invited, match, language: mailLanguage } = invitationFilters;
+      if (organization && normalizeVipComparableValue(invitation.organization) !== organization) return false;
+      if (category && normalizeVipComparableValue(invitation.category) !== category) return false;
+      if (invited && (invitation.invitedThisEdition === "oui" ? "oui" : "non") !== invited) return false;
+      if (match === "inscrit" && !invitation.matchedRegistration) return false;
+      if (match === "a_rapprocher" && invitation.matchedRegistration) return false;
+      if (mailLanguage && (invitation.invitationMailLanguage === "en" ? "en" : "fr") !== mailLanguage) return false;
+      return true;
+    },
+    [invitationArchiveFilter, invitationFilters, invitationMailFilter, invitationSearch],
   );
+
+  const filteredInvitationRows = useMemo(
+    () =>
+      invitationRows
+        .filter((invitation) => invitationMatchesFilters(invitation))
+        .sort((left, right) => compareInvitations(left, right, invitationSort)),
+    [invitationMatchesFilters, invitationRows, invitationSort],
+  );
+
+  // Valeurs proposées dans les menus Organisation / Catégorie, avec leur nombre.
+  const invitationFilterOptions = useMemo(() => {
+    const collect = (field) => {
+      const byKey = new Map();
+      invitationRows.forEach((invitation) => {
+        const label = String(invitation[field] || "").trim();
+        if (!label) return;
+        const key = normalizeVipComparableValue(label);
+        const current = byKey.get(key) || { key, label, count: 0 };
+        current.count += 1;
+        byKey.set(key, current);
+      });
+      return [...byKey.values()].sort((a, b) => a.label.localeCompare(b.label, "fr", { sensitivity: "base" }));
+    };
+    return { organizations: collect("organization"), categories: collect("category") };
+  }, [invitationRows]);
+
+  const invitationMailCounts = useMemo(() => {
+    const rows = invitationRows.filter((invitation) => invitationMatchesFilters(invitation, "mail"));
+    const sent = rows.filter((invitation) => invitation.invitationMailStatus === "sent").length;
+    return { tous: rows.length, envoyes: sent, non_envoyes: rows.length - sent };
+  }, [invitationMatchesFilters, invitationRows]);
+
+  const activeInvitationFilterCount =
+    Object.values(invitationFilters).filter(Boolean).length + (invitationMailFilter !== "tous" ? 1 : 0) + (invitationSearch ? 1 : 0);
+
+  function resetInvitationFilters() {
+    setInvitationFilters(EMPTY_INVITATION_FILTERS);
+    setInvitationMailFilter("tous");
+    setInvitationArchiveFilter("actifs");
+    setInvitationSearch("");
+  }
 
   const registrationRows = useMemo(
     () =>
@@ -1069,6 +1283,18 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         matchedInvitation: findMatchingVipInvitation(invitations, registration),
       })),
     [allRegistrations, invitations],
+  );
+
+  // Personnes inscrites à un tour (invité + accompagnant + enfants), toutes sources.
+  const registrationTourName = (value) =>
+    ({ coque: tr("La Coque", "The Coque"), coulisses: tr("Coulisses", "Behind the scenes"), none: tr("Pas de tour", "No tour") })[value] || value;
+
+  const tourPeopleCount = useMemo(
+    () =>
+      registrationRows
+        .filter((row) => ["coque", "coulisses"].includes(String(row.vipTourChoice || "none")))
+        .reduce((sum, row) => sum + countVipEntryPlaces(row), 0),
+    [registrationRows],
   );
 
   const filteredRegistrationRows = useMemo(
@@ -1095,6 +1321,27 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       }),
     [registrationBadgeFilter, registrationRows, registrationSearch, registrationSourceFilter, registrationTourFilter],
   );
+
+  const sortedRegistrationRows = useMemo(() => {
+    const byName = (left, right) =>
+      `${left.lastName || ""} ${left.firstName || ""}`.localeCompare(`${right.lastName || ""} ${right.firstName || ""}`, "fr", { sensitivity: "base" });
+    const keyOf = {
+      name: () => 0,
+      people: (row) => countVipEntryPlaces(row),
+      source: (row) => `${row.sourceType || ""} ${partnerPortals.find((portal) => portal.id === row.portalId)?.organizationName || ""}`,
+      tour: (row) => REGISTRATION_TOUR_ORDER[registrationTourKey(row)],
+      badge: (row) => REGISTRATION_BADGE_ORDER[row.badgePrintStatus || "non_imprime"] ?? 0,
+      pickup: (row) => row.pickupPoint || "Accueil VIP",
+    }[registrationSort.key] || (() => 0);
+    const direction = registrationSort.dir === "desc" ? -1 : 1;
+    return [...filteredRegistrationRows].sort((left, right) => {
+      const a = keyOf(left);
+      const b = keyOf(right);
+      const primary = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "fr", { sensitivity: "base" });
+      if (primary) return primary * direction;
+      return registrationSort.key === "name" ? byName(left, right) * direction : byName(left, right);
+    });
+  }, [filteredRegistrationRows, partnerPortals, registrationSort]);
 
   const selectedFilteredInvitationCount = useMemo(
     () => filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id)).length,
@@ -1174,28 +1421,63 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
 
       <details className="vip-explainer">
         <summary>{t("vipExplainerToggle")}</summary>
-        <p className="panel-note">{t("vipExplainerSubtitle")}</p>
+        <p className="panel-note">
+          {tr(
+            "Trois façons d'arriver dans la liste des inscrits, une seule liste à la fin.",
+            "Three ways onto the guest list, one single list at the end.",
+          )}
+        </p>
         <ol className="vip-explainer-list">
           <li>
-            <strong>{t("vipExplainerStep1Title")}</strong> {t("vipExplainerStep1Tab")}
-            <p>{t("vipExplainerStep1Body")}</p>
+            <strong>{tr("Inviter", "Invite")}</strong> {tr("(onglet « Invités »)", "(\"Invités\" tab)")}
+            <p>
+              {tr(
+                `Le carnet d'adresses des VIP, gardé d'une édition à l'autre. « Invité en ${activeEditionId} ? » dit qui on invite cette année. Pour envoyer : « Aperçu » sur une ligne, ou cocher plusieurs invités puis « Envoyer le mail aux sélectionnés ». Une fenêtre montre toujours l'e-mail exact avant l'envoi, et chaque invité reçoit son propre e-mail : personne ne voit les adresses des autres. En début de ligne, ✓ = invitation envoyée, ✕ = pas encore.`,
+                `The VIP address book, kept from one edition to the next. "Invited in ${activeEditionId}?" says who is invited this year. To send: "Preview" on a row, or tick several guests then "Send to selected". A window always shows the exact e-mail before sending, and each guest gets their own e-mail: nobody sees the other addresses. At the start of each row, ✓ = invitation sent, ✕ = not yet.`,
+              )}
+            </p>
+            <p>
+              {tr(
+                "Filtres : envoyée ou pas, organisation (ex. Lihps), catégorie, invité cette année, inscription, langue. Un clic sur un titre de colonne trie la liste ; un clic sur le nom (ou « Sans nom ») ouvre la fiche à modifier. Le menu « ⋯ » d'une ligne propose Modifier, Inscrire directement et Archiver.",
+                "Filters: sent or not, organisation (e.g. Lihps), category, invited this year, registration, language. Click a column title to sort; click a name (or \"No name\") to edit the record. The \"⋯\" menu of a row offers Edit, Register directly and Archive.",
+              )}
+            </p>
           </li>
           <li>
-            <strong>{t("vipExplainerStep2Title")}</strong> {t("vipExplainerStep2Tab")}
-            <p>{t("vipExplainerStep2Body")}</p>
+            <strong>{tr("L'invité confirme", "The guest confirms")}</strong> {tr("(formulaire /vip, lien dans l'e-mail)", "(/vip form, link in the e-mail)")}
+            <p>
+              {tr(
+                "L'invité remplit le formulaire : l'invitation vaut pour lui, +1 accompagnant et +1 enfant (l'enfant a besoin d'une entrée et reçoit un badge) ; pour plus d'enfants, il écrit à events@fla.lu. Il passe alors dans « Inscrits », et la colonne « Inscrit ? » de l'onglet Invités passe à « ✓ Inscrit » (lien fait par e-mail, sinon par nom).",
+                "The guest fills in the form: the invitation covers them, +1 companion and +1 child (the child needs an entry and gets a badge); for more children they write to events@fla.lu. They then appear in \"Inscrits\", and the \"Registered?\" column of the Invités tab shows \"✓ Registered\" (linked by e-mail, otherwise by name).",
+              )}
+            </p>
           </li>
           <li>
-            <strong>{t("vipExplainerStep3Title")}</strong> {t("vipExplainerStep3Tab")}
-            <p>{t("vipExplainerStep3Body")}</p>
+            <strong>{tr("Portails partenaires", "Partner portals")}</strong> {tr("(onglet « Portails partenaires »)", "(\"Portails partenaires\" tab)")}
+            <p>
+              {tr(
+                "Pour une organisation qui gère elle-même ses invités (sponsor, partenaire) : un lien dédié, avec ses places VIP et/ou normales et un mot de passe vérifié côté serveur. Elle ajoute et retire ses invités sans passer par vous.",
+                "For an organisation that manages its own guests (sponsor, partner): a dedicated link with its VIP and/or standard places and a password checked on the server. It adds and removes its guests without going through you.",
+              )}
+            </p>
           </li>
           <li>
-            <strong>{t("vipExplainerStep4Title")}</strong> {t("vipExplainerStep4Tab")}
-            <p>{t("vipExplainerStep4Body")}</p>
+            <strong>{tr("Inscrire soi-même", "Register yourself")}</strong> {tr("(menu « ⋯ » ou onglet « Inscrits »)", "(\"⋯\" menu or \"Inscrits\" tab)")}
+            <p>
+              {tr(
+                "Quand quelqu'un confirme par téléphone ou par e-mail sans remplir le formulaire : « Inscrire directement » dans le menu « ⋯ » de son invitation, ou ajout manuel dans l'onglet Inscrits.",
+                "When someone confirms by phone or e-mail without filling in the form: \"Register directly\" in the \"⋯\" menu of their invitation, or manual entry in the Inscrits tab.",
+              )}
+            </p>
           </li>
         </ol>
         <p className="panel-note">
-          {t("vipExplainerFooterPrefix")} <strong>{t("vipExplainerFooterHighlight")}</strong>{" "}
-          {t("vipExplainerFooterSuffix")}
+          {tr("Quelle que soit la porte d'entrée, tout finit dans l'onglet", "Whatever the entry point, everything ends up in the")}{" "}
+          <strong>{tr("« Inscrits »", "\"Inscrits\" tab")}</strong>
+          {tr(
+            " : c'est la liste du jour J (visites, badges, caisse). La colonne « Provenance » indique d'où vient chaque inscription et si une invitation lui correspond.",
+            ": it is the list for the meeting day (tours, badges, cash desk). The \"Source\" column shows where each registration comes from and whether an invitation matches it.",
+          )}
         </p>
         <p className="panel-note">
           {t("vipAdminImportNotePrefix")} <strong>{vipImport2027.metadata.recordCount}</strong>{" "}
@@ -1208,6 +1490,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           ["invitations", t("vipTabInvitations"), invitationRows.length],
           ["registrations", t("vipTabRegistrations"), registrationRows.length],
           ["partner-portals", t("vipTabPartnerPortals"), partnerPortalRows.length],
+          ["tours", tr("Tours VIP", "VIP tours"), tourPeopleCount],
         ].map(([key, label, count]) => (
           <button
             key={key}
@@ -1264,6 +1547,14 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                   <option value="en">{t("vipLangEnglish")}</option>
                 </select>
               </AuthFormField>
+              <AuthFormField label={tr("Civilité (mail)", "Title (e-mail)")}>
+                <select name="civility" value={invitationForm.civility || ""} onChange={handleInvitationChange}>
+                  <option value="">{tr("À choisir", "To choose")}</option>
+                  <option value="M">Monsieur</option>
+                  <option value="Mme">Madame</option>
+                  <option value="none">{tr("Sans civilité", "No title")}</option>
+                </select>
+              </AuthFormField>
               <AuthFormField label={t("vipFieldMailGreeting")}>
                 <input
                   name="mailGreetingLabel"
@@ -1317,23 +1608,104 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               </div>
             }
           >
-            <div className="vip-admin-filters">
+            <div className="vip-filterbar">
               <input
+                className="vip-filterbar__search"
                 type="search"
                 placeholder={t("vipSearchPlaceholder")}
                 value={invitationSearch}
                 onChange={(event) => setInvitationSearch(event.target.value)}
               />
-              <select value={invitationArchiveFilter} onChange={(event) => setInvitationArchiveFilter(event.target.value)}>
-                <option value="actifs">{t("vipFilterActive")}</option>
-                <option value="archives">{t("vipFilterArchived")}</option>
-                <option value="tous">{t("vipFilterAll")}</option>
-              </select>
-              <select value={invitationMailFilter} onChange={(event) => setInvitationMailFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllMails")}</option>
-                <option value="non_envoyes">{t("vipFilterMailsNotSent")}</option>
-                <option value="envoyes">{t("vipFilterMailsSent")}</option>
-              </select>
+              <div className="vip-filterbar__chips" role="group" aria-label={tr("Invitation envoyée", "Invitation sent")}>
+                {[
+                  { value: "tous", label: tr("Tous", "All") },
+                  { value: "envoyes", label: tr("✓ Envoyée", "✓ Sent") },
+                  { value: "non_envoyes", label: tr("✕ Pas encore", "✕ Not yet") },
+                ].map((option) => (
+                  <button
+                    key={option.value}
+                    className={`vip-chip${invitationMailFilter === option.value ? " is-active" : ""}`}
+                    type="button"
+                    aria-pressed={invitationMailFilter === option.value}
+                    onClick={() => setInvitationMailFilter(option.value)}
+                  >
+                    {option.label}
+                    <span className="vip-chip__count">{invitationMailCounts[option.value]}</span>
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="vip-filterbar vip-filterbar--selects">
+              <label className={`vip-filter${invitationFilters.organization ? " is-set" : ""}`}>
+                <span>{tr("Organisation", "Organisation")}</span>
+                <select
+                  value={invitationFilters.organization}
+                  onChange={(event) => setInvitationFilters((current) => ({ ...current, organization: event.target.value }))}
+                >
+                  <option value="">{tr("Toutes", "All")}</option>
+                  {invitationFilterOptions.organizations.map((option) => (
+                    <option key={option.key} value={option.key}>{`${option.label} (${option.count})`}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={`vip-filter${invitationFilters.category ? " is-set" : ""}`}>
+                <span>{tr("Catégorie", "Category")}</span>
+                <select
+                  value={invitationFilters.category}
+                  onChange={(event) => setInvitationFilters((current) => ({ ...current, category: event.target.value }))}
+                >
+                  <option value="">{tr("Toutes", "All")}</option>
+                  {invitationFilterOptions.categories.map((option) => (
+                    <option key={option.key} value={option.key}>{`${option.label} (${option.count})`}</option>
+                  ))}
+                </select>
+              </label>
+              <label className={`vip-filter${invitationFilters.invited ? " is-set" : ""}`}>
+                <span>{tr(`Invité en ${activeEditionId}`, `Invited in ${activeEditionId}`)}</span>
+                <select
+                  value={invitationFilters.invited}
+                  onChange={(event) => setInvitationFilters((current) => ({ ...current, invited: event.target.value }))}
+                >
+                  <option value="">{tr("Tous", "All")}</option>
+                  <option value="oui">{t("vipYes")}</option>
+                  <option value="non">{t("vipNo")}</option>
+                </select>
+              </label>
+              <label className={`vip-filter${invitationFilters.match ? " is-set" : ""}`}>
+                <span>{tr("Inscription", "Registration")}</span>
+                <select
+                  value={invitationFilters.match}
+                  onChange={(event) => setInvitationFilters((current) => ({ ...current, match: event.target.value }))}
+                >
+                  <option value="">{tr("Toutes", "All")}</option>
+                  <option value="inscrit">{tr("Inscrit", "Registered")}</option>
+                  <option value="a_rapprocher">{tr("Pas encore inscrit", "Not registered yet")}</option>
+                </select>
+              </label>
+              <label className={`vip-filter${invitationFilters.language ? " is-set" : ""}`}>
+                <span>{tr("Langue", "Language")}</span>
+                <select
+                  value={invitationFilters.language}
+                  onChange={(event) => setInvitationFilters((current) => ({ ...current, language: event.target.value }))}
+                >
+                  <option value="">{tr("Toutes", "All")}</option>
+                  <option value="fr">FR</option>
+                  <option value="en">EN</option>
+                </select>
+              </label>
+              <label className={`vip-filter${invitationArchiveFilter !== "actifs" ? " is-set" : ""}`}>
+                <span>{tr("Fiches", "Records")}</span>
+                <select value={invitationArchiveFilter} onChange={(event) => setInvitationArchiveFilter(event.target.value)}>
+                  <option value="actifs">{t("vipFilterActive")}</option>
+                  <option value="archives">{t("vipFilterArchived")}</option>
+                  <option value="tous">{t("vipFilterAll")}</option>
+                </select>
+              </label>
+              {activeInvitationFilterCount || invitationArchiveFilter !== "actifs" ? (
+                <button className="vip-filter-reset" type="button" onClick={resetInvitationFilters}>
+                  {tr("Effacer les filtres", "Clear filters")}
+                </button>
+              ) : null}
             </div>
             <div className="vip-admin-bulkbar">
               <label className="vip-admin-checkbox">
@@ -1350,6 +1722,18 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               <button className="button button--secondary" type="button" onClick={handleClearInvitationSelection}>
                 {t("vipClearSelection")}
               </button>
+              <select
+                className="vip-bulk-civility"
+                aria-label={tr("Civilité pour la sélection", "Title for the selection")}
+                disabled={!selectedInvitationIds.size}
+                value=""
+                onChange={(event) => handleBulkCivility(event.target.value)}
+              >
+                <option value="">{tr("Civilité de la sélection…", "Title for selection…")}</option>
+                <option value="M">Monsieur</option>
+                <option value="Mme">Madame</option>
+                <option value="none">{tr("Sans civilité", "No title")}</option>
+              </select>
               <button className="button button--primary" type="button" onClick={handleSendSelectedInvitations}>
                 {t("vipSendToSelected")}
               </button>
@@ -1358,11 +1742,35 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               <table className="data-table data-table--vip data-table--vip-invitations">
                 <thead>
                   <tr>
-                    <th className="vip-table-checkbox-col">{t("vipColSel")}</th>
-                    <th>{t("vipColGuest")}</th>
-                    <th>{t("vipColContact")}</th>
-                    <th>{t("vipColStatus")}</th>
-                    <th>{t("vipColMatching")}</th>
+                    {[
+                      { key: "sent", label: t("vipColSel"), className: "vip-table-checkbox-col", tip: tr("Trier : invitations envoyées (✓) / pas encore (✕)", "Sort: invitations sent (✓) / not yet (✕)") },
+                      { key: "name", label: t("vipColGuest") },
+                      { key: "civility", label: tr("Civilité", "Title"), className: "vip-civility-col", tip: tr("M. / Mme / — (sans) : un clic sur le bouton change. Trier met les « ? » en premier.", "Mr / Ms / — (none): click the button to change. Sorting puts \"?\" first.") },
+                      { key: "email", label: t("vipColContact") },
+                      { key: "invited", label: tr(`Invité en ${activeEditionId} ?`, `Invited in ${activeEditionId}?`) },
+                      { key: "matching", label: tr("Inscrit ?", "Registered?"), tip: tr("✓ = l'invité a confirmé sa venue (formulaire, portail ou équipe)", "✓ = the guest confirmed (form, portal or team)") },
+                    ].map((column) => {
+                      const active = invitationSort.key === column.key;
+                      return (
+                        <th
+                          key={column.key}
+                          className={column.className}
+                          aria-sort={active ? (invitationSort.direction > 0 ? "ascending" : "descending") : "none"}
+                        >
+                          <button
+                            className={`vip-sort${active ? " is-active" : ""}`}
+                            type="button"
+                            title={column.tip || tr("Trier", "Sort")}
+                            onClick={() => toggleInvitationSort(column.key)}
+                          >
+                            {column.label}
+                            <span className="vip-sort__arrow" aria-hidden="true">
+                              {active ? (invitationSort.direction > 0 ? "↑" : "↓") : "↕"}
+                            </span>
+                          </button>
+                        </th>
+                      );
+                    })}
                     <th>{t("vipColActions")}</th>
                   </tr>
                 </thead>
@@ -1378,25 +1786,56 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                               onChange={() => toggleInvitationSelection(invitation.id)}
                             />
                           </label>
+                          {invitation.invitationMailStatus === "sent" ? (
+                            <span className="vip-mail-flag vip-mail-flag--sent" data-tip={formatSentTip(invitation.invitationSentAt, tr)} aria-label={formatSentTip(invitation.invitationSentAt, tr)}>✓</span>
+                          ) : (
+                            <span className="vip-mail-flag" data-tip={tr("Invitation pas encore envoyée", "Invitation not sent yet")} aria-label={tr("Invitation pas encore envoyée", "Invitation not sent yet")}>✕</span>
+                          )}
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <strong>{buildVipFullName(invitation) || "—"}</strong>
-                            <span>{invitation.organization || "—"}</span>
+                            <button
+                              className={`vip-name-edit${buildVipFullName(invitation) ? "" : " is-missing"}`}
+                              type="button"
+                              title={tr("Cliquer pour modifier", "Click to edit")}
+                              onClick={() => startEditingInvitation(invitation)}
+                            >
+                              {buildVipFullName(invitation) || tr("Sans nom", "No name")}
+                            </button>
                             <span className="vip-table-muted">
-                              {invitation.category || "—"} · {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
+                              {invitation.organization ? (
+                                <span className="vip-table-org">{invitation.organization} · </span>
+                              ) : null}
+                              {invitation.category ? `${invitation.category} · ` : ""}
+                              {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
                             </span>
                           </div>
                         </td>
+                        <td className="vip-civility-col">
+                          {(() => {
+                            const current = VIP_CIVILITY_BUTTON[invitation.civility] ? invitation.civility || "" : "";
+                            const greeting = buildVipGreeting({ ...invitation, greetingLabel: invitation.mailGreetingLabel, language: invitation.invitationMailLanguage });
+                            return (
+                              <button
+                                type="button"
+                                className={`vip-civility-btn vip-civility-btn--${current || "unset"}`}
+                                title={`${tr("Dans le mail", "In the e-mail")} : « ${greeting} »
+${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms → none)")}`}
+                                onClick={() => handleInvitationCivility(invitation, VIP_CIVILITY_CYCLE[current])}
+                              >
+                                {VIP_CIVILITY_BUTTON[current]}
+                              </button>
+                            );
+                          })()}
+                        </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <span>{invitation.email || "—"}</span>
+                            <span title={invitation.email || ""}>{invitation.email || "—"}</span>
                           </div>
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <label className="vip-table-inline-select">
-                              <span className="vip-table-label">{t("vipThisYear")}</span>
+                            <label className="vip-table-inline-select" title={t("vipThisYear")}>
                               <select
                                 value={invitation.invitedThisEdition || "non"}
                                 onChange={(event) =>
@@ -1410,36 +1849,81 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                                 <option value="non">{t("vipNo")}</option>
                               </select>
                             </label>
-                            <span className="vip-table-muted">{invitation.archived ? t("vipArchived") : t("vipActive")}</span>
-                            <span className="vip-table-muted">{formatMailStatus(invitation.invitationMailStatus, t)}</span>
+                            {invitation.archived ? <span className="vip-table-muted">{t("vipArchived")}</span> : null}
                           </div>
                         </td>
                         <td>
-                          <span>
-                            {invitation.matchedRegistration
-                              ? formatRegistrationSource(invitation.matchedRegistration.sourceType, t)
-                              : t("vipToMatch")}
-                          </span>
+                          {invitation.matchedRegistration ? (
+                            <span
+                              className="vip-registered is-yes"
+                              title={tr(
+                                `Inscrit via : ${formatRegistrationSource(invitation.matchedRegistration.sourceType, t)}`,
+                                `Registered via: ${formatRegistrationSource(invitation.matchedRegistration.sourceType, t)}`,
+                              )}
+                            >
+                              ✓ {tr("Inscrit", "Registered")}
+                            </span>
+                          ) : (
+                            <span className="vip-registered" title={tr("Pas encore inscrit", "Not registered yet")}>—</span>
+                          )}
                         </td>
                         <td>
-                          <div className="vip-admin-actions vip-admin-actions--compact">
-                            <button className="button button--secondary" type="button" onClick={() => startEditingInvitation(invitation)}>
+                          <div className="vip-row-actions">
+                            <button
+                              className="vip-row-btn"
+                              type="button"
+                              disabled={!String(invitation.email || "").trim()}
+                              title={tr("Voir l'invitation avant de l'envoyer", "See the invitation before sending it")}
+                              onClick={() => openInvitationPreview([invitation])}
+                            >
+                              {tr("Aperçu", "Preview")}
+                            </button>
+                            <button
+                              className={`vip-row-btn vip-row-btn--more${openRowMenuId === invitation.id ? " is-open" : ""}`}
+                              type="button"
+                              aria-label={tr("Plus d'actions", "More actions")}
+                              aria-expanded={openRowMenuId === invitation.id}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setOpenRowMenuId((current) => (current === invitation.id ? "" : invitation.id));
+                              }}
+                            >
+                              ⋯
+                            </button>
+                            {openRowMenuId === invitation.id ? (
+                              <div className="vip-row-menu" role="menu">
+                            <button role="menuitem" type="button" onClick={() => startEditingInvitation(invitation)}>
                               {t("vipEdit")}
                             </button>
-                            <button className="button button--secondary" type="button" onClick={() => handleForceRegistration(invitation)}>
+                            <button
+                              role="menuitem"
+                              type="button"
+                              disabled={Boolean(invitation.matchedRegistration)}
+                              title={
+                                invitation.matchedRegistration
+                                  ? tr("Déjà dans Inscrits", "Already in Registered")
+                                  : tr(
+                                      "Ajoute l'invité dans Inscrits sans qu'il remplisse le formulaire VIP (ex. confirmation reçue par téléphone ou e-mail)",
+                                      "Adds the guest to Registered without them filling in the VIP form (e.g. confirmed by phone or e-mail)",
+                                    )
+                              }
+                              onClick={() => handleForceRegistration(invitation)}
+                            >
                               {t("vipForce")}
                             </button>
-                            <button className="button button--secondary" type="button" onClick={() => handleToggleArchiveInvitation(invitation)}>
+                            <button role="menuitem" type="button" onClick={() => handleToggleArchiveInvitation(invitation)}>
                               {invitation.archived ? t("vipReactivate") : t("vipArchive")}
                             </button>
+                              </div>
+                            ) : null}
                           </div>
                         </td>
                       </tr>
                       {editingInvitationId === invitation.id ? (
                         <tr className="vip-inline-editor-row">
-                          <td colSpan="6">
+                          <td colSpan="7">
                             <form className="vip-inline-editor" onSubmit={handleEditingInvitationSubmit}>
-                              <input name="firstName" required placeholder={t("vipFieldFirstName")} value={editingInvitationForm.firstName} onChange={handleEditingInvitationChange} />
+                              <input autoFocus name="firstName" required placeholder={t("vipFieldFirstName")} value={editingInvitationForm.firstName} onChange={handleEditingInvitationChange} />
                               <input name="lastName" required placeholder={t("vipFieldLastName")} value={editingInvitationForm.lastName} onChange={handleEditingInvitationChange} />
                               <input name="email" type="email" placeholder={t("vipFieldEmail")} value={editingInvitationForm.email} onChange={handleEditingInvitationChange} />
                               <input
@@ -1463,6 +1947,18 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                               >
                                 <option value="fr">{t("vipLangFrench")}</option>
                                 <option value="en">{t("vipLangEnglish")}</option>
+                              </select>
+                              <select
+                                name="civility"
+                                aria-label={tr("Civilité", "Title")}
+                                title={tr("Civilité dans le mail : « Bonjour Monsieur Goergen »", "Title in the e-mail: \"Dear Mr Goergen\"")}
+                                value={editingInvitationForm.civility || ""}
+                                onChange={handleEditingInvitationChange}
+                              >
+                                <option value="">{tr("Civilité…", "Title…")}</option>
+                                <option value="M">Monsieur</option>
+                                <option value="Mme">Madame</option>
+                                <option value="none">{tr("Sans civilité", "No title")}</option>
                               </select>
                               <input
                                 name="mailGreetingLabel"
@@ -1495,7 +1991,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                   ))}
                   {filteredInvitationRows.length === 0 ? (
                     <tr>
-                      <td colSpan="6">{t("vipNoInvitations")}</td>
+                      <td colSpan="7">{t("vipNoInvitations")}</td>
                     </tr>
                   ) : null}
                 </tbody>
@@ -1574,123 +2070,195 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               </div>
             }
           >
-            <div className="vip-admin-filters">
+            <div className="vip-filterbar">
               <input
+                className="vip-filterbar__search"
                 type="search"
                 placeholder={t("vipSearchPlaceholder")}
                 value={registrationSearch}
                 onChange={(event) => setRegistrationSearch(event.target.value)}
               />
-              <select value={registrationSourceFilter} onChange={(event) => setRegistrationSourceFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllSources")}</option>
-                <option value="public_form">{t("vipSourcePublicForm")}</option>
-                <option value="partner_portal">{t("vipSourcePartnerPortal")}</option>
-                <option value="forced_from_invitation">{t("vipSourceForced")}</option>
-                <option value="admin_manual">{t("vipSourceAdminManual")}</option>
-              </select>
-              <select value={registrationBadgeFilter} onChange={(event) => setRegistrationBadgeFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllAccreditations")}</option>
-                <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
-                <option value="en_file">{t("vipBadgeQueued")}</option>
-                <option value="imprime">{t("vipBadgePrinted")}</option>
-              </select>
-              <select value={registrationTourFilter} onChange={(event) => setRegistrationTourFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllTours")}</option>
-                {VIP_TOUR_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {tourShortLabel(option.value)}
-                  </option>
+              <div className="vip-filterbar__chips" role="group" aria-label={t("vipColVipTour")}>
+                {["tous", ...VIP_TOUR_OPTIONS.map((option) => option.value)].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`vip-chip${registrationTourFilter === value ? " is-active" : ""}`}
+                    onClick={() => setRegistrationTourFilter(value)}
+                  >
+                    {value === "tous" ? tr("Tous", "All") : `${REGISTRATION_TOUR_ICON[value]} ${registrationTourName(value)}`}
+                    <span className="vip-chip__count">
+                      {value === "tous" ? registrationRows.length : registrationRows.filter((row) => registrationTourKey(row) === value).length}
+                    </span>
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
-            <div className="vip-admin-tour-chips">
-              {VIP_TOUR_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={`vip-admin-tour-chip${registrationTourFilter === option.value ? " is-active" : ""}`}
-                  title={getVipTourChoiceLabel(option.value)}
-                  onClick={() => setRegistrationTourFilter(registrationTourFilter === option.value ? "tous" : option.value)}
-                >
-                  {tourShortLabel(option.value)}
-                  <strong>{registrationRows.filter((row) => (row.vipTourChoice || "none") === option.value).length}</strong>
-                </button>
-              ))}
+            <div className="vip-filterbar vip-filterbar--selects">
+              <label className={`vip-filter${registrationSourceFilter !== "tous" ? " is-set" : ""}`}>
+                <span>{tr("Provenance", "Source")}</span>
+                <select value={registrationSourceFilter} onChange={(event) => setRegistrationSourceFilter(event.target.value)}>
+                  <option value="tous">{t("vipFilterAllSources")}</option>
+                  <option value="public_form">{t("vipSourcePublicForm")}</option>
+                  <option value="partner_portal">{t("vipSourcePartnerPortal")}</option>
+                  <option value="forced_from_invitation">{t("vipSourceForced")}</option>
+                  <option value="admin_manual">{t("vipSourceAdminManual")}</option>
+                </select>
+              </label>
+              <label className={`vip-filter${registrationBadgeFilter !== "tous" ? " is-set" : ""}`}>
+                <span>{t("vipColAccreditation")}</span>
+                <select value={registrationBadgeFilter} onChange={(event) => setRegistrationBadgeFilter(event.target.value)}>
+                  <option value="tous">{t("vipFilterAllAccreditations")}</option>
+                  <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
+                  <option value="en_file">{t("vipBadgeQueued")}</option>
+                  <option value="imprime">{t("vipBadgePrinted")}</option>
+                </select>
+              </label>
+              <div className="vip-filter">
+                <span>{tr("Trier", "Sort")}</span>
+                <div className="vip-filterbar__chips" role="group" aria-label={tr("Trier", "Sort")}>
+                  {[
+                    ["tour", tr("Par tour", "By tour")],
+                    ["name", tr("A → Z", "A → Z")],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`vip-chip${registrationSort.key === key && registrationSort.dir === "asc" ? " is-active" : ""}`}
+                      onClick={() => setRegistrationSort({ key, dir: "asc" })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <span className="vip-reg-total">
+                {tr(
+                  `${filteredRegistrationRows.length} inscription(s) · ${filteredRegistrationRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} personne(s)`,
+                  `${filteredRegistrationRows.length} registration(s) · ${filteredRegistrationRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} people`,
+                )}
+              </span>
             </div>
             <div className="table-wrap">
-              <table className="data-table data-table--vip">
+              <table className="data-table vip-reg-table">
                 <thead>
                   <tr>
-                    <th>{t("vipColRegistrant")}</th>
-                    <th>{t("vipColSourceMatching")}</th>
-                    <th>{t("vipColVipTour")}</th>
-                    <th>{t("vipColAccreditation")}</th>
-                    <th>{t("vipColPickup")}</th>
+                    {[
+                      ["name", tr("Inscrit", "Registrant")],
+                      ["people", tr("Pers.", "Ppl")],
+                      ["source", tr("Provenance", "Source")],
+                      ["tour", t("vipColVipTour")],
+                      ["badge", tr("Badge · retrait", "Badge · pickup")],
+                    ].map(([key, label]) => (
+                      <th key={key} className={`vip-reg-col-${key}`}>
+                        <button type="button" className="vip-sort" onClick={() => toggleRegistrationSort(key)}>
+                          {label}
+                          <span aria-hidden="true">
+                            {registrationSort.key === key ? (registrationSort.dir === "asc" ? "↑" : "↓") : "↕"}
+                          </span>
+                        </button>
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredRegistrationRows.map((registration) => (
-                    <tr key={`${registration.sourceCollection}-${registration.id}`}>
-                      <td>
-                        <div className="table-stack table-stack--tight">
-                          <strong>{buildVipFullName(registration) || "—"}</strong>
-                          <span title={registration.email || ""}>{registration.email || "—"}</span>
-                          <span className="vip-table-muted">{registration.organization || "—"}</span>
-                        </div>
-                      </td>
-                      <td>
-                        <div className="table-stack table-stack--tight">
-                          <span>{formatRegistrationSource(registration.sourceType, t)}</span>
-                          <span className="vip-table-muted">
-                            {registration.matchedInvitation
-                              ? `${buildVipFullName(registration.matchedInvitation)} (${registration.matchedInvitation.category || "VIP"})`
-                              : t("vipNoMatch")}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        {/* Tour modifiable ici, quelle que soit la source de l'inscription. */}
-                        <select
-                          aria-label={t("vipColVipTour")}
-                          title={getVipTourChoiceLabel(registration.vipTourChoice || "none")}
-                          value={registration.vipTourChoice || "none"}
-                          onChange={(event) =>
-                            handleRegistrationFieldUpdate(registration, { vipTourChoice: event.target.value })
-                          }
-                        >
-                          {VIP_TOUR_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>{tourShortLabel(option.value)}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <select
-                          aria-label={t("vipColAccreditation")}
-                          value={registration.badgePrintStatus || "non_imprime"}
-                          onChange={(event) =>
-                            handleRegistrationFieldUpdate(registration, { badgePrintStatus: event.target.value })
-                          }
-                        >
-                          <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
-                          <option value="en_file">{t("vipBadgeQueued")}</option>
-                          <option value="imprime">{t("vipBadgePrinted")}</option>
-                        </select>
-                      </td>
-                      <td>
-                        <select
-                          value={registration.pickupPoint || "Accueil VIP"}
-                          onChange={(event) =>
-                            handleRegistrationFieldUpdate(registration, { pickupPoint: event.target.value })
-                          }
-                        >
-                          {VIP_PICKUP_POINT_OPTIONS.map((option) => (
-                            <option key={option} value={option}>{option}</option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredRegistrationRows.length === 0 ? (
+                  {sortedRegistrationRows.map((registration, index) => {
+                    const tourKey = registrationTourKey(registration);
+                    const previous = sortedRegistrationRows[index - 1];
+                    const showTourHeader = registrationSort.key === "tour" && (!previous || registrationTourKey(previous) !== tourKey);
+                    const groupRows = showTourHeader ? sortedRegistrationRows.filter((row) => registrationTourKey(row) === tourKey) : [];
+                    const badge = registration.badgePrintStatus || "non_imprime";
+                    const companionName = buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName });
+                    const sourceKind =
+                      registration.sourceType === "public_form" ? "public" : registration.sourceType === "partner_portal" ? "portal" : "team";
+                    return (
+                      <Fragment key={`${registration.sourceCollection}-${registration.portalId || ""}-${registration.id}`}>
+                        {showTourHeader ? (
+                          <tr className={`vip-reg-group vip-reg-group--${tourKey}`}>
+                            <td colSpan="5">
+                              <span aria-hidden="true">{REGISTRATION_TOUR_ICON[tourKey]}</span> {registrationTourName(tourKey)}
+                              {tourKey !== "none" ? <em> · 14h15</em> : null}
+                              <span className="vip-reg-group__count">
+                                {tr(
+                                  `${groupRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} pers.`,
+                                  `${groupRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} ppl`,
+                                )}
+                              </span>
+                            </td>
+                          </tr>
+                        ) : null}
+                        <tr>
+                          <td className="vip-reg-col-name">
+                            <strong className="vip-reg-name">{buildVipFullName(registration) || tr("Sans nom", "No name")}</strong>
+                            <span className="vip-reg-org">{registration.organization || "—"}</span>
+                            {registration.email ? <span className="vip-reg-mail" title={registration.email}>{registration.email}</span> : null}
+                            {companionName || registration.hasCompanion ? (
+                              <span className="vip-reg-extra">👥 {companionName || tr("accompagnant (nom à venir)", "companion (name to come)")}</span>
+                            ) : null}
+                            {getVipEntryChildren(registration).map((child, childIndex) => (
+                              <span className="vip-reg-extra" key={childIndex}>🧒 {formatVipChildLabel(child, language)}</span>
+                            ))}
+                          </td>
+                          <td className="vip-reg-col-people">{countVipEntryPlaces(registration)}</td>
+                          <td className="vip-reg-col-source">
+                            <span className={`vip-reg-source vip-reg-source--${sourceKind}`}>
+                              {sourceKind === "portal"
+                                ? partnerPortals.find((portal) => portal.id === registration.portalId)?.organizationName ||
+                                  formatRegistrationSource(registration.sourceType, t)
+                                : formatRegistrationSource(registration.sourceType, t)}
+                            </span>
+                            {sourceKind === "portal" ? <small className="vip-reg-sub">{tr("Portail partenaire", "Partner portal")}</small> : null}
+                            {registration.matchedInvitation ? (
+                              <small className="vip-reg-match is-ok" title={registration.matchedInvitation.category || ""}>
+                                ✓ {tr("Invitation trouvée", "Invitation found")}
+                              </small>
+                            ) : sourceKind === "portal" ? null : (
+                              <small className="vip-reg-match is-missing">{tr("Pas d'invitation liée", "No linked invitation")}</small>
+                            )}
+                          </td>
+                          <td className="vip-reg-col-tour">
+                            {/* Tour modifiable ici, quelle que soit la source de l'inscription. */}
+                            <select
+                              aria-label={t("vipColVipTour")}
+                              className={`vip-reg-pill vip-reg-pill--tour-${tourKey}`}
+                              title={getVipTourChoiceLabel(tourKey)}
+                              value={tourKey}
+                              onChange={(event) => handleRegistrationFieldUpdate(registration, { vipTourChoice: event.target.value })}
+                            >
+                              {VIP_TOUR_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {REGISTRATION_TOUR_ICON[option.value]} {registrationTourName(option.value)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="vip-reg-col-badge">
+                            <select
+                              aria-label={t("vipColAccreditation")}
+                              className={`vip-reg-pill vip-reg-pill--badge-${badge}`}
+                              value={badge}
+                              onChange={(event) => handleRegistrationFieldUpdate(registration, { badgePrintStatus: event.target.value })}
+                            >
+                              <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
+                              <option value="en_file">{t("vipBadgeQueued")}</option>
+                              <option value="imprime">{t("vipBadgePrinted")}</option>
+                            </select>
+                            <select
+                              aria-label={t("vipColPickup")}
+                              className="vip-reg-pill"
+                              value={registration.pickupPoint || "Accueil VIP"}
+                              onChange={(event) => handleRegistrationFieldUpdate(registration, { pickupPoint: event.target.value })}
+                            >
+                              {VIP_PICKUP_POINT_OPTIONS.map((option) => (
+                                <option key={option} value={option}>{option}</option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                  {sortedRegistrationRows.length === 0 ? (
                     <tr>
                       <td colSpan="5">{t("vipNoRegistrations")}</td>
                     </tr>
@@ -1700,6 +2268,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
             </div>
           </Panel>
         </>
+      ) : activeVipTab === "tours" ? (
+        <VipToursTab
+          activeEditionId={activeEditionId}
+          language={language}
+          partnerPortals={partnerPortals}
+          registrations={registrationRows}
+          onExport={handleExportToursExcel}
+          onTourChange={handleRegistrationFieldUpdate}
+        />
       ) : (
         <>
           {pendingPlaceRequests.length ? (
@@ -2016,6 +2593,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           </Panel>
         </>
       )}
+      {mailPreview ? (
+        <VipInvitationPreviewDialog
+          invitations={mailPreview.invitations}
+          buildMail={mailPreview.buildMail}
+          sending={mailSending}
+          onCancel={() => setMailPreview(null)}
+          onSend={handleConfirmSendInvitations}
+        />
+      ) : null}
     </div>
   );
 }
