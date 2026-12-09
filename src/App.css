@@ -12737,3 +12737,14 @@ body.mdp-body--full { overflow: hidden; }
 .vip-admin .vip-inline-editor input,
 .vip-admin .vip-inline-editor select { height: 32px; padding: 0 8px; border-radius: 6px; font-size: 0.85rem; }
 .vip-admin .vip-inline-editor__actions { grid-column: 1 / -1; }
+/* Formulaire /vip : bloc « Enfants » (2 au plus). */
+.vip-children__body { margin: 4px 0 0; color: #5d6b82; font-size: 0.92rem; }
+.vip-children__row { padding: 10px 0; border-top: 1px solid #e2e8f0; }
+.vip-children__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+.vip-children__head strong { font-size: 0.9rem; }
+.vip-children__remove { padding: 2px 6px; border: 0; background: none; color: #b42318; font: inherit; font-size: 0.85rem; cursor: pointer; }
+.vip-children__remove:hover { text-decoration: underline; }
+.vip-children__grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.vip-children__add { justify-self: start; margin-top: 4px; }
+@media (max-width: 640px) { .vip-children__grid { grid-template-columns: 1fr; } }
+.accreditation-child { display: block; color: #6b7f8d; font-size: 0.78rem; }

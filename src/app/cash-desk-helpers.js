@@ -75,8 +75,27 @@ function getVipCompanionLabel(record = {}) {
   return record.hasCompanion ? UNNAMED_COMPANION_LABEL.fr : "";
 }
 
+// Enfants inscrits via le formulaire /vip (2 au plus) : une entrée chacun.
+function getVipChildLabels(record = {}) {
+  if (!Array.isArray(record.children)) return [];
+  return record.children
+    .map((child) => {
+      const name = buildPersonName(child?.firstName, child?.lastName);
+      if (!name) return "";
+      const year = normalizeCashText(child?.birthYear);
+      return `${name} (enfant${year ? `, ${year}` : ""})`;
+    })
+    .filter(Boolean)
+    .slice(0, 2);
+}
+
 function getVipPlaces(record = {}) {
-  return getVipCompanionLabel(record) ? 2 : 1;
+  return (getVipCompanionLabel(record) ? 2 : 1) + getVipChildLabels(record).length;
+}
+
+function getVipCompanionList(record = {}) {
+  const companion = getVipCompanionLabel(record);
+  return [...(companion ? [companion] : []), ...getVipChildLabels(record)];
 }
 
 function getVipDedupKey(record = {}) {
@@ -87,7 +106,6 @@ function getVipDedupKey(record = {}) {
 }
 
 function mapVipRecordToDoorEntry(record, sourceType, sourceId, editionId) {
-  const companion = getVipCompanionLabel(record);
   return {
     key: buildCheckInKey(editionId, sourceType, sourceId),
     sourceType,
@@ -99,7 +117,7 @@ function mapVipRecordToDoorEntry(record, sourceType, sourceId, editionId) {
     listName: "VIP",
     fullName: buildPersonName(record.firstName, record.lastName),
     organization: normalizeCashText(record.organization),
-    companions: companion ? [companion] : [],
+    companions: getVipCompanionList(record),
     places: getVipPlaces(record),
     notes: normalizeCashText(record.notes),
   };
@@ -155,7 +173,6 @@ function buildDoorEntries({
   vipPortalEntries
     .filter((record) => record.placeType === "standard")
     .forEach((record) => {
-      const companion = getVipCompanionLabel(record);
       entries.push({
         key: buildCheckInKey(editionId, "vip_portal", `${record.portalId || "portail"}-${record.id}`),
         sourceType: "vip_portal",
@@ -167,7 +184,7 @@ function buildDoorEntries({
         listName: "Partenaires — places normales",
         fullName: buildPersonName(record.firstName, record.lastName),
         organization: normalizeCashText(record.organization),
-        companions: companion ? [companion] : [],
+        companions: getVipCompanionList(record),
         places: getVipPlaces(record),
         notes: normalizeCashText(record.notes),
       });
@@ -254,7 +271,9 @@ function localizeDoorEntry(entry, language) {
     ...entry,
     listName: automaticName ? automaticName.en : entry.listName,
     notes: entry.notesEn || entry.notes,
-    companions: (entry.companions || []).map((name) => (name === UNNAMED_COMPANION_LABEL.fr ? UNNAMED_COMPANION_LABEL.en : name)),
+    companions: (entry.companions || []).map((name) =>
+      name === UNNAMED_COMPANION_LABEL.fr ? UNNAMED_COMPANION_LABEL.en : name.replace("(enfant", "(child"),
+    ),
   };
 }
 

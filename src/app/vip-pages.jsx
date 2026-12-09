@@ -24,6 +24,8 @@ import { getBusinessRaceCopy } from "./business-race-copy";
 import { RUNNER_VIP_SOURCE, buildWinnerCardPatches, canPresentWinnerCard, getWinnerCardPresenter, isBusinessRacePortal } from "./business-race-helpers";
 import {
   VIP_TOUR_OPTIONS,
+  VIP_MAX_CHILDREN,
+  createEmptyVipChild,
   buildVipFullName,
   buildVipRegistrationPayload,
   computeVipPortalPlaces,
@@ -227,7 +229,114 @@ const VIP_COPY = {
   },
 };
 
-function VipFormFields({ formData, onChange, organizationLocked = false }) {
+// Enfants : chacun a besoin d'une entrée, 2 au plus par inscription.
+const VIP_CHILD_COPY = {
+  fr: {
+    eyebrow: "Enfants",
+    title: "Vous venez avec des enfants ?",
+    body: `Les enfants ont également besoin d'une entrée. Ajoutez-les ici (${VIP_MAX_CHILDREN} au maximum).`,
+    add: "+ Enfant",
+    remove: "Retirer",
+    child: "Enfant",
+    firstName: "Prénom",
+    lastName: "Nom",
+    birthYear: "Année de naissance",
+    optional: "facultatif",
+    max: `Maximum ${VIP_MAX_CHILDREN} enfants par inscription.`,
+  },
+  en: {
+    eyebrow: "Children",
+    title: "Coming with children?",
+    body: `Children also need an entry. Please add them here (${VIP_MAX_CHILDREN} at most).`,
+    add: "+ Child",
+    remove: "Remove",
+    child: "Child",
+    firstName: "First name",
+    lastName: "Last name",
+    birthYear: "Year of birth",
+    optional: "optional",
+    max: `Maximum ${VIP_MAX_CHILDREN} children per registration.`,
+  },
+  de: {
+    eyebrow: "Kinder",
+    title: "Kommen Sie mit Kindern?",
+    body: `Auch Kinder benötigen einen Eintritt. Bitte fügen Sie sie hier hinzu (höchstens ${VIP_MAX_CHILDREN}).`,
+    add: "+ Kind",
+    remove: "Entfernen",
+    child: "Kind",
+    firstName: "Vorname",
+    lastName: "Name",
+    birthYear: "Geburtsjahr",
+    optional: "optional",
+    max: `Höchstens ${VIP_MAX_CHILDREN} Kinder pro Anmeldung.`,
+  },
+};
+
+function VipChildrenFields({ childList, onChildrenChange }) {
+  const { language } = useLanguage();
+  const copy = VIP_CHILD_COPY[language] || VIP_CHILD_COPY.en;
+  const currentYear = new Date().getFullYear();
+
+  function updateChild(index, field, value) {
+    onChildrenChange(childList.map((child, childIndex) => (childIndex === index ? { ...child, [field]: value } : child)));
+  }
+
+  return (
+    <section className="form-section-card vip-children">
+      <div className="form-section-head">
+        <p className="eyebrow">{copy.eyebrow}</p>
+        <h3>{copy.title}</h3>
+        <p className="vip-children__body">{copy.body}</p>
+      </div>
+      {childList.map((child, index) => (
+        <div className="vip-children__row" key={index}>
+          <div className="vip-children__head">
+            <strong>{`${copy.child} ${index + 1}`}</strong>
+            <button
+              className="vip-children__remove"
+              type="button"
+              onClick={() => onChildrenChange(childList.filter((_, childIndex) => childIndex !== index))}
+            >
+              {copy.remove}
+            </button>
+          </div>
+          <div className="field-grid vip-children__grid">
+            <AuthFormField label={copy.lastName} required>
+              <input required value={child.lastName} onChange={(event) => updateChild(index, "lastName", event.target.value)} />
+            </AuthFormField>
+            <AuthFormField label={copy.firstName} required>
+              <input required value={child.firstName} onChange={(event) => updateChild(index, "firstName", event.target.value)} />
+            </AuthFormField>
+            <AuthFormField label={`${copy.birthYear} (${copy.optional})`}>
+              <input
+                inputMode="numeric"
+                max={currentYear}
+                min={currentYear - 18}
+                placeholder={String(currentYear - 8)}
+                type="number"
+                value={child.birthYear}
+                onChange={(event) => updateChild(index, "birthYear", event.target.value)}
+              />
+            </AuthFormField>
+          </div>
+        </div>
+      ))}
+      {childList.length < VIP_MAX_CHILDREN ? (
+        <button
+          className="button button--secondary vip-children__add"
+          type="button"
+          onClick={() => onChildrenChange([...childList, createEmptyVipChild()])}
+        >
+          {copy.add}
+        </button>
+      ) : (
+        <p className="panel-note">{copy.max}</p>
+      )}
+    </section>
+  );
+}
+
+function VipFormFields({ formData, onChange, onChildrenChange, organizationLocked = false }) {
   const { language } = useLanguage();
   const copy = VIP_COPY[language] || VIP_COPY.en;
 
@@ -346,6 +455,9 @@ function VipFormFields({ formData, onChange, organizationLocked = false }) {
           <input name="guestEmail" type="email" value={formData.guestEmail} onChange={onChange} />
         </AuthFormField>
       </section>
+      {onChildrenChange ? (
+        <VipChildrenFields childList={formData.children || []} onChildrenChange={onChildrenChange} />
+      ) : null}
       <AuthFormField
         label={language === "fr" ? "Remarques utiles" : language === "de" ? "Nützliche Hinweise" : "Useful notes"}
       >
@@ -468,7 +580,11 @@ function VipAccessPage({ loadMailQueueModule }) {
             <h2>{copy.formTitle}</h2>
             <p>{copy.formSubtitle}</p>
           </div>
-        <VipFormFields formData={formData} onChange={handleChange} />
+        <VipFormFields
+          formData={formData}
+          onChange={handleChange}
+          onChildrenChange={(children) => setFormData((current) => ({ ...current, children }))}
+        />
         {error ? <p className="form-error">{error}</p> : null}
         {successMessage ? <p className="panel-note panel-note--success">{successMessage}</p> : null}
         <p className="panel-note">{getVipRgpdDisclaimer(language)}</p>

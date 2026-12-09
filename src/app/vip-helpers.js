@@ -39,9 +39,42 @@ function createEmptyVipFormData(overrides = {}) {
     guestFirstName: "",
     guestLastName: "",
     guestEmail: "",
+    children: [],
     notes: "",
     ...overrides,
   };
+}
+
+// Enfants d'une inscription VIP (formulaire /vip) : 2 au plus, chacun a
+// besoin d'une entrée (Margot, 09/12/2026). Prénom et nom séparés, année de
+// naissance facultative.
+const VIP_MAX_CHILDREN = 2;
+
+function createEmptyVipChild() {
+  return { firstName: "", lastName: "", birthYear: "" };
+}
+
+function normalizeVipChildren(children) {
+  if (!Array.isArray(children)) return [];
+  return children
+    .map((child) => ({
+      firstName: normalizeVipText(child?.firstName),
+      lastName: normalizeVipText(child?.lastName),
+      birthYear: normalizeVipText(child?.birthYear).replace(/\D/g, "").slice(0, 4),
+    }))
+    .filter((child) => child.firstName || child.lastName)
+    .slice(0, VIP_MAX_CHILDREN);
+}
+
+function getVipEntryChildren(entry = {}) {
+  return normalizeVipChildren(entry.children);
+}
+
+// « Léa Schmit (enfant, 2016) » / « Léa Schmit (child, 2016) ».
+function formatVipChildLabel(child = {}, language = "fr") {
+  const name = buildVipFullName(child);
+  const word = language === "en" ? "child" : language === "de" ? "Kind" : "enfant";
+  return `${name} (${word}${child.birthYear ? `, ${child.birthYear}` : ""})`;
 }
 
 function normalizeVipText(value) {
@@ -122,6 +155,7 @@ function buildVipRegistrationPayload(formData = {}, overrides = {}) {
     guestEmail: normalizeVipText(formData.guestEmail).toLowerCase(),
     // Accompagnant annoncé, même sans nom (« + 1 »).
     hasCompanion: Boolean(formData.hasCompanion) || Boolean(normalizeVipText(formData.guestFirstName) || normalizeVipText(formData.guestLastName)),
+    children: normalizeVipChildren(formData.children),
     notes: normalizeVipText(formData.notes),
     ...overrides,
   };
@@ -280,9 +314,9 @@ function vipEntryHasCompanion(entry = {}) {
   return Boolean(entry.hasCompanion) || Boolean(buildVipFullName({ firstName: entry.guestFirstName, lastName: entry.guestLastName }));
 }
 
-// Nombre de personnes d'une fiche : 1, 2 avec un accompagnant.
+// Nombre de personnes d'une fiche : 1, + 1 avec un accompagnant, + 1 par enfant.
 function countVipEntryPlaces(entry = {}) {
-  return 1 + (vipEntryHasCompanion(entry) ? 1 : 0);
+  return 1 + (vipEntryHasCompanion(entry) ? 1 : 0) + getVipEntryChildren(entry).length;
 }
 
 // Accompagnants autorisés sur un portail (1 par invité) ; oui par défaut.
@@ -426,6 +460,11 @@ export {
   computeVipPortalPlaces,
   computeVipMissingPlaces,
   countVipEntryPlaces,
+  VIP_MAX_CHILDREN,
+  createEmptyVipChild,
+  normalizeVipChildren,
+  getVipEntryChildren,
+  formatVipChildLabel,
   countVipEntryQuotaPlaces,
   getVipPortalCompanionMode,
   vipCompanionModeFields,

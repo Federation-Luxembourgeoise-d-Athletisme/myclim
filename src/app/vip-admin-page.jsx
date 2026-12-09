@@ -41,6 +41,8 @@ import {
   findMatchingVipRegistration,
   getVipTourChoiceLabel,
   normalizeVipComparableValue,
+  getVipEntryChildren,
+  formatVipChildLabel,
 } from "./vip-helpers";
 import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
@@ -234,7 +236,7 @@ function canOpenVipPartnerPortalLocally() {
 }
 
 function VipAdminPage({ Panel, loadMailQueueModule }) {
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const tr = useTr();
   const { activeEditionId, activeEditionLabel, loading: editionLoading } = useActiveEdition(true);
   const [activeVipTab, setActiveVipTab] = useState("invitations");
@@ -984,6 +986,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         { header: "Badge", key: "badgePrintStatus", width: 16 },
         { header: "Source", key: "sourceType", width: 18 },
         { header: "Invité(e) +1", key: "guestName", width: 20 },
+        { header: "Enfants", key: "children", width: 30 },
         { header: "Notes", key: "notes", width: 30 },
       ];
       sheet.getRow(1).font = { bold: true };
@@ -1003,6 +1006,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           guestName:
             buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName }) ||
             (registration.hasCompanion ? "+1" : ""),
+          children: getVipEntryChildren(registration).map((child) => formatVipChildLabel(child)).join(", "),
           notes: registration.matchedInvitation?.notes || registration.notes || "",
         });
       });
@@ -1753,6 +1757,14 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                           <strong>{buildVipFullName(registration) || "—"}</strong>
                           <span title={registration.email || ""}>{registration.email || "—"}</span>
                           <span className="vip-table-muted">{registration.organization || "—"}</span>
+                          {buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName }) || registration.hasCompanion ? (
+                            <span className="vip-table-muted">
+                              + {buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName }) || tr("accompagnant", "companion")}
+                            </span>
+                          ) : null}
+                          {getVipEntryChildren(registration).map((child, index) => (
+                            <span className="vip-table-muted" key={index}>+ {formatVipChildLabel(child, language)}</span>
+                          ))}
                         </div>
                       </td>
                       <td>

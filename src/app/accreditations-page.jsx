@@ -3405,6 +3405,12 @@ function AccreditationsPage(props) {
                       <td>{registration.organization || "—"}</td>
                       <td>
                         {`${registration.guestFirstName || ""} ${registration.guestLastName || ""}`.trim() || (registration.hasCompanion ? "+1" : "—")}
+                        {(Array.isArray(registration.children) ? registration.children : [])
+                          .map((child) => `${child?.firstName || ""} ${child?.lastName || ""}`.trim())
+                          .filter(Boolean)
+                          .map((name) => (
+                            <small className="accreditation-child" key={name}>+ {name} ({tr("enfant", "child")})</small>
+                          ))}
                       </td>
                       <td>
                         <button

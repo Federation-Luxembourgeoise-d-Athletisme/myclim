@@ -67,6 +67,13 @@ function buildVipBadgeItems(registrations = []) {
         isGuest: true,
       });
     }
+    // Enfants inscrits (formulaire /vip) : un badge nominatif chacun.
+    (Array.isArray(registration.children) ? registration.children : []).slice(0, 2).forEach((child) => {
+      const firstName = String(child?.firstName || "").trim();
+      const lastName = String(child?.lastName || "").trim();
+      if (!firstName && !lastName) return;
+      items.push({ registrationId: registration.id, company, firstName, lastName, isGuest: true });
+    });
     return items;
   });
 }

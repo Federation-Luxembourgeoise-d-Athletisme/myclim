@@ -1143,7 +1143,7 @@ Website: https://www.cmcm-luxembourg-indoor-meeting.lu
 Please confirm your attendance using the link below:
 ${vipUrl}
 
-This form also allows you to register a companion if needed.
+This form also allows you to register a companion and up to 2 children if needed: children also need an entry.
 
 We look forward to welcoming you,
 The CMCM Luxembourg Indoor Meeting team`
@@ -1163,7 +1163,7 @@ Site internet : https://www.cmcm-luxembourg-indoor-meeting.lu
 Merci de bien vouloir confirmer votre présence via le lien ci-dessous :
 ${vipUrl}
 
-Ce formulaire permet également d'ajouter un accompagnant si nécessaire.
+Ce formulaire permet également d'ajouter un accompagnant et jusqu'à 2 enfants : les enfants ont aussi besoin d'une entrée.
 
 À bientôt,
 L'équipe CMCM Luxembourg Indoor Meeting`,
@@ -1196,7 +1196,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           </a>
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Please confirm your attendance through the VIP form below. You may also add a companion there if needed.
+          Please confirm your attendance through the VIP form below. You may also add a companion and up to 2 children there: children also need an entry.
         </p>
         <p style="margin:0 0 28px 0;">
           <a href="${vipUrl}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">
@@ -1229,7 +1229,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           </a>
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Merci de confirmer votre présence via le formulaire VIP ci-dessous. Vous pourrez également y ajouter un accompagnant si nécessaire.
+          Merci de confirmer votre présence via le formulaire VIP ci-dessous. Vous pourrez également y ajouter un accompagnant et jusqu'à 2 enfants : les enfants ont aussi besoin d'une entrée.
         </p>
          <p style="margin:0 0 28px 0;">
           <a href="${vipUrl}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">
