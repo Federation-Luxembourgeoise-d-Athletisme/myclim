@@ -4,7 +4,7 @@ import { db } from "../services/firebase";
 import { buildUserIdentitySet, getAssignedTeamNames } from "./common-helpers";
 import { useBudgetInvoiceConfiguration, useCertificateConfiguration, useTeamConfiguration } from "./config-hooks";
 import { getDocumentReferenceUrl, useDocumentsCollection } from "./documents-hooks";
-import { useActiveEdition } from "./edition";
+import { recordMatchesEdition, useActiveEdition } from "./edition";
 import { canUserUploadBudgetInvoice } from "./budget-invoice-config";
 import { formatInvoiceStatusLabel, getInvoiceDocumentUrl, InvoiceUploadForm } from "./invoice-management";
 import { buildParticipationCertificateMarkup, getRoundedParticipationHours, normalizePresenceRecord } from "./presence-helpers";
@@ -31,6 +31,7 @@ function MyAssignmentsPage(props) {
   const isVipTourGuide = assignedTeamNames.includes(VIP_TOUR_GUIDE_TEAM_NAME);
   const isAssignmentProvisional = !userProfile?.teamEmailSent;
   const [vipTourRegistrations, setVipTourRegistrations] = useState([]);
+  const { activeEditionId: guideEditionId } = useActiveEdition(isVipTourGuide);
 
   useEffect(() => {
     if (!isVipTourGuide) {
@@ -40,7 +41,13 @@ function MyAssignmentsPage(props) {
 
     const bySource = { public: [], partner: [], admin: [] };
     function recomputeVipTourRegistrations() {
-      setVipTourRegistrations([...bySource.public, ...bySource.partner, ...bySource.admin]);
+      // Édition en cours seulement (pas les inscrits des années passées), et
+      // pas les places normales des portails, qui ne font pas de visite.
+      setVipTourRegistrations(
+        [...bySource.public, ...bySource.partner, ...bySource.admin].filter(
+          (registration) => recordMatchesEdition(registration, guideEditionId) && registration.placeType !== "standard",
+        ),
+      );
     }
 
     const unsubscribePublic = onSnapshot(collection(db, "vipPublicRegistrations"), (snapshot) => {
@@ -63,7 +70,7 @@ function MyAssignmentsPage(props) {
       unsubscribePartner();
       unsubscribeAdmin();
     };
-  }, [isVipTourGuide]);
+  }, [guideEditionId, isVipTourGuide]);
   const myAssignments = useMemo(
     () =>
       teamAssignments.filter((member) =>
