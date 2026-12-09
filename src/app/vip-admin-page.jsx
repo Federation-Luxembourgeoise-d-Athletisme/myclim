@@ -1439,7 +1439,20 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                             >
                               {tr("Aperçu / envoyer", "Preview / send")}
                             </button>
-                            <button className="button button--secondary" type="button" onClick={() => handleForceRegistration(invitation)}>
+                            <button
+                              className="button button--secondary"
+                              type="button"
+                              disabled={Boolean(invitation.matchedRegistration)}
+                              title={
+                                invitation.matchedRegistration
+                                  ? tr("Déjà dans Inscrits", "Already in Registered")
+                                  : tr(
+                                      "Ajoute l'invité dans Inscrits sans qu'il remplisse le formulaire VIP (ex. confirmation reçue par téléphone ou e-mail)",
+                                      "Adds the guest to Registered without them filling in the VIP form (e.g. confirmed by phone or e-mail)",
+                                    )
+                              }
+                              onClick={() => handleForceRegistration(invitation)}
+                            >
                               {t("vipForce")}
                             </button>
                             <button className="button button--secondary" type="button" onClick={() => handleToggleArchiveInvitation(invitation)}>
