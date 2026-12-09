@@ -173,6 +173,7 @@ export function VolunteerAssignmentsPage({
     .filter((entry) => !incompleteOnly || entry.missing > 0 || entry.missingLead)
     .filter((entry) => !teamNeedle || entry.team.roleName.toLowerCase().includes(teamNeedle));
   const teamsWithoutLead = board.filter((entry) => entry.missingLead).length;
+  const leadsToAppoint = board.reduce((sum, entry) => sum + entry.missingLeads, 0);
   // Équipe choisie : celle de l'adresse, sinon la première (bureau). « picked »
   // sert au téléphone : sans équipe dans l'adresse, on montre la liste.
   const pickedId = searchParams.get("equipe") || "";
@@ -559,7 +560,9 @@ export function VolunteerAssignmentsPage({
         <span className="tw-kpi"><b>{totals.needed}</b> {tr("places", "places")}</span>
         <span className="tw-kpi"><b>{totals.placed}</b> {tr("affectés", "assigned")}</span>
         <span className="tw-kpi tw-kpi--red"><b>{totals.missing}</b> {tr("manquants", "missing")}</span>
-        <span className="tw-kpi tw-kpi--red"><b>{teamsWithoutLead}</b> {tr("sans chef", "without lead")}</span>
+        <span className="tw-kpi tw-kpi--red"><b>{teamsWithoutLead}</b> {tr("sans chef", "without lead")}
+          {leadsToAppoint > teamsWithoutLead ? <small> · {tr(`${leadsToAppoint} chefs à nommer`, `${leadsToAppoint} leads to appoint`)}</small> : null}
+        </span>
         <span className="tw-kpi tw-kpi--amber"><b>{toInform.length}</b> {tr("à informer", "to inform")}</span>
         <button className="tw-btn tw-btn--red tw-bar__send" disabled={!toInform.length || sending} type="button" onClick={() => sendAssignmentMails(toInform)}>
           {sending ? tr("Envoi…", "Sending…") : tr(`Envoyer tous les e-mails (${toInform.length})`, `Send all e-mails (${toInform.length})`)}
@@ -583,7 +586,7 @@ export function VolunteerAssignmentsPage({
             {visibleBoard.map((item) => {
               const leadNames = item.members.filter((member) => member.memberRole === TEAM_LEAD_ROLE).map((member) => nameOf(member.volunteer));
               const replacements = item.members.filter((member) => member.memberRole === REPLACEMENT_ROLE).length;
-              const expectedLeads = Number(item.team.expectedLeadCount) || 0;
+              const expectedLeads = item.expectedLeads;
               return (
                 <li key={item.team.id}>
                   <button
@@ -603,7 +606,11 @@ export function VolunteerAssignmentsPage({
                     <span className="tw-gauge"><i style={{ width: `${item.needed ? Math.min(100, (item.placed / item.needed) * 100) : 100}%` }} /></span>
                     <span className={`tw-tl__lead${item.missingLead ? " is-miss" : ""}`}>
                       {item.missingLead
-                        ? tr("● chef manquant", "● no team lead")
+                        ? item.leads === 0
+                          ? expectedLeads > 1
+                            ? tr(`● ${expectedLeads} chefs manquants`, `● ${expectedLeads} team leads missing`)
+                            : tr("● chef manquant", "● no team lead")
+                          : tr(`● chefs ${item.leads}/${expectedLeads} : ${leadNames.join(", ")}`, `● leads ${item.leads}/${expectedLeads}: ${leadNames.join(", ")}`)
                         : expectedLeads === 0
                           ? tr("pas de chef prévu", "no lead planned")
                           : `${tr("Chef", "Lead")} : ${leadNames.join(", ")}`}
@@ -630,7 +637,13 @@ export function VolunteerAssignmentsPage({
               </button>
               <div className="tw-th__top">
                 <h2>{team.roleName}</h2>
-                {entry.missingLead ? <span className="tw-pill tw-pill--red">{tr("Chef manquant", "No team lead")}</span> : null}
+                {entry.missingLead ? (
+                  <span className="tw-pill tw-pill--red">
+                    {entry.expectedLeads > 1
+                      ? tr(`Chefs ${entry.leads}/${entry.expectedLeads}`, `Leads ${entry.leads}/${entry.expectedLeads}`)
+                      : tr("Chef manquant", "No team lead")}
+                  </span>
+                ) : null}
                 {team.offMeetingDay ? (
                   <span className="tw-pill tw-pill--violet" title={tr("Pas compté le dimanche, pas dans les présences du jour J, badge bénévole à part (sans jour).", "Not counted on Sunday, not in meeting-day check-in, separate volunteer badge (no day).")}>
                     {tr("Hors jour J", "Not meeting day")}
@@ -674,7 +687,14 @@ export function VolunteerAssignmentsPage({
 
             {entry.missingLead && entry.members.length ? (
               <div className="tw-alert">
-                <span>{tr("● Chef manquant — nommer :", "● No team lead — appoint:")}</span>
+                <span>
+                  {entry.expectedLeads > 1
+                    ? tr(
+                        `● ${entry.leads}/${entry.expectedLeads} chefs prévus — encore ${entry.missingLeads} à nommer :`,
+                        `● ${entry.leads}/${entry.expectedLeads} planned leads — ${entry.missingLeads} more to appoint:`,
+                      )
+                    : tr("● Chef manquant — nommer :", "● No team lead — appoint:")}
+                </span>
                 <select
                   aria-label={tr("Nommer chef d'équipe", "Appoint team lead")}
                   value=""
@@ -684,7 +704,7 @@ export function VolunteerAssignmentsPage({
                   }}
                 >
                   <option value="">{tr("choisir un membre…", "pick a member…")}</option>
-                  {entry.members.map((member) => (
+                  {entry.members.filter((member) => member.memberRole !== TEAM_LEAD_ROLE).map((member) => (
                     <option key={member.volunteer.id} value={member.volunteer.id}>{nameOf(member.volunteer)}</option>
                   ))}
                 </select>
