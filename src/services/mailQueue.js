@@ -45,7 +45,7 @@ function buildBrandedEmailShell({ title, preheader, content }) {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="max-width:640px;background:#ffffff;border-radius:24px;overflow:hidden;">
                 <tr>
                   <td style="background:linear-gradient(135deg,#0d6fb8 0%,#e30d25 100%);padding:32px 32px 24px 32px;text-align:center;">
-                    <img src="${getMeetingLogoUrl()}" alt="CMCM Luxembourg Indoor Meeting" width="88" height="88" style="display:block;margin:0 auto 16px auto;border:0;" />
+                    <img src="${getMeetingLogoUrl()}" alt="CMCM Luxembourg Indoor Meeting" width="200" height="81" style="display:block;width:200px;max-width:100%;height:auto;margin:0 auto 16px auto;border:0;" />
                     <p style="margin:0;color:#dcecff;font-size:13px;letter-spacing:1.5px;text-transform:uppercase;">CMCM Luxembourg Indoor Meeting</p>
                     <h1 style="margin:12px 0 0 0;color:#ffffff;font-size:28px;line-height:1.2;">${title}</h1>
                   </td>
