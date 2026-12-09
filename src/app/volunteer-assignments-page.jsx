@@ -13,7 +13,7 @@ import { DirectTeamLeadPanel } from "./team-lead-direct";
 import { LEAD_ROLE, MEMBER_ROLE, createDirectMember } from "./direct-assignment";
 import { TeamAddPicker } from "./team-add-picker";
 import { useTr } from "./use-tr";
-import { rolesLinkedToTeam } from "./team-linked-roles";
+import { isAthleteShuttleTeam, rolesLinkedToTeam } from "./team-linked-roles";
 import { isOffMeetingDayTeam } from "./off-meeting-day";
 import { AssignmentMailDialog } from "./assignment-mail-dialog";
 import { ASSIGNMENT_MAIL_DOC_PATH, fillAssignmentMail, normalizeAssignmentMail } from "./volunteer-assignment-mail";
@@ -166,7 +166,9 @@ export function VolunteerAssignmentsPage({
   const organisationLeadsByRole = useMemo(() => listOrganisationVolunteerLeads(organisationTeams), [organisationTeams]);
   const board = useMemo(
     () =>
-      buildTeamBoard(teams, volunteers).map((entry) => {
+      // Athlete transport (navettes athlètes) : gérée dans Autour du meeting
+      // (Margot, 09/12/2026), pas dans la liste des équipes du dimanche.
+      buildTeamBoard(teams.filter((team) => !isAthleteShuttleTeam(team.roleName)), volunteers).map((entry) => {
         const organisationLeads = organisationLeadsByRole[entry.team.id] || [];
         const leads = entry.leads + organisationLeads.length;
         const next = {
