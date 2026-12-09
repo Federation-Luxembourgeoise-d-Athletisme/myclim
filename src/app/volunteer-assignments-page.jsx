@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import { arrayUnion, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { TEAM_CONFIGURATION_DOC_PATH, VOLUNTEER_ALERT_LOG_DOC_PATH, platformRoleOptions } from "./seed-data";
@@ -18,6 +18,9 @@ import { isOffMeetingDayTeam } from "./off-meeting-day";
 import { AssignmentMailDialog } from "./assignment-mail-dialog";
 import { ASSIGNMENT_MAIL_DOC_PATH, fillAssignmentMail, normalizeAssignmentMail } from "./volunteer-assignment-mail";
 import { getAppBaseUrl } from "../services/app-url";
+import { buildBasketCarrierRoster, isBasketCarrierTeam } from "./basket-carrier-team";
+import { useU14RequestsList } from "./u14-hooks";
+import { getU14ChildStage } from "./u14-stage";
 import "./teams-workspace.css";
 import {
   REPLACEMENT_ROLE,
@@ -150,7 +153,19 @@ export function VolunteerAssignmentsPage({
     return () => window.clearTimeout(timeoutId);
   }, [applications]);
 
-  const board = useMemo(() => buildTeamBoard(teams, volunteers), [teams, volunteers]);
+  // Porte-paniers inscrits dans U12 / U14 : montrés dans l'équipe bénévole
+  // « Porte-panier », les enfants retenus comptent dans ses places.
+  const { requests: u14Requests } = useU14RequestsList(true);
+  const basketRoster = useMemo(() => buildBasketCarrierRoster(u14Requests, (request) => getU14ChildStage(request)), [u14Requests]);
+  const board = useMemo(
+    () =>
+      buildTeamBoard(teams, volunteers).map((entry) => {
+        if (!isBasketCarrierTeam(entry.team.roleName)) return entry;
+        const placed = entry.placed + basketRoster.retained;
+        return { ...entry, basketChildren: basketRoster.rows, placed, missing: Math.max(entry.needed - placed, 0) };
+      }),
+    [teams, volunteers, basketRoster],
+  );
   const activeVolunteers = useMemo(() => volunteers.filter((volunteer) => volunteer.workflowStatus !== "Annulé"), [volunteers]);
   const toInform = useMemo(() => activeVolunteers.filter(needsInforming), [activeVolunteers]);
   const totals = useMemo(
@@ -808,6 +823,38 @@ export function VolunteerAssignmentsPage({
                 );
               })}
             </div>
+
+            {entry.basketChildren ? (
+              <div className="tw-kids">
+                <div className="tw-kids__head">
+                  <strong>{tr("Porte-paniers inscrits (U12 / U14)", "Registered basket carriers (U12 / U14)")}</strong>
+                  <span className="tw-count">
+                    {tr(`${basketRoster.retained} retenu(s) sur ${entry.basketChildren.length}`, `${basketRoster.retained} retained of ${entry.basketChildren.length}`)}
+                  </span>
+                  <Link className="tw-btn tw-btn--sm tw-ph__end" to="/app/u14/porte-panier">{tr("Gérer dans U12 / U14 →", "Manage in U12 / U14 →")}</Link>
+                </div>
+                {entry.basketChildren.length ? (
+                  entry.basketChildren.map((child) => (
+                    <div key={child.id} className={`tw-row tw-kids__row${child.retained ? "" : " is-pending"}`}>
+                      <span className="tw-row__name">
+                        <strong>{child.name}</strong>
+                        <small>{[child.category, child.club].filter(Boolean).join(" · ")}</small>
+                      </span>
+                      <span className={`tw-pill tw-pill--${child.stage.key === "confirmed" ? "green" : child.retained ? "amber" : "blue"}`}>{child.stage.label}</span>
+                      <small className="tw-kids__detail">{child.stage.detail}</small>
+                    </div>
+                  ))
+                ) : (
+                  <p className="tw-empty">{tr("Aucun porte-panier inscrit pour l'instant.", "No basket carrier registered yet.")}</p>
+                )}
+                <p className="tw-kids__note">
+                  {tr(
+                    "Les enfants retenus (confirmés ou en attente du parent) comptent dans les places de l'équipe. Inscriptions, choix et e-mails aux parents restent dans U12 / U14.",
+                    "Retained children (confirmed or waiting for the parent) count in the team's places. Registrations, choices and e-mails to parents stay in U12 / U14.",
+                  )}
+                </p>
+              </div>
+            ) : null}
 
             <div className="tw-add">
               <TeamAddPicker
