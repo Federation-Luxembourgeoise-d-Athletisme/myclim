@@ -30,11 +30,17 @@ export function levelYears(level) {
 
 const FIELD_RE = /jump|vault|put|throw|saut|perche|hauteur|longueur|poids|lancer/i;
 
-/** Clé commune à « 60m Hurdles », « 60 m hurdles », « 60mH », « 60 m haies »… */
+// Codes courts des listes d'engagés (« PV W », « LJ M ») : sans eux, la fiche
+// speaker ne retrouvait ni l'historique, ni les vainqueurs, ni le record.
+const SHORT_CODES = { hj: "highjump", pv: "polevault", lj: "longjump", tj: "triplejump", sp: "shotput" };
+const SHORT_CODE_NAMES = { hj: "High Jump", pv: "Pole Vault", lj: "Long Jump", tj: "Triple Jump", sp: "Shot Put" };
+
+/** Clé commune à « 60m Hurdles », « 60 m hurdles », « 60mH », « 60 m haies », « PV »… */
 export function canonicalDiscipline(discipline) {
   let s = String(discipline || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
   if (/special olympics|\bf\d\d\b|para/.test(s)) return "";
   s = s.replace(/metres?|meters?/g, "m").replace(/\s+/g, "");
+  if (SHORT_CODES[s]) return SHORT_CODES[s];
   if (/hauteur|highjump/.test(s)) return "highjump";
   if (/perche|polevault/.test(s)) return "polevault";
   if (/triple/.test(s)) return "triplejump";
@@ -375,7 +381,10 @@ export function buildSpeakerSheets({ athletes, results, records, winners, year, 
   const groups = new Map();
   for (const athlete of athletes) {
     if (String(athlete.status || "").toLowerCase() === "out") continue;
-    const { discipline, gender } = parseEntryEvent(athlete.event);
+    const parsed = parseEntryEvent(athlete.event);
+    const { gender } = parsed;
+    // « PV » → « Pole Vault » pour que le titre de la fiche soit lisible.
+    const discipline = SHORT_CODE_NAMES[parsed.discipline.toLowerCase()] || parsed.discipline;
     if (!discipline || !gender) continue;
     const key = eventKey(discipline, gender);
     if (key.startsWith("|")) continue;
