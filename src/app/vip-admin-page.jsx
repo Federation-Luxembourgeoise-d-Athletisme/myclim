@@ -244,6 +244,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   const [selectedInvitationIds, setSelectedInvitationIds] = useState(() => new Set());
   const [mailPreview, setMailPreview] = useState(null);
   const [mailSending, setMailSending] = useState(false);
+  const [openRowMenuId, setOpenRowMenuId] = useState("");
+
+  // Menu « ⋯ » d'une ligne : se ferme au clic suivant, où qu'il soit.
+  useEffect(() => {
+    if (!openRowMenuId) return undefined;
+    const close = () => setOpenRowMenuId("");
+    window.addEventListener("click", close);
+    return () => window.removeEventListener("click", close);
+  }, [openRowMenuId]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -1385,8 +1394,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <strong>{buildVipFullName(invitation) || "—"}</strong>
-                            <span>{invitation.organization || "—"}</span>
+                            <strong>{buildVipFullName(invitation) || invitation.organization || "—"}</strong>
+                            {buildVipFullName(invitation) && invitation.organization ? <span>{invitation.organization}</span> : null}
                             <span className="vip-table-muted">
                               {invitation.category || "—"} · {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
                             </span>
@@ -1394,12 +1403,12 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <span>{invitation.email || "—"}</span>
+                            <span title={invitation.email || ""}>{invitation.email || "—"}</span>
                           </div>
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <label className="vip-table-inline-select">
+                            <label className="vip-table-inline-select vip-table-inline-select--stacked">
                               <span className="vip-table-label">{t("vipThisYear")}</span>
                               <select
                                 value={invitation.invitedThisEdition || "non"}
@@ -1426,21 +1435,35 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                           </span>
                         </td>
                         <td>
-                          <div className="vip-admin-actions vip-admin-actions--compact">
-                            <button className="button button--secondary" type="button" onClick={() => startEditingInvitation(invitation)}>
-                              {t("vipEdit")}
-                            </button>
+                          <div className="vip-row-actions">
                             <button
-                              className="button button--secondary"
+                              className="vip-row-btn"
                               type="button"
                               disabled={!String(invitation.email || "").trim()}
                               title={tr("Voir l'invitation avant de l'envoyer", "See the invitation before sending it")}
                               onClick={() => openInvitationPreview([invitation])}
                             >
-                              {tr("Aperçu / envoyer", "Preview / send")}
+                              {tr("Aperçu", "Preview")}
                             </button>
                             <button
-                              className="button button--secondary"
+                              className={`vip-row-btn vip-row-btn--more${openRowMenuId === invitation.id ? " is-open" : ""}`}
+                              type="button"
+                              aria-label={tr("Plus d'actions", "More actions")}
+                              aria-expanded={openRowMenuId === invitation.id}
+                              onClick={(event) => {
+                                event.stopPropagation();
+                                setOpenRowMenuId((current) => (current === invitation.id ? "" : invitation.id));
+                              }}
+                            >
+                              ⋯
+                            </button>
+                            {openRowMenuId === invitation.id ? (
+                              <div className="vip-row-menu" role="menu">
+                            <button role="menuitem" type="button" onClick={() => startEditingInvitation(invitation)}>
+                              {t("vipEdit")}
+                            </button>
+                            <button
+                              role="menuitem"
                               type="button"
                               disabled={Boolean(invitation.matchedRegistration)}
                               title={
@@ -1455,9 +1478,11 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                             >
                               {t("vipForce")}
                             </button>
-                            <button className="button button--secondary" type="button" onClick={() => handleToggleArchiveInvitation(invitation)}>
+                            <button role="menuitem" type="button" onClick={() => handleToggleArchiveInvitation(invitation)}>
                               {invitation.archived ? t("vipReactivate") : t("vipArchive")}
                             </button>
+                              </div>
+                            ) : null}
                           </div>
                         </td>
                       </tr>

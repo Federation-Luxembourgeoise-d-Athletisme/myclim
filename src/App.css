@@ -12668,3 +12668,31 @@ body.mdp-body--full { overflow: hidden; }
 .physio-picks legend { padding: 0 4px; font-size: 12px; font-weight: 600; color: #5b6b80; }
 .physio-pick { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
 .physio-reassign { height: 26px; padding: 0 6px; font-size: 12.5px; }
+
+/* Liste d'invitation VIP (09/12/2026) : colonnes qui tiennent dans la
+   largeur, « Cette année » au-dessus du menu Oui/Non, actions réduites à
+   « Aperçu » + menu « ⋯ » (Modifier, Inscrire directement, Archiver). */
+.vip-admin .data-table--vip-invitations th:nth-child(1),
+.vip-admin .data-table--vip-invitations td:nth-child(1) { width: 40px; }
+.vip-admin .data-table--vip-invitations th:nth-child(2),
+.vip-admin .data-table--vip-invitations td:nth-child(2) { width: 25%; }
+.vip-admin .data-table--vip-invitations th:nth-child(3),
+.vip-admin .data-table--vip-invitations td:nth-child(3) { width: 24%; }
+.vip-admin .data-table--vip-invitations th:nth-child(4),
+.vip-admin .data-table--vip-invitations td:nth-child(4) { width: 17%; }
+.vip-admin .data-table--vip-invitations th:nth-child(5),
+.vip-admin .data-table--vip-invitations td:nth-child(5) { width: 14%; }
+.vip-admin .data-table--vip-invitations th:nth-child(6),
+.vip-admin .data-table--vip-invitations td:nth-child(6) { width: 108px; }
+.vip-admin .data-table--vip-invitations td:nth-child(3) span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vip-admin .vip-table-inline-select--stacked { display: grid; gap: 2px; justify-items: start; }
+.vip-admin .data-table--vip-invitations .vip-table-inline-select select { width: 64px; min-width: 0; padding: 0 6px; border-radius: 6px; }
+.vip-row-actions { position: relative; display: flex; gap: 4px; }
+.vip-row-btn { height: 26px; padding: 0 10px; border: 1px solid #d1d9e2; border-radius: 6px; background: #fff; color: #17304e; font: 500 0.78rem/1 inherit; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.vip-row-btn:hover:not(:disabled), .vip-row-btn.is-open { background: #f1f5f9; border-color: #b8c4d0; }
+.vip-row-btn:disabled { opacity: 0.45; cursor: default; }
+.vip-row-btn--more { width: 28px; padding: 0; font-size: 1rem; letter-spacing: 1px; }
+.vip-row-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 20; display: grid; min-width: 180px; padding: 4px; background: #fff; border: 1px solid #e2e8f0; border-radius: 8px; box-shadow: 0 10px 28px rgba(15, 23, 42, 0.14); }
+.vip-row-menu button { padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: #17304e; font: 0.82rem/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.vip-row-menu button:hover:not(:disabled) { background: #f1f5f9; }
+.vip-row-menu button:disabled { color: #94a3b8; cursor: default; }
