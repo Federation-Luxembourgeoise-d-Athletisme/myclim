@@ -47,7 +47,7 @@
   },
   {
    "id": "c23",
-   "name": "Chaperon ALAD",
+   "name": "Chaperon ALIS",
    "kind": "team"
   },
   {
@@ -434,7 +434,7 @@
   },
   {
    "id": "a21",
-   "title": "Briefing Chaperons ALAD",
+   "title": "Briefing Chaperons ALIS",
    "start": "14:00",
    "end": "14:30",
    "cols": [
