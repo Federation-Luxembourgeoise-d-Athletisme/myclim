@@ -1119,6 +1119,8 @@ export function buildVipInvitationMail({
   return {
     type: "vip-invitation",
     to: email,
+    // Pour l'aperçu avant envoi (ignoré par le service mail).
+    greeting: greetingWithComma,
     subject:
       invitationLanguage === "en"
         ? "VIP Invitation - CMCM Luxembourg Indoor Meeting"

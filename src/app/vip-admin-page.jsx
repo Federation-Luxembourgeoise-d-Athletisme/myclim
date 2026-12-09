@@ -44,6 +44,7 @@ import {
 } from "./vip-helpers";
 import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
+import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
 import { getBusinessRacePack, getBusinessRaceTeamCount, isBusinessRacePortal } from "./business-race-helpers";
 
 async function downloadWorkbook(workbook, filename) {
@@ -241,6 +242,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   const [registrationBadgeFilter, setRegistrationBadgeFilter] = useState("tous");
   const [registrationTourFilter, setRegistrationTourFilter] = useState("tous");
   const [selectedInvitationIds, setSelectedInvitationIds] = useState(() => new Set());
+  const [mailPreview, setMailPreview] = useState(null);
+  const [mailSending, setMailSending] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [statusMessage, setStatusMessage] = useState("");
@@ -716,38 +719,79 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
     }
   }
 
-  async function handleSendInvitation(invitation) {
+  function buildInvitationMailFor(buildVipInvitationMail, invitation) {
+    return buildVipInvitationMail({
+      category: invitation.category,
+      email: String(invitation.email || "").trim(),
+      firstName: invitation.firstName,
+      greetingLabel: invitation.mailGreetingLabel,
+      invitationUrl: buildAppUrl("/vip"),
+      language: invitation.invitationMailLanguage,
+      lastName: invitation.lastName,
+      organization: invitation.organization,
+    });
+  }
+
+  // Ouvre l'aperçu (une ou plusieurs invitations) : rien ne part avant « Envoyer ».
+  async function openInvitationPreview(list) {
     setError("");
     setStatusMessage("");
 
-    if (!String(invitation.email || "").trim()) {
-      setError(t("vipErrorSendNoEmail"));
+    if (!list.length) {
+      setError(t("vipErrorNoSelectionEmail"));
       return;
     }
 
     try {
-      const { buildVipInvitationMail, enqueueTransactionalMail } = await loadMailQueueModule();
-      await enqueueTransactionalMail(
-          buildVipInvitationMail({
-            category: invitation.category,
-            email: invitation.email,
-            firstName: invitation.firstName,
-            greetingLabel: invitation.mailGreetingLabel,
-            invitationUrl: buildAppUrl("/vip"),
-            language: invitation.invitationMailLanguage,
-            lastName: invitation.lastName,
-            organization: invitation.organization,
-          }),
-      );
-      await updateDoc(doc(db, "vipInvitations", invitation.id), {
-        invitationMailStatus: "sent",
-        invitationSentAt: serverTimestamp(),
-        updatedAt: serverTimestamp(),
+      const mailModule = await loadMailQueueModule();
+      setMailPreview({
+        invitations: list,
+        mailModule,
+        buildMail: (invitation) => buildInvitationMailFor(mailModule.buildVipInvitationMail, invitation),
       });
-      setStatusMessage(t("vipInvitationSentTo").replace("{email}", invitation.email));
+    } catch (loadError) {
+      console.error("VIP invitation preview failed", loadError);
+      setError(loadError?.message || t("vipErrorSendInvitation"));
+    }
+  }
+
+  // Un e-mail par invité, sa seule adresse en « À » (pas de copie) : les
+  // invités ne voient jamais les adresses des autres.
+  async function handleConfirmSendInvitations() {
+    if (!mailPreview) return;
+    const { invitations: list, mailModule } = mailPreview;
+    const invitationsWithEmail = list.filter((invitation) => String(invitation.email || "").trim());
+    setError("");
+    setStatusMessage("");
+    setMailSending(true);
+    let sentCount = 0;
+
+    try {
+      for (const invitation of invitationsWithEmail) {
+        // eslint-disable-next-line no-unused-vars
+        const { greeting, ...payload } = buildInvitationMailFor(mailModule.buildVipInvitationMail, invitation);
+        await mailModule.enqueueTransactionalMail(payload);
+        await updateDoc(doc(db, "vipInvitations", invitation.id), {
+          invitationMailStatus: "sent",
+          invitationSentAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+        sentCount += 1;
+      }
+
+      setStatusMessage(
+        invitationsWithEmail.length === 1
+          ? t("vipInvitationSentTo").replace("{email}", invitationsWithEmail[0].email)
+          : t("vipInvitationsSentCount").replace("{count}", sentCount),
+      );
+      setSelectedInvitationIds(new Set());
     } catch (mailError) {
       console.error("VIP invitation mail failed", mailError);
-      setError(mailError?.message || t("vipErrorSendInvitation"));
+      const base = mailError?.message || t("vipErrorSendSelected");
+      setError(sentCount ? `${base} ${tr(`(${sentCount} envoyé(s) avant l'erreur)`, `(${sentCount} sent before the error)`)}` : base);
+    } finally {
+      setMailSending(false);
+      setMailPreview(null);
     }
   }
 
@@ -771,48 +815,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
     setSelectedInvitationIds(new Set());
   }
 
-  async function handleSendSelectedInvitations() {
-    setError("");
-    setStatusMessage("");
-
-    const selectedInvitations = filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id));
-    const invitationsWithEmail = selectedInvitations.filter((invitation) => String(invitation.email || "").trim());
-
-    if (!invitationsWithEmail.length) {
-      setError(t("vipErrorNoSelectionEmail"));
-      return;
-    }
-
-    try {
-      const { buildVipInvitationMail, enqueueTransactionalMail } = await loadMailQueueModule();
-
-      for (const invitation of invitationsWithEmail) {
-        await enqueueTransactionalMail(
-          buildVipInvitationMail({
-            category: invitation.category,
-            email: invitation.email,
-            firstName: invitation.firstName,
-            greetingLabel: invitation.mailGreetingLabel,
-            invitationUrl: buildAppUrl("/vip"),
-            language: invitation.invitationMailLanguage,
-            lastName: invitation.lastName,
-            organization: invitation.organization,
-          }),
-        );
-
-        await updateDoc(doc(db, "vipInvitations", invitation.id), {
-          invitationMailStatus: "sent",
-          invitationSentAt: serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        });
-      }
-
-      setStatusMessage(t("vipInvitationsSentCount").replace("{count}", invitationsWithEmail.length));
-      setSelectedInvitationIds(new Set());
-    } catch (mailError) {
-      console.error("VIP bulk invitation mail failed", mailError);
-      setError(mailError?.message || t("vipErrorSendSelected"));
-    }
+  function handleSendSelectedInvitations() {
+    openInvitationPreview(filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id)));
   }
 
   async function handleForceRegistration(invitation) {
@@ -1426,6 +1430,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                             <button className="button button--secondary" type="button" onClick={() => startEditingInvitation(invitation)}>
                               {t("vipEdit")}
                             </button>
+                            <button
+                              className="button button--secondary"
+                              type="button"
+                              disabled={!String(invitation.email || "").trim()}
+                              title={tr("Voir l'invitation avant de l'envoyer", "See the invitation before sending it")}
+                              onClick={() => openInvitationPreview([invitation])}
+                            >
+                              {tr("Aperçu / envoyer", "Preview / send")}
+                            </button>
                             <button className="button button--secondary" type="button" onClick={() => handleForceRegistration(invitation)}>
                               {t("vipForce")}
                             </button>
@@ -2016,6 +2029,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           </Panel>
         </>
       )}
+      {mailPreview ? (
+        <VipInvitationPreviewDialog
+          invitations={mailPreview.invitations}
+          buildMail={mailPreview.buildMail}
+          sending={mailSending}
+          onCancel={() => setMailPreview(null)}
+          onSend={handleConfirmSendInvitations}
+        />
+      ) : null}
     </div>
   );
 }
