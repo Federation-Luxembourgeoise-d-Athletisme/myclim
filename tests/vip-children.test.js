@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { buildVipRegistrationPayload, countVipEntryPlaces, formatVipChildLabel, getVipEntryChildren } from "../src/app/vip-helpers.js";
 import { buildDoorEntries, localizeDoorEntry } from "../src/app/cash-desk-helpers.js";
 
-test("VIP registration keeps at most 2 named children, birth year digits only", () => {
+test("VIP registration keeps 1 named child (+1 enfant), birth year digits only", () => {
   const payload = buildVipRegistrationPayload({
     firstName: "Paul",
     lastName: "Schmit",
@@ -15,12 +15,15 @@ test("VIP registration keeps at most 2 named children, birth year digits only", 
       { firstName: "Max", lastName: "Schmit" },
     ],
   });
-  assert.deepEqual(payload.children, [
-    { firstName: "Léa", lastName: "Schmit", birthYear: "2016" },
-    { firstName: "Tom", lastName: "Schmit", birthYear: "" },
-  ]);
-  assert.equal(countVipEntryPlaces({ ...payload, guestFirstName: "Ana" }), 4);
+  assert.deepEqual(payload.children, [{ firstName: "Léa", lastName: "Schmit", birthYear: "2016" }]);
+  assert.equal(countVipEntryPlaces({ ...payload, guestFirstName: "Ana" }), 3);
   assert.equal(formatVipChildLabel(getVipEntryChildren(payload)[0]), "Léa Schmit (enfant, 2016)");
+});
+
+test("children already saved are all kept when read (older 2-child registrations)", () => {
+  const entry = { children: [{ firstName: "Léa", lastName: "Schmit" }, { firstName: "Tom", lastName: "Schmit" }] };
+  assert.equal(getVipEntryChildren(entry).length, 2);
+  assert.equal(countVipEntryPlaces(entry), 3);
 });
 
 test("cash desk lists VIP children as companions, one entry each", () => {

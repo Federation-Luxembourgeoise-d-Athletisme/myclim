@@ -1369,8 +1369,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
             <strong>{tr("L'invité confirme", "The guest confirms")}</strong> {tr("(formulaire /vip, lien dans l'e-mail)", "(/vip form, link in the e-mail)")}
             <p>
               {tr(
-                "L'invité remplit le formulaire : un accompagnant et jusqu'à 2 enfants (chaque enfant a besoin d'une entrée et reçoit un badge). Il passe alors dans « Inscrits », et la colonne « Matching » de l'onglet Invités le relie à son invitation (par e-mail, sinon par nom).",
-                "The guest fills in the form: one companion and up to 2 children (each child needs an entry and gets a badge). They then appear in \"Inscrits\", and the \"Matching\" column of the Invités tab links them to their invitation (by e-mail, otherwise by name).",
+                "L'invité remplit le formulaire : l'invitation vaut pour lui, +1 accompagnant et +1 enfant (l'enfant a besoin d'une entrée et reçoit un badge) ; pour plus d'enfants, il écrit à events@fla.lu. Il passe alors dans « Inscrits », et la colonne « Matching » de l'onglet Invités le relie à son invitation (par e-mail, sinon par nom).",
+                "The guest fills in the form: the invitation covers them, +1 companion and +1 child (the child needs an entry and gets a badge); for more children they write to events@fla.lu. They then appear in \"Inscrits\", and the \"Matching\" column of the Invités tab links them to their invitation (by e-mail, otherwise by name).",
               )}
             </p>
           </li>

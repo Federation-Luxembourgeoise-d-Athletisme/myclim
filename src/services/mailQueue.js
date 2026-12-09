@@ -1143,7 +1143,7 @@ Website: https://www.cmcm-luxembourg-indoor-meeting.lu
 Please confirm your attendance using the link below:
 ${vipUrl}
 
-This form also allows you to register a companion and up to 2 children if needed: children also need an entry.
+Your invitation is valid for you, one companion and one child, whom you can add in the same form (children also need an entry). For more children, please contact events@fla.lu.
 
 We look forward to welcoming you,
 The CMCM Luxembourg Indoor Meeting team`
@@ -1163,7 +1163,7 @@ Site internet : https://www.cmcm-luxembourg-indoor-meeting.lu
 Merci de bien vouloir confirmer votre présence via le lien ci-dessous :
 ${vipUrl}
 
-Ce formulaire permet également d'ajouter un accompagnant et jusqu'à 2 enfants : les enfants ont aussi besoin d'une entrée.
+Votre invitation est valable pour vous, un accompagnant et un enfant, à ajouter dans le même formulaire (les enfants ont aussi besoin d'une entrée). Pour plus d'enfants, merci de contacter events@fla.lu.
 
 À bientôt,
 L'équipe CMCM Luxembourg Indoor Meeting`,
@@ -1196,7 +1196,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           </a>
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Please confirm your attendance through the VIP form below. You may also add a companion and up to 2 children there: children also need an entry.
+          Please confirm your attendance through the VIP form below. Your invitation is valid for you, one companion and one child (children also need an entry). For more children, please contact <a href="mailto:events@fla.lu">events@fla.lu</a>.
         </p>
         <p style="margin:0 0 28px 0;">
           <a href="${vipUrl}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">
@@ -1229,7 +1229,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           </a>
         </p>
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Merci de confirmer votre présence via le formulaire VIP ci-dessous. Vous pourrez également y ajouter un accompagnant et jusqu'à 2 enfants : les enfants ont aussi besoin d'une entrée.
+          Merci de confirmer votre présence via le formulaire VIP ci-dessous. Votre invitation est valable pour vous, un accompagnant et un enfant (les enfants ont aussi besoin d'une entrée). Pour plus d'enfants, merci de contacter <a href="mailto:events@fla.lu">events@fla.lu</a>.
         </p>
          <p style="margin:0 0 28px 0;">
           <a href="${vipUrl}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">

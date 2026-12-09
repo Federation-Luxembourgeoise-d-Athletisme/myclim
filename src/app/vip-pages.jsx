@@ -26,6 +26,7 @@ import { RUNNER_VIP_SOURCE, buildWinnerCardPatches, canPresentWinnerCard, getWin
 import {
   VIP_TOUR_OPTIONS,
   VIP_MAX_CHILDREN,
+  VIP_EXTRA_CHILDREN_CONTACT,
   createEmptyVipChild,
   buildVipFullName,
   buildVipRegistrationPayload,
@@ -235,7 +236,7 @@ const VIP_CHILD_COPY = {
   fr: {
     eyebrow: "Enfants",
     title: "Vous venez avec des enfants ?",
-    body: "Les enfants ont également besoin d'une entrée : ajoutez-les ici.",
+    body: "Votre invitation comprend un accompagnant et un enfant. L'enfant a aussi besoin d'une entrée : ajoutez-le ici.",
     add: "+ Enfant",
     remove: "Retirer",
     child: "Enfant",
@@ -243,12 +244,12 @@ const VIP_CHILD_COPY = {
     lastName: "Nom",
     birthYear: "Année de naissance",
     optional: "facultatif",
-    max: `Maximum ${VIP_MAX_CHILDREN} enfants par inscription.`,
+    max: "Plus d'un enfant ? Écrivez-nous à",
   },
   en: {
     eyebrow: "Children",
     title: "Coming with children?",
-    body: "Children also need an entry: please add them here.",
+    body: "Your invitation includes one companion and one child. The child also needs an entry: please add them here.",
     add: "+ Child",
     remove: "Remove",
     child: "Child",
@@ -256,12 +257,12 @@ const VIP_CHILD_COPY = {
     lastName: "Last name",
     birthYear: "Year of birth",
     optional: "optional",
-    max: `Maximum ${VIP_MAX_CHILDREN} children per registration.`,
+    max: "More than one child? Write to us at",
   },
   de: {
     eyebrow: "Kinder",
     title: "Kommen Sie mit Kindern?",
-    body: "Auch Kinder benötigen einen Eintritt: Bitte fügen Sie sie hier hinzu.",
+    body: "Ihre Einladung gilt für eine Begleitperson und ein Kind. Auch das Kind benötigt einen Eintritt: Bitte fügen Sie es hier hinzu.",
     add: "+ Kind",
     remove: "Entfernen",
     child: "Kind",
@@ -269,7 +270,7 @@ const VIP_CHILD_COPY = {
     lastName: "Name",
     birthYear: "Geburtsjahr",
     optional: "optional",
-    max: `Höchstens ${VIP_MAX_CHILDREN} Kinder pro Anmeldung.`,
+    max: "Mehr als ein Kind? Schreiben Sie uns an",
   },
 };
 
@@ -283,7 +284,7 @@ function VipChildrenFields({ childList, onChildrenChange }) {
   }
 
   return (
-    <VipSection icon="🧒" title={copy.eyebrow} aside={`${childList.length} / ${VIP_MAX_CHILDREN}`}>
+    <VipSection icon="🧒" title={copy.eyebrow}>
       <p className="vipp-hint vipp-hint--top">{copy.body}</p>
       {childList.map((child, index) => (
         <div className="vipp-child" key={index}>
@@ -322,9 +323,10 @@ function VipChildrenFields({ childList, onChildrenChange }) {
         <button className="vipp-add" type="button" onClick={() => onChildrenChange([...childList, createEmptyVipChild()])}>
           {copy.add}
         </button>
-      ) : (
-        <p className="vipp-hint">{copy.max}</p>
-      )}
+      ) : null}
+      <p className="vipp-hint">
+        {copy.max} <a href={`mailto:${VIP_EXTRA_CHILDREN_CONTACT}`}>{VIP_EXTRA_CHILDREN_CONTACT}</a>
+      </p>
     </VipSection>
   );
 }

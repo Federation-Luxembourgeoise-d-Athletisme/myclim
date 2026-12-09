@@ -45,16 +45,18 @@ function createEmptyVipFormData(overrides = {}) {
   };
 }
 
-// Enfants d'une inscription VIP (formulaire /vip) : 2 au plus, chacun a
-// besoin d'une entrée (Margot, 09/12/2026). Prénom et nom séparés, année de
-// naissance facultative.
-const VIP_MAX_CHILDREN = 2;
+// Enfants d'une inscription VIP (formulaire /vip) : une invitation donne droit
+// à +1 accompagnant et +1 enfant ; pour plus d'enfants, écrire à events@fla.lu
+// (Margot, 09/12/2026). Chaque enfant a besoin d'une entrée. Prénom et nom
+// séparés, année de naissance facultative.
+const VIP_MAX_CHILDREN = 1;
+const VIP_EXTRA_CHILDREN_CONTACT = "events@fla.lu";
 
 function createEmptyVipChild() {
   return { firstName: "", lastName: "", birthYear: "" };
 }
 
-function normalizeVipChildren(children) {
+function normalizeVipChildren(children, max = VIP_MAX_CHILDREN) {
   if (!Array.isArray(children)) return [];
   return children
     .map((child) => ({
@@ -63,11 +65,13 @@ function normalizeVipChildren(children) {
       birthYear: normalizeVipText(child?.birthYear).replace(/\D/g, "").slice(0, 4),
     }))
     .filter((child) => child.firstName || child.lastName)
-    .slice(0, VIP_MAX_CHILDREN);
+    .slice(0, max);
 }
 
+// Lecture : on garde tous les enfants déjà enregistrés (inscriptions faites
+// quand la limite était de 2, ou ajoutés par l'équipe), seule la saisie est limitée.
 function getVipEntryChildren(entry = {}) {
-  return normalizeVipChildren(entry.children);
+  return normalizeVipChildren(entry.children, Infinity);
 }
 
 // « Léa Schmit (enfant, 2016) » / « Léa Schmit (child, 2016) ».
@@ -461,6 +465,7 @@ export {
   computeVipMissingPlaces,
   countVipEntryPlaces,
   VIP_MAX_CHILDREN,
+  VIP_EXTRA_CHILDREN_CONTACT,
   createEmptyVipChild,
   normalizeVipChildren,
   getVipEntryChildren,
