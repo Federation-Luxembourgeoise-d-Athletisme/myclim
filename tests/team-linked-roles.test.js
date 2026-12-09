@@ -33,3 +33,11 @@ test("linked roles per team", () => {
   assert.equal(leadRoleLinkedToTeam("Transport"), "");
   assert.equal(leadRoleLinkedToTeam("Médical team"), "");
 });
+
+test('a bare "Shuttle" is the Coque ↔ Arena minibus, not athlete transport', async () => {
+  const { isAthleteShuttleTeam } = await import('../src/app/team-linked-roles.js');
+  assert.equal(isAthleteShuttleTeam('Shuttle'), false);
+  assert.equal(isAthleteShuttleTeam('Navettes'), false);
+  assert.equal(isAthleteShuttleTeam('Athlete transport'), true);
+  assert.equal(isAthleteShuttleTeam('Navettes athlètes'), true);
+});

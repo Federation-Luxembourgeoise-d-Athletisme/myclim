@@ -150,6 +150,9 @@ const ORGANISATION_ACCESS = [
   { value: "organisation", label: "Organisation", role: "organisation", help: "Son planning, ses échéances et ses décomptes" },
   { value: "staff", label: "Staff FLA", role: "gestionnaire", help: "Gestionnaire : toute la gestion sauf le budget" },
   { value: "lunex", label: "LUNEX Student", role: "gestionnaire", help: "Gestionnaire : toute la gestion sauf le budget" },
+  // Kinés (Margot, 09/12/2026) : pas des bénévoles (pas de candidature ni
+  // d'équipe bénévole) ; une équipe organisation « Kinés » leur donne la page Kiné.
+  { value: "physio", label: "Kiné", role: "kine", help: "Page Kiné : créneaux de soins des athlètes" },
 ];
 
 // Modules ouverts à toute une équipe (Margot, 12/11/2026 : l'accès des

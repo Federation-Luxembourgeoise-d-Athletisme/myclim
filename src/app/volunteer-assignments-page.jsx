@@ -20,6 +20,8 @@ import { ASSIGNMENT_MAIL_DOC_PATH, fillAssignmentMail, normalizeAssignmentMail }
 import { getAppBaseUrl } from "../services/app-url";
 import { buildBasketCarrierRoster, isBasketCarrierTeam } from "./basket-carrier-team";
 import { useU14RequestsList } from "./u14-hooks";
+import { useOrganisationTeams } from "./organisation-hooks";
+import { listOrganisationVolunteerLeads } from "./organisation-teams";
 import { getU14ChildStage } from "./u14-stage";
 import "./teams-workspace.css";
 import {
@@ -157,14 +159,28 @@ export function VolunteerAssignmentsPage({
   // « Porte-panier », les enfants retenus comptent dans ses places.
   const { requests: u14Requests } = useU14RequestsList(true);
   const basketRoster = useMemo(() => buildBasketCarrierRoster(u14Requests, (request) => getU14ChildStage(request)), [u14Requests]);
+  // Chefs venus des équipes organisation (« Chef·fe de » dans Équipes
+  // organisation, p. ex. étudiants LUNEX) : comptés comme chefs de l'équipe
+  // bénévole sans en être membres.
+  const { teams: organisationTeams } = useOrganisationTeams(true);
+  const organisationLeadsByRole = useMemo(() => listOrganisationVolunteerLeads(organisationTeams), [organisationTeams]);
   const board = useMemo(
     () =>
       buildTeamBoard(teams, volunteers).map((entry) => {
-        if (!isBasketCarrierTeam(entry.team.roleName)) return entry;
+        const organisationLeads = organisationLeadsByRole[entry.team.id] || [];
+        const leads = entry.leads + organisationLeads.length;
+        const next = {
+          ...entry,
+          organisationLeads,
+          leads,
+          missingLeads: Math.max(entry.expectedLeads - leads, 0),
+          missingLead: entry.expectedLeads > 0 && leads < entry.expectedLeads,
+        };
+        if (!isBasketCarrierTeam(entry.team.roleName)) return next;
         const placed = entry.placed + basketRoster.retained;
-        return { ...entry, basketChildren: basketRoster.rows, placed, missing: Math.max(entry.needed - placed, 0) };
+        return { ...next, basketChildren: basketRoster.rows, placed, missing: Math.max(entry.needed - placed, 0) };
       }),
-    [teams, volunteers, basketRoster],
+    [teams, volunteers, basketRoster, organisationLeadsByRole],
   );
   const activeVolunteers = useMemo(() => volunteers.filter((volunteer) => volunteer.workflowStatus !== "Annulé"), [volunteers]);
   const toInform = useMemo(() => activeVolunteers.filter(needsInforming), [activeVolunteers]);
@@ -643,7 +659,10 @@ export function VolunteerAssignmentsPage({
           </div>
           <ul className="tw-tl">
             {visibleBoard.map((item) => {
-              const leadNames = item.members.filter((member) => member.memberRole === TEAM_LEAD_ROLE).map((member) => nameOf(member.volunteer));
+              const leadNames = [
+                ...item.organisationLeads.map((lead) => `${lead.firstName} ${lead.lastName}`.trim()),
+                ...item.members.filter((member) => member.memberRole === TEAM_LEAD_ROLE).map((member) => nameOf(member.volunteer)),
+              ];
               const replacements = item.members.filter((member) => member.memberRole === REPLACEMENT_ROLE).length;
               const expectedLeads = item.expectedLeads;
               return (
@@ -778,11 +797,24 @@ export function VolunteerAssignmentsPage({
                 <span>{tr("Autres équipes", "Other teams")}</span>
                 <span />
               </div>
-              {entry.members.length ? null : (
+              {entry.members.length || entry.organisationLeads.length ? null : (
                 <p className="tw-empty">
                   {tr("Personne dans cette équipe. Ajoutez quelqu'un ci-dessous ou depuis « À placer ».", "No one in this team yet. Add someone below or from \"To place\".")}
                 </p>
               )}
+              {/* Chefs venus d'une équipe organisation : modifiés dans Équipes organisation. */}
+              {entry.organisationLeads.map((lead) => (
+                <div key={`org-${lead.teamId}-${lead.memberId}`} className="tw-row tw-row--org">
+                  <span className="tw-row__name">
+                    <strong>{`${lead.firstName} ${lead.lastName}`.trim()}</strong>
+                    <small>{lead.teamName}</small>
+                  </span>
+                  <span className="tw-org-lead">{tr("Chef d'équipe", "Team lead")}</span>
+                  <span className="tw-org-muted">{tr("Organisation", "Organisation")}</span>
+                  <Link className="tw-org-muted" to="/app/equipes/organisation">{tr("Modifier", "Edit")}</Link>
+                  <span />
+                </div>
+              ))}
               {entry.members.map(({ volunteer, memberRole }) => {
                 const otherTeams = getAssignedTeams(volunteer).filter((name) => !sameName(name, team.roleName));
                 return (

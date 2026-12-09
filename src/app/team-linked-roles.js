@@ -21,11 +21,13 @@ function normalizeTeamName(value) {
     .trim();
 }
 
-// « Athlete shuttle(s) », « Navettes athlètes », « Athlete transport »,
-// « Transport athlètes »… mais pas « Transport » tout court.
+// « Athlete transport », « Athlete shuttle », « Transport athlètes », « Navettes
+// athlètes »… mais pas « Transport » ni « Shuttle » seuls : Margot, 09/12/2026,
+// le shuttle, c'est le minibus Coque ↔ Arena du jour J (équipe Transport) ;
+// le transport athlètes est la tâche « Autour du meeting ».
 function isAthleteShuttleTeam(teamName) {
   const name = normalizeTeamName(teamName);
-  return /\b(shuttles?|navettes?)\b/.test(name) || /\bathlete?s?\b.*\btransport\b|\btransport\b.*\bathlete?s?\b/.test(name);
+  return /\bathlete?s?\b.*\b(transports?|shuttles?|navettes?)\b|\b(transports?|shuttles?|navettes?)\b.*\bathlete?s?\b/.test(name);
 }
 
 function isMedicalTeam(teamName) {

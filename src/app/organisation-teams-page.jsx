@@ -61,6 +61,7 @@ const ACCESS_LABELS_EN = {
   organisation: { label: "Organisation", help: "Own planning, deadlines and expense claims" },
   staff: { label: "FLA Staff", help: "Manager: all management except the budget" },
   lunex: { label: "LUNEX Student", help: "Manager: all management except the budget" },
+  physio: { label: "Physio", help: "Physio page: athletes' treatment slots" },
 };
 const MODULE_LABELS_EN = {
   animation: {
@@ -816,14 +817,14 @@ export function OrganisationTeamsPage() {
             <p className="orgt-hint">
               Accès <strong>Organisation</strong> : le membre voit son planning, les tâches de son équipe dans le Rétroplanning
               (et peut en changer le statut) et ses décomptes. <strong>Staff FLA</strong> et <strong>LUNEX Student</strong> : rôle gestionnaire, toute la gestion
-              sauf le budget. <strong>Modules</strong> : cochés pour l'équipe, ils s'ajoutent à l'accès de chaque membre qui a
+              sauf le budget. <strong>Kiné</strong> : la page Kiné (créneaux de soins des athlètes), sans candidature bénévole. <strong>Modules</strong> : cochés pour l'équipe, ils s'ajoutent à l'accès de chaque membre qui a
               un compte (ex. <em>Animation</em> pour les speakers) et se retirent quand le membre quitte l'équipe.{" "}
               {isAdmin ? "« Envoyer le lien » crée son compte avec ces droits." : "Seul un admin peut envoyer les liens d'activation."}
             </p>,
             <p className="orgt-hint">
               <strong>Organisation</strong> access: the member sees their planning, their team&apos;s tasks in the Retro-planning
               (and can change their status) and their expense claims. <strong>FLA Staff</strong> and <strong>LUNEX Student</strong>: manager role, all
-              management except the budget. <strong>Modules</strong>: ticked for the team, they are added to the access of every member with
+              management except the budget. <strong>Physio</strong>: the Physio page (athletes' treatment slots), without a volunteer application. <strong>Modules</strong>: ticked for the team, they are added to the access of every member with
               an account (e.g. <em>Commentary</em> for the speakers) and removed when the member leaves the team.{" "}
               {isAdmin ? "\"Send link\" creates their account with these rights." : "Only an admin can send activation links."}
             </p>,
