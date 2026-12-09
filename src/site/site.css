@@ -6469,7 +6469,7 @@
 
 .pp-schedule li {
   display: grid;
-  grid-template-columns: 80px 1fr;
+  grid-template-columns: 110px 1fr;
   gap: 12px;
   padding: 12px 16px;
   background: var(--site-card);

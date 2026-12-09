@@ -3,6 +3,7 @@ import { NavLink } from "react-router-dom";
 import { isPreprogramOpenForEdition, useActiveEdition, useSiteEditionYear } from "../app/edition";
 import { useLanguage } from "../app/language-context";
 import { useMeetingEditions } from "../app/meeting-history-hooks";
+import { sortByTimeWhenComplete, withTimetableTimes } from "./preprogramme-schedule-times";
 import business1 from "../assets/site-gallery/preprog-business-1.jpg";
 import business2 from "../assets/site-gallery/preprog-business-2.jpg";
 import influencer from "../assets/site-gallery/preprog-influencer.jpg";
@@ -143,10 +144,15 @@ export function SitePreProgramme() {
   const birthYears = getYouthBirthYears(year);
   const eventDate = toDate(edition?.date);
   const venue = edition?.venue || "Coque, Luxembourg";
-  const schedule = (Array.isArray(edition?.preprogrammeSchedule) ? edition.preprogrammeSchedule : [])
-    .filter((line) => line?.visible !== false && (line.labelEn || line.labelFr))
-    .map((line) => ({ time: line.time, label: (language === "fr" ? line.labelFr : line.labelEn) || line.labelEn || line.labelFr }));
-  const firstTime = schedule.find((line) => line.time)?.time;
+  // Heures reprises de la timetable (Programme horaire) quand l'admin n'en a pas tapé.
+  const publicTimetable = edition?.timetableStatus === "visible" ? edition?.timetable : [];
+  const schedule = sortByTimeWhenComplete(
+    withTimetableTimes(Array.isArray(edition?.preprogrammeSchedule) ? edition.preprogrammeSchedule : [], publicTimetable)
+      .filter((line) => line?.visible !== false && (line.labelEn || line.labelFr))
+      .map((line) => ({ time: line.displayTime, label: (language === "fr" ? line.labelFr : line.labelEn) || line.labelEn || line.labelFr })),
+    (line) => line.time,
+  );
+  const firstTime = schedule.find((line) => line.time)?.time.slice(0, 5);
   const openingLabel = preprogramOpeningDate
     ? preprogramOpeningDate.toLocaleString(locale, { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })
     : "";
