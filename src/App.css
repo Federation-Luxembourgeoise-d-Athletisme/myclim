@@ -12677,14 +12677,16 @@ body.mdp-body--full { overflow: hidden; }
 .vip-admin .data-table--vip-invitations th:nth-child(2),
 .vip-admin .data-table--vip-invitations td:nth-child(2) { width: 25%; }
 .vip-admin .data-table--vip-invitations th:nth-child(3),
-.vip-admin .data-table--vip-invitations td:nth-child(3) { width: 24%; }
+.vip-admin .data-table--vip-invitations td:nth-child(3) { width: 64px; }
 .vip-admin .data-table--vip-invitations th:nth-child(4),
-.vip-admin .data-table--vip-invitations td:nth-child(4) { width: 17%; }
+.vip-admin .data-table--vip-invitations td:nth-child(4) { width: 22%; }
 .vip-admin .data-table--vip-invitations th:nth-child(5),
-.vip-admin .data-table--vip-invitations td:nth-child(5) { width: 14%; }
+.vip-admin .data-table--vip-invitations td:nth-child(5) { width: 15%; }
 .vip-admin .data-table--vip-invitations th:nth-child(6),
-.vip-admin .data-table--vip-invitations td:nth-child(6) { width: 108px; }
-.vip-admin .data-table--vip-invitations td:nth-child(3) span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vip-admin .data-table--vip-invitations td:nth-child(6) { width: 13%; }
+.vip-admin .data-table--vip-invitations th:nth-child(7),
+.vip-admin .data-table--vip-invitations td:nth-child(7) { width: 108px; }
+.vip-admin .data-table--vip-invitations td:nth-child(4) span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vip-admin .vip-table-inline-select--stacked { display: grid; gap: 2px; justify-items: start; }
 .vip-admin .data-table--vip-invitations .vip-table-inline-select select { width: 64px; min-width: 0; padding: 0 6px; border-radius: 6px; }
 .vip-row-actions { position: relative; display: flex; gap: 4px; }

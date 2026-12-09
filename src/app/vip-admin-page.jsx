@@ -50,6 +50,7 @@ import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
 import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
 import { VipToursTab } from "./vip-tours-tab";
+import { buildVipGreeting } from "../services/vip-greeting";
 import "./vip-tours-tab.css";
 import { getBusinessRacePack, getBusinessRaceTeamCount, isBusinessRacePortal } from "./business-race-helpers";
 
@@ -66,12 +67,18 @@ async function downloadWorkbook(workbook, filename) {
   window.setTimeout(() => URL.revokeObjectURL(url), 0);
 }
 
+// « Partenaire » avait été mis par défaut à toutes les fiches importées : on
+// ne l'affiche plus (catégorie retirée le 09/12/2026, Margot).
 function mapVipInvitation(snapshot) {
+  const data = snapshot.data();
   return {
     id: snapshot.id,
-    ...snapshot.data(),
+    ...data,
+    category: String(data?.category || "").trim() === "Partenaire" ? "" : data?.category || "",
   };
 }
+
+const VIP_CIVILITY_BUTTON = { "": "?", M: "M.", Mme: "Mme", none: "—" };
 
 function mapVipPublicRegistration(snapshot) {
   return {
@@ -136,7 +143,12 @@ const INVITATION_SORT_VALUES = {
   email: (invitation) => invitation.email || "",
   invited: (invitation) => (invitation.invitedThisEdition === "oui" ? 0 : 1),
   matching: (invitation) => (invitation.matchedRegistration ? 0 : 1),
+  // « À choisir » d'abord, pour retrouver vite les civilités manquantes.
+  civility: (invitation) => ({ M: 1, Mme: 2, none: 3 })[invitation.civility] || 0,
 };
+
+// Bouton civilité de la liste : un clic passe à la suivante.
+const VIP_CIVILITY_CYCLE = { "": "M", M: "Mme", Mme: "none", none: "M" };
 
 function compareInvitations(left, right, sort) {
   const byName = String(INVITATION_SORT_VALUES.name(left)).localeCompare(String(INVITATION_SORT_VALUES.name(right)), "fr", { sensitivity: "base" });
@@ -602,6 +614,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       organization: invitationForm.organization,
       email: String(invitationForm.email || "").trim().toLowerCase(),
       category: invitationForm.category,
+      civility: invitationForm.civility || "",
       invitationMailLanguage: invitationForm.invitationMailLanguage || "fr",
       mailGreetingLabel: invitationForm.mailGreetingLabel,
       notes: invitationForm.notes,
@@ -639,6 +652,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       organization: editingInvitationForm.organization,
       email: String(editingInvitationForm.email || "").trim().toLowerCase(),
       category: editingInvitationForm.category,
+      civility: editingInvitationForm.civility || "",
       invitationMailLanguage: editingInvitationForm.invitationMailLanguage || "fr",
       mailGreetingLabel: editingInvitationForm.mailGreetingLabel,
       notes: editingInvitationForm.notes,
@@ -664,7 +678,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       lastName: invitation.lastName || "",
       email: invitation.email || "",
       organization: invitation.organization || "",
-      category: invitation.category || "Partenaire",
+      category: invitation.category || "",
+      civility: invitation.civility || "",
       invitationMailLanguage: invitation.invitationMailLanguage || "fr",
       mailGreetingLabel: invitation.mailGreetingLabel || "",
       invitedThisEdition: getInvitationCurrentEditionValue(invitation, activeEditionId),
@@ -784,7 +799,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
 
   function buildInvitationMailFor(buildVipInvitationMail, invitation) {
     return buildVipInvitationMail({
-      category: invitation.category,
+      civility: invitation.civility,
       email: String(invitation.email || "").trim(),
       firstName: invitation.firstName,
       greetingLabel: invitation.mailGreetingLabel,
@@ -876,6 +891,31 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
 
   function handleClearInvitationSelection() {
     setSelectedInvitationIds(new Set());
+  }
+
+  async function handleInvitationCivility(invitation, civility) {
+    try {
+      await updateDoc(doc(db, "vipInvitations", invitation.id), { civility, updatedAt: serverTimestamp() });
+    } catch (civilityError) {
+      console.error("VIP civility update failed", civilityError);
+      setError(tr("La civilité n'a pas pu être enregistrée.", "The title could not be saved."));
+    }
+  }
+
+  // Civilité pour toutes les invitations cochées (« Bonjour Monsieur Goergen »).
+  async function handleBulkCivility(civility) {
+    if (!civility || !selectedInvitationIds.size) return;
+    setError("");
+    setStatusMessage("");
+    try {
+      await Promise.all(
+        [...selectedInvitationIds].map((id) => updateDoc(doc(db, "vipInvitations", id), { civility, updatedAt: serverTimestamp() })),
+      );
+      setStatusMessage(tr(`Civilité mise à jour pour ${selectedInvitationIds.size} invité(s).`, `Title updated for ${selectedInvitationIds.size} guest(s).`));
+    } catch (bulkError) {
+      console.error("VIP bulk civility failed", bulkError);
+      setError(tr("La civilité n'a pas pu être enregistrée.", "The title could not be saved."));
+    }
   }
 
   function handleSendSelectedInvitations() {
@@ -1507,6 +1547,14 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                   <option value="en">{t("vipLangEnglish")}</option>
                 </select>
               </AuthFormField>
+              <AuthFormField label={tr("Civilité (mail)", "Title (e-mail)")}>
+                <select name="civility" value={invitationForm.civility || ""} onChange={handleInvitationChange}>
+                  <option value="">{tr("À choisir", "To choose")}</option>
+                  <option value="M">Monsieur</option>
+                  <option value="Mme">Madame</option>
+                  <option value="none">{tr("Sans civilité", "No title")}</option>
+                </select>
+              </AuthFormField>
               <AuthFormField label={t("vipFieldMailGreeting")}>
                 <input
                   name="mailGreetingLabel"
@@ -1674,6 +1722,18 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               <button className="button button--secondary" type="button" onClick={handleClearInvitationSelection}>
                 {t("vipClearSelection")}
               </button>
+              <select
+                className="vip-bulk-civility"
+                aria-label={tr("Civilité pour la sélection", "Title for the selection")}
+                disabled={!selectedInvitationIds.size}
+                value=""
+                onChange={(event) => handleBulkCivility(event.target.value)}
+              >
+                <option value="">{tr("Civilité de la sélection…", "Title for selection…")}</option>
+                <option value="M">Monsieur</option>
+                <option value="Mme">Madame</option>
+                <option value="none">{tr("Sans civilité", "No title")}</option>
+              </select>
               <button className="button button--primary" type="button" onClick={handleSendSelectedInvitations}>
                 {t("vipSendToSelected")}
               </button>
@@ -1685,6 +1745,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                     {[
                       { key: "sent", label: t("vipColSel"), className: "vip-table-checkbox-col", tip: tr("Trier : invitations envoyées (✓) / pas encore (✕)", "Sort: invitations sent (✓) / not yet (✕)") },
                       { key: "name", label: t("vipColGuest") },
+                      { key: "civility", label: tr("Civilité", "Title"), className: "vip-civility-col", tip: tr("M. / Mme / — (sans) : un clic sur le bouton change. Trier met les « ? » en premier.", "Mr / Ms / — (none): click the button to change. Sorting puts \"?\" first.") },
                       { key: "email", label: t("vipColContact") },
                       { key: "invited", label: tr(`Invité en ${activeEditionId} ?`, `Invited in ${activeEditionId}?`) },
                       { key: "matching", label: t("vipColMatching") },
@@ -1745,9 +1806,27 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                               {invitation.organization ? (
                                 <span className="vip-table-org">{invitation.organization} · </span>
                               ) : null}
-                              {invitation.category || "—"} · {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
+                              {invitation.category ? `${invitation.category} · ` : ""}
+                              {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
                             </span>
                           </div>
+                        </td>
+                        <td className="vip-civility-col">
+                          {(() => {
+                            const current = VIP_CIVILITY_BUTTON[invitation.civility] ? invitation.civility || "" : "";
+                            const greeting = buildVipGreeting({ ...invitation, greetingLabel: invitation.mailGreetingLabel, language: invitation.invitationMailLanguage });
+                            return (
+                              <button
+                                type="button"
+                                className={`vip-civility-btn vip-civility-btn--${current || "unset"}`}
+                                title={`${tr("Dans le mail", "In the e-mail")} : « ${greeting} »
+${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms → none)")}`}
+                                onClick={() => handleInvitationCivility(invitation, VIP_CIVILITY_CYCLE[current])}
+                              >
+                                {VIP_CIVILITY_BUTTON[current]}
+                              </button>
+                            );
+                          })()}
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
@@ -1834,7 +1913,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                       </tr>
                       {editingInvitationId === invitation.id ? (
                         <tr className="vip-inline-editor-row">
-                          <td colSpan="6">
+                          <td colSpan="7">
                             <form className="vip-inline-editor" onSubmit={handleEditingInvitationSubmit}>
                               <input autoFocus name="firstName" required placeholder={t("vipFieldFirstName")} value={editingInvitationForm.firstName} onChange={handleEditingInvitationChange} />
                               <input name="lastName" required placeholder={t("vipFieldLastName")} value={editingInvitationForm.lastName} onChange={handleEditingInvitationChange} />
@@ -1860,6 +1939,18 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                               >
                                 <option value="fr">{t("vipLangFrench")}</option>
                                 <option value="en">{t("vipLangEnglish")}</option>
+                              </select>
+                              <select
+                                name="civility"
+                                aria-label={tr("Civilité", "Title")}
+                                title={tr("Civilité dans le mail : « Bonjour Monsieur Goergen »", "Title in the e-mail: \"Dear Mr Goergen\"")}
+                                value={editingInvitationForm.civility || ""}
+                                onChange={handleEditingInvitationChange}
+                              >
+                                <option value="">{tr("Civilité…", "Title…")}</option>
+                                <option value="M">Monsieur</option>
+                                <option value="Mme">Madame</option>
+                                <option value="none">{tr("Sans civilité", "No title")}</option>
                               </select>
                               <input
                                 name="mailGreetingLabel"
@@ -1892,7 +1983,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                   ))}
                   {filteredInvitationRows.length === 0 ? (
                     <tr>
-                      <td colSpan="6">{t("vipNoInvitations")}</td>
+                      <td colSpan="7">{t("vipNoInvitations")}</td>
                     </tr>
                   ) : null}
                 </tbody>

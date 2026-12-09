@@ -16,7 +16,6 @@ const VIP_TOUR_OPTIONS = [
 const VIP_INVITATION_CATEGORY_SUGGESTIONS = [
   "Comité directeur",
   "Président(e) de club",
-  "Partenaire",
   "Institution",
   "Presse",
   "Invité d'honneur",
@@ -171,7 +170,8 @@ function createEmptyVipInvitationData(overrides = {}) {
     lastName: "",
     email: "",
     organization: "",
-    category: "Partenaire",
+    category: "",
+    civility: "",
     invitationMailLanguage: "fr",
     mailGreetingLabel: "",
     invitedThisEdition: "oui",

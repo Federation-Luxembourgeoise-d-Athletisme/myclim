@@ -346,7 +346,7 @@ const VIP_PUBLIC_COPY = {
     ],
     programmeTitle: "Programme de l'après-midi",
     programme: [
-      ["🚪", "14h00", "Ouverture des portes"],
+      ["🚪", "14h00", "Ouverture des portes : porte principale de l'Arena, puis bureau VIP"],
       ["🧭", "14h15", "Visites VIP (environ 40 min)"],
       ["🏃", "15h00", "Pré-programme"],
       ["⭐", "16h00", "Programme international"],
@@ -382,7 +382,7 @@ const VIP_PUBLIC_COPY = {
     ],
     programmeTitle: "Afternoon programme",
     programme: [
-      ["🚪", "2:00 PM", "Doors open"],
+      ["🚪", "2:00 PM", "Doors open: main entrance of the Arena, then the VIP desk"],
       ["🧭", "2:15 PM", "VIP tours (about 40 min)"],
       ["🏃", "3:00 PM", "Pre-programme"],
       ["⭐", "4:00 PM", "International programme"],
@@ -418,7 +418,7 @@ const VIP_PUBLIC_COPY = {
     ],
     programmeTitle: "Programm am Nachmittag",
     programme: [
-      ["🚪", "14:00", "Einlass"],
+      ["🚪", "14:00", "Einlass: Haupteingang der Arena, danach VIP-Schalter"],
       ["🧭", "14:15", "VIP-Führungen (ca. 40 Min.)"],
       ["🏃", "15:00", "Vorprogramm"],
       ["⭐", "16:00", "Internationales Programm"],
