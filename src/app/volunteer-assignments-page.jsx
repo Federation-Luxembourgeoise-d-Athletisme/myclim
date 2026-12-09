@@ -169,7 +169,19 @@ export function VolunteerAssignmentsPage({
       // Athlete transport (navettes athlètes) : gérée dans Autour du meeting
       // (Margot, 09/12/2026), pas dans la liste des équipes du dimanche.
       buildTeamBoard(teams.filter((team) => !isAthleteShuttleTeam(team.roleName)), volunteers).map((entry) => {
-        const organisationLeads = organisationLeadsByRole[entry.team.id] || [];
+        // Un chef organisation déjà membre bénévole de l'équipe n'est montré
+        // (et compté) qu'une fois : sa ligne bénévole suffit.
+        const memberKeys = new Set(
+          entry.members.flatMap(({ volunteer }) => [
+            `${volunteer.firstName} ${volunteer.lastName}`.trim().toLowerCase(),
+            (volunteer.email || "").trim().toLowerCase(),
+          ]).filter(Boolean),
+        );
+        const organisationLeads = (organisationLeadsByRole[entry.team.id] || []).filter(
+          (lead) =>
+            !memberKeys.has(`${lead.firstName} ${lead.lastName}`.trim().toLowerCase()) &&
+            !memberKeys.has((lead.email || "").trim().toLowerCase()),
+        );
         const leads = entry.leads + organisationLeads.length;
         const next = {
           ...entry,
