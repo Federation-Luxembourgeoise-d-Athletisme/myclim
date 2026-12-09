@@ -1668,6 +1668,7 @@ export function WebsiteEditionPage({ Panel, section }) {
           <PreprogrammeScheduleEditor
             key={effectiveYear}
             schedule={selectedEdition.preprogrammeSchedule}
+            timetable={selectedEdition.timetable}
             onSave={(lines) => updateEdition(effectiveYear, { preprogrammeSchedule: lines })}
           />
 

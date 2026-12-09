@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { withTimetableTimes } from "../site/preprogramme-schedule-times";
 
 // Lignes proposées quand l'édition n'a pas encore de déroulé : à compléter
 // avec les heures, et à masquer au besoin (case « Afficher »).
@@ -32,7 +33,7 @@ function normalizeSchedule(value) {
 
 // Déroulé du pré-programme affiché sur la page publique /programme. Chaque
 // ligne peut être masquée ; sans ligne visible, le bloc disparaît du site.
-function PreprogrammeScheduleEditor({ schedule, onSave }) {
+function PreprogrammeScheduleEditor({ schedule, timetable, onSave }) {
   const [lines, setLines] = useState(() => normalizeSchedule(schedule));
   const [isSaving, setIsSaving] = useState(false);
   const [message, setMessage] = useState("");
@@ -68,6 +69,8 @@ function PreprogrammeScheduleEditor({ schedule, onSave }) {
     }
   }
 
+  const timetableTimes = useMemo(() => withTimetableTimes(lines, timetable).map((line) => line.timetableTime), [lines, timetable]);
+
   const visibleCount = lines.filter((line) => line.visible).length;
 
   return (
@@ -76,10 +79,10 @@ function PreprogrammeScheduleEditor({ schedule, onSave }) {
         Pré-programme — déroulé affiché sur le site
       </div>
       <p style={{ fontSize: "0.75rem", color: "#6b7280", margin: "0 0 12px" }}>
-        Heure facultative (une ligne sans heure s'affiche dans l'ordre de la liste). Décochez « Afficher » pour cacher une ligne
+        Heure vide = reprise de la timetable (Programme horaire), affichée en gris ; une heure tapée ici l'emporte. Une ligne sans heure s'affiche dans l'ordre de la liste. Décochez « Afficher » pour cacher une ligne
         {visibleCount ? "" : " — aucune ligne visible : le bloc n'apparaît pas sur le site"}.
       </p>
-      <div style={{ display: "grid", gridTemplateColumns: "70px minmax(0, 1fr) minmax(0, 1fr) 80px 96px", gap: 6, alignItems: "center" }}>
+      <div style={{ display: "grid", gridTemplateColumns: "100px minmax(0, 1fr) minmax(0, 1fr) 80px 96px", gap: 6, alignItems: "center" }}>
         <span style={{ fontSize: "0.7rem", color: "#6b7280" }}>Heure</span>
         <span style={{ fontSize: "0.7rem", color: "#6b7280" }}>Texte anglais</span>
         <span style={{ fontSize: "0.7rem", color: "#6b7280" }}>Texte français</span>
@@ -87,7 +90,7 @@ function PreprogrammeScheduleEditor({ schedule, onSave }) {
         <span />
         {lines.map((line, index) => (
           <div key={index} style={{ display: "contents" }}>
-            <input aria-label="Heure" placeholder="14:00" style={inputStyle} value={line.time} onChange={(event) => updateLine(index, "time", event.target.value)} />
+            <input aria-label="Heure" placeholder={timetableTimes[index] || "14:00"} title={timetableTimes[index] ? `Timetable : ${timetableTimes[index]}` : ""} style={inputStyle} value={line.time} onChange={(event) => updateLine(index, "time", event.target.value)} />
             <input aria-label="Texte anglais" style={inputStyle} value={line.labelEn} onChange={(event) => updateLine(index, "labelEn", event.target.value)} />
             <input aria-label="Texte français" style={inputStyle} value={line.labelFr} onChange={(event) => updateLine(index, "labelFr", event.target.value)} />
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: "0.8rem" }}>
