@@ -159,6 +159,16 @@ function formatSentTip(sentAt, tr) {
   return tr(`Invitation envoyée le ${day}`, `Invitation sent on ${day}`);
 }
 
+// Liste des inscrits : tri et groupes par tour (09/12/2026).
+const REGISTRATION_TOUR_ICON = { coque: "🏟️", coulisses: "🎬", none: "🪑" };
+const REGISTRATION_TOUR_ORDER = { coque: 0, coulisses: 1, none: 2 };
+const REGISTRATION_BADGE_ORDER = { non_imprime: 0, en_file: 1, imprime: 2 };
+
+function registrationTourKey(registration) {
+  const value = String(registration?.vipTourChoice || "none").trim().toLowerCase();
+  return value in REGISTRATION_TOUR_ORDER ? value : "none";
+}
+
 function formatRegistrationSource(sourceType, t) {
   switch (String(sourceType || "").trim()) {
     case "public_form":
@@ -273,6 +283,10 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   const [registrationSourceFilter, setRegistrationSourceFilter] = useState("tous");
   const [registrationBadgeFilter, setRegistrationBadgeFilter] = useState("tous");
   const [registrationTourFilter, setRegistrationTourFilter] = useState("tous");
+  const [registrationSort, setRegistrationSort] = useState({ key: "tour", dir: "asc" });
+  function toggleRegistrationSort(key) {
+    setRegistrationSort((current) => (current.key === key ? { key, dir: current.dir === "asc" ? "desc" : "asc" } : { key, dir: "asc" }));
+  }
   const [selectedInvitationIds, setSelectedInvitationIds] = useState(() => new Set());
   const [mailPreview, setMailPreview] = useState(null);
   const [mailSending, setMailSending] = useState(false);
@@ -998,7 +1012,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       ];
       sheet.getRow(1).font = { bold: true };
 
-      filteredRegistrationRows.forEach((registration) => {
+      sortedRegistrationRows.forEach((registration) => {
         sheet.addRow({
           firstName: registration.firstName || "",
           lastName: registration.lastName || "",
@@ -1232,6 +1246,9 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   );
 
   // Personnes inscrites à un tour (invité + accompagnant + enfants), toutes sources.
+  const registrationTourName = (value) =>
+    ({ coque: tr("La Coque", "The Coque"), coulisses: tr("Coulisses", "Behind the scenes"), none: tr("Pas de tour", "No tour") })[value] || value;
+
   const tourPeopleCount = useMemo(
     () =>
       registrationRows
@@ -1264,6 +1281,27 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       }),
     [registrationBadgeFilter, registrationRows, registrationSearch, registrationSourceFilter, registrationTourFilter],
   );
+
+  const sortedRegistrationRows = useMemo(() => {
+    const byName = (left, right) =>
+      `${left.lastName || ""} ${left.firstName || ""}`.localeCompare(`${right.lastName || ""} ${right.firstName || ""}`, "fr", { sensitivity: "base" });
+    const keyOf = {
+      name: () => 0,
+      people: (row) => countVipEntryPlaces(row),
+      source: (row) => `${row.sourceType || ""} ${partnerPortals.find((portal) => portal.id === row.portalId)?.organizationName || ""}`,
+      tour: (row) => REGISTRATION_TOUR_ORDER[registrationTourKey(row)],
+      badge: (row) => REGISTRATION_BADGE_ORDER[row.badgePrintStatus || "non_imprime"] ?? 0,
+      pickup: (row) => row.pickupPoint || "Accueil VIP",
+    }[registrationSort.key] || (() => 0);
+    const direction = registrationSort.dir === "desc" ? -1 : 1;
+    return [...filteredRegistrationRows].sort((left, right) => {
+      const a = keyOf(left);
+      const b = keyOf(right);
+      const primary = typeof a === "number" && typeof b === "number" ? a - b : String(a).localeCompare(String(b), "fr", { sensitivity: "base" });
+      if (primary) return primary * direction;
+      return registrationSort.key === "name" ? byName(left, right) * direction : byName(left, right);
+    });
+  }, [filteredRegistrationRows, partnerPortals, registrationSort]);
 
   const selectedFilteredInvitationCount = useMemo(
     () => filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id)).length,
@@ -1933,131 +1971,195 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               </div>
             }
           >
-            <div className="vip-admin-filters">
+            <div className="vip-filterbar">
               <input
+                className="vip-filterbar__search"
                 type="search"
                 placeholder={t("vipSearchPlaceholder")}
                 value={registrationSearch}
                 onChange={(event) => setRegistrationSearch(event.target.value)}
               />
-              <select value={registrationSourceFilter} onChange={(event) => setRegistrationSourceFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllSources")}</option>
-                <option value="public_form">{t("vipSourcePublicForm")}</option>
-                <option value="partner_portal">{t("vipSourcePartnerPortal")}</option>
-                <option value="forced_from_invitation">{t("vipSourceForced")}</option>
-                <option value="admin_manual">{t("vipSourceAdminManual")}</option>
-              </select>
-              <select value={registrationBadgeFilter} onChange={(event) => setRegistrationBadgeFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllAccreditations")}</option>
-                <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
-                <option value="en_file">{t("vipBadgeQueued")}</option>
-                <option value="imprime">{t("vipBadgePrinted")}</option>
-              </select>
-              <select value={registrationTourFilter} onChange={(event) => setRegistrationTourFilter(event.target.value)}>
-                <option value="tous">{t("vipFilterAllTours")}</option>
-                {VIP_TOUR_OPTIONS.map((option) => (
-                  <option key={option.value} value={option.value}>
-                    {tourShortLabel(option.value)}
-                  </option>
+              <div className="vip-filterbar__chips" role="group" aria-label={t("vipColVipTour")}>
+                {["tous", ...VIP_TOUR_OPTIONS.map((option) => option.value)].map((value) => (
+                  <button
+                    key={value}
+                    type="button"
+                    className={`vip-chip${registrationTourFilter === value ? " is-active" : ""}`}
+                    onClick={() => setRegistrationTourFilter(value)}
+                  >
+                    {value === "tous" ? tr("Tous", "All") : `${REGISTRATION_TOUR_ICON[value]} ${registrationTourName(value)}`}
+                    <span className="vip-chip__count">
+                      {value === "tous" ? registrationRows.length : registrationRows.filter((row) => registrationTourKey(row) === value).length}
+                    </span>
+                  </button>
                 ))}
-              </select>
+              </div>
             </div>
-            <div className="vip-admin-tour-chips">
-              {VIP_TOUR_OPTIONS.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={`vip-admin-tour-chip${registrationTourFilter === option.value ? " is-active" : ""}`}
-                  title={getVipTourChoiceLabel(option.value)}
-                  onClick={() => setRegistrationTourFilter(registrationTourFilter === option.value ? "tous" : option.value)}
-                >
-                  {tourShortLabel(option.value)}
-                  <strong>{registrationRows.filter((row) => (row.vipTourChoice || "none") === option.value).length}</strong>
-                </button>
-              ))}
+            <div className="vip-filterbar vip-filterbar--selects">
+              <label className={`vip-filter${registrationSourceFilter !== "tous" ? " is-set" : ""}`}>
+                <span>{tr("Provenance", "Source")}</span>
+                <select value={registrationSourceFilter} onChange={(event) => setRegistrationSourceFilter(event.target.value)}>
+                  <option value="tous">{t("vipFilterAllSources")}</option>
+                  <option value="public_form">{t("vipSourcePublicForm")}</option>
+                  <option value="partner_portal">{t("vipSourcePartnerPortal")}</option>
+                  <option value="forced_from_invitation">{t("vipSourceForced")}</option>
+                  <option value="admin_manual">{t("vipSourceAdminManual")}</option>
+                </select>
+              </label>
+              <label className={`vip-filter${registrationBadgeFilter !== "tous" ? " is-set" : ""}`}>
+                <span>{t("vipColAccreditation")}</span>
+                <select value={registrationBadgeFilter} onChange={(event) => setRegistrationBadgeFilter(event.target.value)}>
+                  <option value="tous">{t("vipFilterAllAccreditations")}</option>
+                  <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
+                  <option value="en_file">{t("vipBadgeQueued")}</option>
+                  <option value="imprime">{t("vipBadgePrinted")}</option>
+                </select>
+              </label>
+              <div className="vip-filter">
+                <span>{tr("Trier", "Sort")}</span>
+                <div className="vip-filterbar__chips" role="group" aria-label={tr("Trier", "Sort")}>
+                  {[
+                    ["tour", tr("Par tour", "By tour")],
+                    ["name", tr("A → Z", "A → Z")],
+                  ].map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`vip-chip${registrationSort.key === key && registrationSort.dir === "asc" ? " is-active" : ""}`}
+                      onClick={() => setRegistrationSort({ key, dir: "asc" })}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <span className="vip-reg-total">
+                {tr(
+                  `${filteredRegistrationRows.length} inscription(s) · ${filteredRegistrationRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} personne(s)`,
+                  `${filteredRegistrationRows.length} registration(s) · ${filteredRegistrationRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} people`,
+                )}
+              </span>
             </div>
             <div className="table-wrap">
-              <table className="data-table data-table--vip">
+              <table className="data-table vip-reg-table">
                 <thead>
                   <tr>
-                    <th>{t("vipColRegistrant")}</th>
-                    <th>{t("vipColSourceMatching")}</th>
-                    <th>{t("vipColVipTour")}</th>
-                    <th>{t("vipColAccreditation")}</th>
-                    <th>{t("vipColPickup")}</th>
+                    {[
+                      ["name", tr("Inscrit", "Registrant")],
+                      ["people", tr("Pers.", "Ppl")],
+                      ["source", tr("Provenance", "Source")],
+                      ["tour", t("vipColVipTour")],
+                      ["badge", tr("Badge · retrait", "Badge · pickup")],
+                    ].map(([key, label]) => (
+                      <th key={key} className={`vip-reg-col-${key}`}>
+                        <button type="button" className="vip-sort" onClick={() => toggleRegistrationSort(key)}>
+                          {label}
+                          <span aria-hidden="true">
+                            {registrationSort.key === key ? (registrationSort.dir === "asc" ? "↑" : "↓") : "↕"}
+                          </span>
+                        </button>
+                      </th>
+                    ))}
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredRegistrationRows.map((registration) => (
-                    <tr key={`${registration.sourceCollection}-${registration.id}`}>
-                      <td>
-                        <div className="table-stack table-stack--tight">
-                          <strong>{buildVipFullName(registration) || "—"}</strong>
-                          <span title={registration.email || ""}>{registration.email || "—"}</span>
-                          <span className="vip-table-muted">{registration.organization || "—"}</span>
-                          {buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName }) || registration.hasCompanion ? (
-                            <span className="vip-table-muted">
-                              + {buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName }) || tr("accompagnant", "companion")}
+                  {sortedRegistrationRows.map((registration, index) => {
+                    const tourKey = registrationTourKey(registration);
+                    const previous = sortedRegistrationRows[index - 1];
+                    const showTourHeader = registrationSort.key === "tour" && (!previous || registrationTourKey(previous) !== tourKey);
+                    const groupRows = showTourHeader ? sortedRegistrationRows.filter((row) => registrationTourKey(row) === tourKey) : [];
+                    const badge = registration.badgePrintStatus || "non_imprime";
+                    const companionName = buildVipFullName({ firstName: registration.guestFirstName, lastName: registration.guestLastName });
+                    const sourceKind =
+                      registration.sourceType === "public_form" ? "public" : registration.sourceType === "partner_portal" ? "portal" : "team";
+                    return (
+                      <Fragment key={`${registration.sourceCollection}-${registration.portalId || ""}-${registration.id}`}>
+                        {showTourHeader ? (
+                          <tr className={`vip-reg-group vip-reg-group--${tourKey}`}>
+                            <td colSpan="5">
+                              <span aria-hidden="true">{REGISTRATION_TOUR_ICON[tourKey]}</span> {registrationTourName(tourKey)}
+                              {tourKey !== "none" ? <em> · 14h15</em> : null}
+                              <span className="vip-reg-group__count">
+                                {tr(
+                                  `${groupRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} pers.`,
+                                  `${groupRows.reduce((sum, row) => sum + countVipEntryPlaces(row), 0)} ppl`,
+                                )}
+                              </span>
+                            </td>
+                          </tr>
+                        ) : null}
+                        <tr>
+                          <td className="vip-reg-col-name">
+                            <strong className="vip-reg-name">{buildVipFullName(registration) || tr("Sans nom", "No name")}</strong>
+                            <span className="vip-reg-org">{registration.organization || "—"}</span>
+                            {registration.email ? <span className="vip-reg-mail" title={registration.email}>{registration.email}</span> : null}
+                            {companionName || registration.hasCompanion ? (
+                              <span className="vip-reg-extra">👥 {companionName || tr("accompagnant (nom à venir)", "companion (name to come)")}</span>
+                            ) : null}
+                            {getVipEntryChildren(registration).map((child, childIndex) => (
+                              <span className="vip-reg-extra" key={childIndex}>🧒 {formatVipChildLabel(child, language)}</span>
+                            ))}
+                          </td>
+                          <td className="vip-reg-col-people">{countVipEntryPlaces(registration)}</td>
+                          <td className="vip-reg-col-source">
+                            <span className={`vip-reg-source vip-reg-source--${sourceKind}`}>
+                              {sourceKind === "portal"
+                                ? partnerPortals.find((portal) => portal.id === registration.portalId)?.organizationName ||
+                                  formatRegistrationSource(registration.sourceType, t)
+                                : formatRegistrationSource(registration.sourceType, t)}
                             </span>
-                          ) : null}
-                          {getVipEntryChildren(registration).map((child, index) => (
-                            <span className="vip-table-muted" key={index}>+ {formatVipChildLabel(child, language)}</span>
-                          ))}
-                        </div>
-                      </td>
-                      <td>
-                        <div className="table-stack table-stack--tight">
-                          <span>{formatRegistrationSource(registration.sourceType, t)}</span>
-                          <span className="vip-table-muted">
-                            {registration.matchedInvitation
-                              ? `${buildVipFullName(registration.matchedInvitation)} (${registration.matchedInvitation.category || "VIP"})`
-                              : t("vipNoMatch")}
-                          </span>
-                        </div>
-                      </td>
-                      <td>
-                        {/* Tour modifiable ici, quelle que soit la source de l'inscription. */}
-                        <select
-                          aria-label={t("vipColVipTour")}
-                          title={getVipTourChoiceLabel(registration.vipTourChoice || "none")}
-                          value={registration.vipTourChoice || "none"}
-                          onChange={(event) =>
-                            handleRegistrationFieldUpdate(registration, { vipTourChoice: event.target.value })
-                          }
-                        >
-                          {VIP_TOUR_OPTIONS.map((option) => (
-                            <option key={option.value} value={option.value}>{tourShortLabel(option.value)}</option>
-                          ))}
-                        </select>
-                      </td>
-                      <td>
-                        <select
-                          aria-label={t("vipColAccreditation")}
-                          value={registration.badgePrintStatus || "non_imprime"}
-                          onChange={(event) =>
-                            handleRegistrationFieldUpdate(registration, { badgePrintStatus: event.target.value })
-                          }
-                        >
-                          <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
-                          <option value="en_file">{t("vipBadgeQueued")}</option>
-                          <option value="imprime">{t("vipBadgePrinted")}</option>
-                        </select>
-                      </td>
-                      <td>
-                        <select
-                          value={registration.pickupPoint || "Accueil VIP"}
-                          onChange={(event) =>
-                            handleRegistrationFieldUpdate(registration, { pickupPoint: event.target.value })
-                          }
-                        >
-                          {VIP_PICKUP_POINT_OPTIONS.map((option) => (
-                            <option key={option} value={option}>{option}</option>
-                          ))}
-                        </select>
-                      </td>
-                    </tr>
-                  ))}
-                  {filteredRegistrationRows.length === 0 ? (
+                            {sourceKind === "portal" ? <small className="vip-reg-sub">{tr("Portail partenaire", "Partner portal")}</small> : null}
+                            {registration.matchedInvitation ? (
+                              <small className="vip-reg-match is-ok" title={registration.matchedInvitation.category || ""}>
+                                ✓ {tr("Invitation trouvée", "Invitation found")}
+                              </small>
+                            ) : sourceKind === "portal" ? null : (
+                              <small className="vip-reg-match is-missing">{tr("Pas d'invitation liée", "No linked invitation")}</small>
+                            )}
+                          </td>
+                          <td className="vip-reg-col-tour">
+                            {/* Tour modifiable ici, quelle que soit la source de l'inscription. */}
+                            <select
+                              aria-label={t("vipColVipTour")}
+                              className={`vip-reg-pill vip-reg-pill--tour-${tourKey}`}
+                              title={getVipTourChoiceLabel(tourKey)}
+                              value={tourKey}
+                              onChange={(event) => handleRegistrationFieldUpdate(registration, { vipTourChoice: event.target.value })}
+                            >
+                              {VIP_TOUR_OPTIONS.map((option) => (
+                                <option key={option.value} value={option.value}>
+                                  {REGISTRATION_TOUR_ICON[option.value]} {registrationTourName(option.value)}
+                                </option>
+                              ))}
+                            </select>
+                          </td>
+                          <td className="vip-reg-col-badge">
+                            <select
+                              aria-label={t("vipColAccreditation")}
+                              className={`vip-reg-pill vip-reg-pill--badge-${badge}`}
+                              value={badge}
+                              onChange={(event) => handleRegistrationFieldUpdate(registration, { badgePrintStatus: event.target.value })}
+                            >
+                              <option value="non_imprime">{t("vipBadgeNotPrinted")}</option>
+                              <option value="en_file">{t("vipBadgeQueued")}</option>
+                              <option value="imprime">{t("vipBadgePrinted")}</option>
+                            </select>
+                            <select
+                              aria-label={t("vipColPickup")}
+                              className="vip-reg-pill"
+                              value={registration.pickupPoint || "Accueil VIP"}
+                              onChange={(event) => handleRegistrationFieldUpdate(registration, { pickupPoint: event.target.value })}
+                            >
+                              {VIP_PICKUP_POINT_OPTIONS.map((option) => (
+                                <option key={option} value={option}>{option}</option>
+                              ))}
+                            </select>
+                          </td>
+                        </tr>
+                      </Fragment>
+                    );
+                  })}
+                  {sortedRegistrationRows.length === 0 ? (
                     <tr>
                       <td colSpan="5">{t("vipNoRegistrations")}</td>
                     </tr>

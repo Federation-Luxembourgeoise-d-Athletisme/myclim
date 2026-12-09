@@ -34,3 +34,43 @@
 .vipt-source--team { background: #eef7f0; color: #1f6b3a; }
 .vipt-empty { margin: 0; padding: 12px 14px; color: #7a8799; font-size: 0.85rem; }
 @media (max-width: 760px) { .vipt-summary { grid-template-columns: 1fr; } .vipt-export { margin-left: 0; } }
+
+/* Onglet « Inscrits » : tableau lisible, couleurs par provenance / tour / badge (09/12/2026). */
+.vip-reg-total { margin-left: auto; align-self: center; color: #475569; font-size: 0.8rem; font-weight: 600; }
+.vip-reg-table { font-size: 0.84rem; }
+.vip-reg-table th, .vip-reg-table td { padding: 7px 10px; vertical-align: top; }
+.vip-reg-table thead th { background: #f1f5fa; }
+.vip-reg-table tbody tr:not(.vip-reg-group):hover td { background: #f8fbff; }
+.vip-reg-col-name { min-width: 190px; }
+.vip-reg-name { display: block; color: #0f172a; font-size: 0.9rem; text-transform: capitalize; }
+.vip-reg-org { display: block; color: #0d4f86; font-size: 0.8rem; font-weight: 600; }
+.vip-reg-mail { display: block; max-width: 260px; overflow: hidden; color: #64748b; font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; }
+.vip-reg-extra { display: block; margin-top: 2px; color: #334155; font-size: 0.78rem; }
+.vip-reg-col-people { width: 56px; text-align: center; }
+td.vip-reg-col-people { color: #0f172a; font-size: 0.95rem; font-weight: 700; }
+.vip-reg-col-source { min-width: 130px; }
+.vip-reg-source { display: inline-block; max-width: 200px; padding: 2px 8px; overflow: hidden; border-radius: 6px; font-size: 0.76rem; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
+.vip-reg-source--public { background: #e6f1fb; color: #0d4f86; }
+.vip-reg-source--portal { background: #f0eafb; color: #5b3a9c; }
+.vip-reg-source--team { background: #e7f5ec; color: #1f6b3a; }
+.vip-reg-sub { display: block; margin-top: 2px; color: #7a6aa3; font-size: 0.72rem; }
+.vip-reg-match { display: block; margin-top: 3px; font-size: 0.74rem; font-weight: 600; }
+.vip-reg-match.is-ok { color: #1f7a45; }
+.vip-reg-match.is-missing { color: #b45309; }
+.vip-reg-col-tour, .vip-reg-col-badge { width: 1%; white-space: nowrap; }
+td.vip-reg-col-badge { display: grid; gap: 4px; }
+.vip-reg-table { min-width: 0; }
+.vip-admin .vip-reg-pill { width: auto; min-width: 128px; height: 28px; padding: 0 24px 0 10px; border: 1px solid #d5dde8; border-radius: 999px; background-color: #fff; color: #334155; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.vip-admin .vip-reg-pill--tour-coque { border-color: #9cc6ea; background-color: #e6f1fb; color: #0d4f86; }
+.vip-admin .vip-reg-pill--tour-coulisses { border-color: #c9b6ee; background-color: #f0eafb; color: #5b3a9c; }
+.vip-admin .vip-reg-pill--tour-none { color: #64748b; }
+.vip-admin .vip-reg-pill--badge-non_imprime { border-color: #f3c98b; background-color: #fff6e8; color: #9a5b00; }
+.vip-admin .vip-reg-pill--badge-en_file { border-color: #9cc6ea; background-color: #e6f1fb; color: #0d4f86; }
+.vip-admin .vip-reg-pill--badge-imprime { border-color: #a6d8b8; background-color: #e7f5ec; color: #1f6b3a; }
+.vip-reg-group td { padding: 8px 10px; border-top: 2px solid #e3e9f1; background: #f8fafc; color: #0f172a; font-size: 0.85rem; font-weight: 700; }
+.vip-reg-group em { color: #e30d25; font-style: normal; }
+.vip-reg-group--coque td { border-left: 4px solid #0d6fb8; }
+.vip-reg-group--coulisses td { border-left: 4px solid #7c5cc4; }
+.vip-reg-group--none td { border-left: 4px solid #cbd5e1; }
+.vip-reg-group__count { margin-left: 10px; padding: 1px 8px; border-radius: 999px; background: #0f172a; color: #fff; font-size: 0.72rem; }
+.vip-admin td.vip-reg-col-badge .vip-reg-pill { min-width: 136px; padding-left: 9px; padding-right: 6px; }
