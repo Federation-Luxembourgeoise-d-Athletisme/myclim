@@ -1447,8 +1447,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
             <strong>{tr("L'invité confirme", "The guest confirms")}</strong> {tr("(formulaire /vip, lien dans l'e-mail)", "(/vip form, link in the e-mail)")}
             <p>
               {tr(
-                "L'invité remplit le formulaire : l'invitation vaut pour lui, +1 accompagnant et +1 enfant (l'enfant a besoin d'une entrée et reçoit un badge) ; pour plus d'enfants, il écrit à events@fla.lu. Il passe alors dans « Inscrits », et la colonne « Matching » de l'onglet Invités le relie à son invitation (par e-mail, sinon par nom).",
-                "The guest fills in the form: the invitation covers them, +1 companion and +1 child (the child needs an entry and gets a badge); for more children they write to events@fla.lu. They then appear in \"Inscrits\", and the \"Matching\" column of the Invités tab links them to their invitation (by e-mail, otherwise by name).",
+                "L'invité remplit le formulaire : l'invitation vaut pour lui, +1 accompagnant et +1 enfant (l'enfant a besoin d'une entrée et reçoit un badge) ; pour plus d'enfants, il écrit à events@fla.lu. Il passe alors dans « Inscrits », et la colonne « Inscrit ? » de l'onglet Invités passe à « ✓ Inscrit » (lien fait par e-mail, sinon par nom).",
+                "The guest fills in the form: the invitation covers them, +1 companion and +1 child (the child needs an entry and gets a badge); for more children they write to events@fla.lu. They then appear in \"Inscrits\", and the \"Registered?\" column of the Invités tab shows \"✓ Registered\" (linked by e-mail, otherwise by name).",
               )}
             </p>
           </li>
@@ -1475,8 +1475,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           {tr("Quelle que soit la porte d'entrée, tout finit dans l'onglet", "Whatever the entry point, everything ends up in the")}{" "}
           <strong>{tr("« Inscrits »", "\"Inscrits\" tab")}</strong>
           {tr(
-            " : c'est la liste du jour J (visites, badges, caisse). La colonne « Source / Matching » indique d'où vient chaque inscription.",
-            ": it is the list for the meeting day (tours, badges, cash desk). The \"Source / Matching\" column shows where each registration comes from.",
+            " : c'est la liste du jour J (visites, badges, caisse). La colonne « Provenance » indique d'où vient chaque inscription et si une invitation lui correspond.",
+            ": it is the list for the meeting day (tours, badges, cash desk). The \"Source\" column shows where each registration comes from and whether an invitation matches it.",
           )}
         </p>
         <p className="panel-note">
@@ -1679,7 +1679,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                 >
                   <option value="">{tr("Toutes", "All")}</option>
                   <option value="inscrit">{tr("Inscrit", "Registered")}</option>
-                  <option value="a_rapprocher">{t("vipToMatch")}</option>
+                  <option value="a_rapprocher">{tr("Pas encore inscrit", "Not registered yet")}</option>
                 </select>
               </label>
               <label className={`vip-filter${invitationFilters.language ? " is-set" : ""}`}>
@@ -1748,7 +1748,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                       { key: "civility", label: tr("Civilité", "Title"), className: "vip-civility-col", tip: tr("M. / Mme / — (sans) : un clic sur le bouton change. Trier met les « ? » en premier.", "Mr / Ms / — (none): click the button to change. Sorting puts \"?\" first.") },
                       { key: "email", label: t("vipColContact") },
                       { key: "invited", label: tr(`Invité en ${activeEditionId} ?`, `Invited in ${activeEditionId}?`) },
-                      { key: "matching", label: t("vipColMatching") },
+                      { key: "matching", label: tr("Inscrit ?", "Registered?"), tip: tr("✓ = l'invité a confirmé sa venue (formulaire, portail ou équipe)", "✓ = the guest confirmed (form, portal or team)") },
                     ].map((column) => {
                       const active = invitationSort.key === column.key;
                       return (
@@ -1853,11 +1853,19 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                           </div>
                         </td>
                         <td>
-                          <span>
-                            {invitation.matchedRegistration
-                              ? formatRegistrationSource(invitation.matchedRegistration.sourceType, t)
-                              : t("vipToMatch")}
-                          </span>
+                          {invitation.matchedRegistration ? (
+                            <span
+                              className="vip-registered is-yes"
+                              title={tr(
+                                `Inscrit via : ${formatRegistrationSource(invitation.matchedRegistration.sourceType, t)}`,
+                                `Registered via: ${formatRegistrationSource(invitation.matchedRegistration.sourceType, t)}`,
+                              )}
+                            >
+                              ✓ {tr("Inscrit", "Registered")}
+                            </span>
+                          ) : (
+                            <span className="vip-registered" title={tr("Pas encore inscrit", "Not registered yet")}>—</span>
+                          )}
                         </td>
                         <td>
                           <div className="vip-row-actions">
