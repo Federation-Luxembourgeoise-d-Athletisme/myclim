@@ -119,13 +119,36 @@ function getRegistrationDocumentRef(registration) {
   return doc(db, "vipAdminRegistrations", registration.id);
 }
 
-function formatMailStatus(status, t) {
-  switch (String(status || "").trim().toLowerCase()) {
-    case "sent":
-      return t("vipMailStatusSent");
-    default:
-      return t("vipMailStatusNotSent");
-  }
+// Tri de la liste d'invitation. Les invités « Sans nom » sont classés par
+// organisation ; à valeur égale on garde l'ordre alphabétique des noms.
+const INVITATION_SORT_VALUES = {
+  sent: (invitation) => (invitation.invitationMailStatus === "sent" ? 1 : 0),
+  name: (invitation) => buildVipFullName(invitation) || invitation.organization || "",
+  organization: (invitation) => invitation.organization || "",
+  email: (invitation) => invitation.email || "",
+  invited: (invitation) => (invitation.invitedThisEdition === "oui" ? 0 : 1),
+  matching: (invitation) => (invitation.matchedRegistration ? 0 : 1),
+};
+
+function compareInvitations(left, right, sort) {
+  const byName = String(INVITATION_SORT_VALUES.name(left)).localeCompare(String(INVITATION_SORT_VALUES.name(right)), "fr", { sensitivity: "base" });
+  const getValue = INVITATION_SORT_VALUES[sort?.key];
+  if (!getValue) return 0;
+  const a = getValue(left);
+  const b = getValue(right);
+  const emptyA = a === "";
+  const emptyB = b === "";
+  if (emptyA !== emptyB) return emptyA ? 1 : -1;
+  const result = typeof a === "number" ? a - b : String(a).localeCompare(String(b), "fr", { sensitivity: "base" });
+  return (result || byName) * sort.direction;
+}
+
+// Légende de la coche « invitation envoyée », avec la date quand on l'a.
+function formatSentTip(sentAt, tr) {
+  const date = typeof sentAt?.toDate === "function" ? sentAt.toDate() : null;
+  if (!date) return tr("Invitation envoyée", "Invitation sent");
+  const day = date.toLocaleDateString("fr-LU", { day: "numeric", month: "short", year: "numeric" });
+  return tr(`Invitation envoyée le ${day}`, `Invitation sent on ${day}`);
 }
 
 function formatRegistrationSource(sourceType, t) {
@@ -245,6 +268,14 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   const [mailPreview, setMailPreview] = useState(null);
   const [mailSending, setMailSending] = useState(false);
   const [openRowMenuId, setOpenRowMenuId] = useState("");
+  // Tri de la liste d'invitation : clic sur un titre de colonne (2e clic = ordre inverse).
+  const [invitationSort, setInvitationSort] = useState({ key: "", direction: 1 });
+
+  function toggleInvitationSort(key) {
+    setInvitationSort((current) =>
+      current.key === key ? { key, direction: -current.direction } : { key, direction: 1 },
+    );
+  }
 
   // Menu « ⋯ » d'une ligne : se ferme au clic suivant, où qu'il soit.
   useEffect(() => {
@@ -1071,8 +1102,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         if (invitationMailFilter === "non_envoyes" && invitation.invitationMailStatus === "sent") return false;
 
         return true;
-      }),
-    [invitationArchiveFilter, invitationMailFilter, invitationRows, invitationSearch],
+      }).sort((left, right) => compareInvitations(left, right, invitationSort)),
+    [invitationArchiveFilter, invitationMailFilter, invitationRows, invitationSearch, invitationSort],
   );
 
   const registrationRows = useMemo(
@@ -1371,11 +1402,34 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               <table className="data-table data-table--vip data-table--vip-invitations">
                 <thead>
                   <tr>
-                    <th className="vip-table-checkbox-col">{t("vipColSel")}</th>
-                    <th>{t("vipColGuest")}</th>
-                    <th>{t("vipColContact")}</th>
-                    <th>{t("vipColStatus")}</th>
-                    <th>{t("vipColMatching")}</th>
+                    {[
+                      { key: "sent", label: t("vipColSel"), className: "vip-table-checkbox-col", tip: tr("Trier : invitations envoyées (✓) / pas encore (✕)", "Sort: invitations sent (✓) / not yet (✕)") },
+                      { key: "name", label: t("vipColGuest") },
+                      { key: "email", label: t("vipColContact") },
+                      { key: "invited", label: tr(`Invité en ${activeEditionId} ?`, `Invited in ${activeEditionId}?`) },
+                      { key: "matching", label: t("vipColMatching") },
+                    ].map((column) => {
+                      const active = invitationSort.key === column.key;
+                      return (
+                        <th
+                          key={column.key}
+                          className={column.className}
+                          aria-sort={active ? (invitationSort.direction > 0 ? "ascending" : "descending") : "none"}
+                        >
+                          <button
+                            className={`vip-sort${active ? " is-active" : ""}`}
+                            type="button"
+                            title={column.tip || tr("Trier", "Sort")}
+                            onClick={() => toggleInvitationSort(column.key)}
+                          >
+                            {column.label}
+                            <span className="vip-sort__arrow" aria-hidden="true">
+                              {active ? (invitationSort.direction > 0 ? "↑" : "↓") : "↕"}
+                            </span>
+                          </button>
+                        </th>
+                      );
+                    })}
                     <th>{t("vipColActions")}</th>
                   </tr>
                 </thead>
@@ -1391,12 +1445,24 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                               onChange={() => toggleInvitationSelection(invitation.id)}
                             />
                           </label>
+                          {invitation.invitationMailStatus === "sent" ? (
+                            <span className="vip-mail-flag vip-mail-flag--sent" data-tip={formatSentTip(invitation.invitationSentAt, tr)} aria-label={formatSentTip(invitation.invitationSentAt, tr)}>✓</span>
+                          ) : (
+                            <span className="vip-mail-flag" data-tip={tr("Invitation pas encore envoyée", "Invitation not sent yet")} aria-label={tr("Invitation pas encore envoyée", "Invitation not sent yet")}>✕</span>
+                          )}
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <strong>{buildVipFullName(invitation) || invitation.organization || "—"}</strong>
+                            <button
+                              className={`vip-name-edit${buildVipFullName(invitation) ? "" : " is-missing"}`}
+                              type="button"
+                              title={tr("Cliquer pour modifier", "Click to edit")}
+                              onClick={() => startEditingInvitation(invitation)}
+                            >
+                              {buildVipFullName(invitation) || tr("Sans nom", "No name")}
+                            </button>
                             <span className="vip-table-muted">
-                              {buildVipFullName(invitation) && invitation.organization ? (
+                              {invitation.organization ? (
                                 <span className="vip-table-org">{invitation.organization} · </span>
                               ) : null}
                               {invitation.category || "—"} · {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
@@ -1411,7 +1477,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                         <td>
                           <div className="table-stack table-stack--tight">
                             <label className="vip-table-inline-select" title={t("vipThisYear")}>
-                              <span className="vip-table-label">{activeEditionId || t("vipThisYear")}</span>
                               <select
                                 value={invitation.invitedThisEdition || "non"}
                                 onChange={(event) =>
@@ -1425,10 +1490,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                                 <option value="non">{t("vipNo")}</option>
                               </select>
                             </label>
-                            <span className="vip-table-muted">
-                              {invitation.archived ? `${t("vipArchived")} · ` : ""}
-                              {formatMailStatus(invitation.invitationMailStatus, t)}
-                            </span>
+                            {invitation.archived ? <span className="vip-table-muted">{t("vipArchived")}</span> : null}
                           </div>
                         </td>
                         <td>
@@ -1494,7 +1556,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                         <tr className="vip-inline-editor-row">
                           <td colSpan="6">
                             <form className="vip-inline-editor" onSubmit={handleEditingInvitationSubmit}>
-                              <input name="firstName" required placeholder={t("vipFieldFirstName")} value={editingInvitationForm.firstName} onChange={handleEditingInvitationChange} />
+                              <input autoFocus name="firstName" required placeholder={t("vipFieldFirstName")} value={editingInvitationForm.firstName} onChange={handleEditingInvitationChange} />
                               <input name="lastName" required placeholder={t("vipFieldLastName")} value={editingInvitationForm.lastName} onChange={handleEditingInvitationChange} />
                               <input name="email" type="email" placeholder={t("vipFieldEmail")} value={editingInvitationForm.email} onChange={handleEditingInvitationChange} />
                               <input
