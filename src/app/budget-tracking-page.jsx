@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
-import { addDoc, collection, deleteDoc, doc, onSnapshot, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
+import { addDoc, collection, deleteDoc, doc, onSnapshot, runTransaction, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
 import { deleteObject, ref as storageRef } from "firebase/storage";
 import { db, storage } from "../services/firebase";
 import { useAuth } from "../context/auth-context";
@@ -20,6 +20,7 @@ import {
   InvoiceUploadForm,
 } from "./invoice-management";
 import { extractRolesFromProfile, getDisplayName } from "./utils";
+import { buildHistoryChanges, mergeBudgetDraft } from "./budget-merge";
 import {
   BUDGET_COLLECTION,
   BUDGET_HISTORY_COLLECTION,
@@ -53,6 +54,7 @@ const currencyFormatter = new Intl.NumberFormat("fr-LU", {
 
 const historyFieldLabels = {
   rowNumber: "Ordre",
+  moved: "Déplacée",
   section: "Section",
   label: "Libellé",
   details: "Détail",
@@ -127,10 +129,62 @@ function formatDateForExport(value = new Date()) {
   });
 }
 
+// Les renumérotations automatiques (« Ordre » 53 → 54 après un ajout de
+// ligne) ne sont plus enregistrées ; on masque aussi celles des anciennes entrées.
+function getVisibleHistoryChanges(changes = []) {
+  return changes.filter((change) => change.field !== "rowNumber");
+}
+
+function formatHistoryChange(change) {
+  if (change.field === "moved") return "nouvelle position dans le tableau";
+  return `${formatHistoryValue(change.before)} → ${formatHistoryValue(change.after)}`;
+}
+
 function formatHistoryValue(value) {
   if (typeof value === "number") return formatCurrency(value);
   if (value == null || value === "") return "vide";
   return String(value);
+}
+
+function BudgetHistoryEntry({ entry }) {
+  const visibleChanges = getVisibleHistoryChanges(entry.changes);
+  const hiddenRenumbering = entry.changes.length - visibleChanges.length;
+  // Les anciennes entrées comptaient chaque renumérotation comme une modification.
+  const changeCount = entry.changes.length >= entry.changeCount
+    ? visibleChanges.length
+    : Math.max(0, entry.changeCount - hiddenRenumbering);
+  const summary = hiddenRenumbering && /modification\(s\) enregistrée\(s\)$/.test(entry.summary)
+    ? `${changeCount} modification(s) enregistrée(s)`
+    : entry.summary || "Modification budgétaire";
+
+  return (
+    <article className="budget-history-entry">
+      <div className="budget-history-entry__header">
+        <div>
+          <strong>{summary}</strong>
+          <p>{formatDateTime(entry.createdAt)} • {entry.actorName || "Admin"}</p>
+        </div>
+        <span className="status-pill">{changeCount} changement(s)</span>
+      </div>
+      {visibleChanges.length ? (
+        <div className="budget-history-entry__changes">
+          {visibleChanges.slice(0, 8).map((change, index) => (
+            <div className="budget-history-change" key={`${entry.id}-${change.rowId}-${change.field}-${index}`}>
+              <strong>{change.rowLabel}</strong>
+              <span>{historyFieldLabels[change.field] || change.field}</span>
+              <small>{formatHistoryChange(change)}</small>
+            </div>
+          ))}
+          {visibleChanges.length > 8 ? (
+            <p className="panel-note">+ {visibleChanges.length - 8} autre(s) changement(s) enregistrés.</p>
+          ) : null}
+        </div>
+      ) : null}
+      {hiddenRenumbering ? (
+        <p className="panel-note">Les lignes suivantes ont été renumérotées automatiquement.</p>
+      ) : null}
+    </article>
+  );
 }
 
 function escapeHtml(value) {
@@ -1589,7 +1643,7 @@ function BudgetLineDrawer({
           <ul className="budget-drawer__history">
             {rowHistory.map((change) => (
               <li key={change.key}>
-                <strong>{change.fieldLabel}</strong> : {formatHistoryValue(change.before)} → {formatHistoryValue(change.after)}
+                <strong>{change.fieldLabel}</strong> : {formatHistoryChange(change)}
                 <small>{change.actorName} · {formatDateTime(change.createdAt)}</small>
               </li>
             ))}
@@ -1699,10 +1753,11 @@ function BudgetLinesWorkspace({
     if (!selectedRowId) return [];
     return historyEntries
       .flatMap((entry) =>
-        entry.changes
+        getVisibleHistoryChanges(entry.changes)
           .filter((change) => change.rowId === selectedRowId)
           .map((change, index) => ({
             key: `${entry.id}-${change.field}-${index}`,
+            field: change.field,
             fieldLabel: historyFieldLabels[change.field] || change.field,
             before: change.before,
             after: change.after,
@@ -1992,6 +2047,9 @@ function BudgetTrackingPage({ Panel }) {
   const [selectedEditionId, setSelectedEditionId] = useState("");
   const draftEditionIdRef = useRef("");
   const draftBudgetRef = useRef(null);
+  // Version du budget à partir de laquelle le brouillon a été préparé : sert à
+  // ne réappliquer que nos propres changements sur la dernière version stockée.
+  const baseBudgetRef = useRef(null);
   const isDraftDirtyRef = useRef(false);
   const [draftBudget, setDraftBudget] = useState(null);
   draftBudgetRef.current = draftBudget;
@@ -2110,6 +2168,21 @@ function BudgetTrackingPage({ Panel }) {
   const canEditBudget = isBudgetEditable && isEditMode;
   const canCreateNextBudget = Boolean(selectedBudget && latestBudget && selectedBudget.editionId === latestBudget.editionId);
 
+  function loadDraftFrom(budget) {
+    baseBudgetRef.current = budget;
+    setDraftBudget(recalculateBudgetFormulas(structuredClone(budget)));
+  }
+
+  // Même préparation que la liste des budgets, pour la version lue au moment d'enregistrer.
+  function prepareStoredBudget(snapshot) {
+    if (!snapshot.exists()) return null;
+    const normalized = normalizeBudgetDocument({ id: snapshot.id, editionId: snapshot.id, ...snapshot.data() });
+    const fallback = fallbackBudgetMap.get(normalized.editionId);
+    const canonical = applyCanonicalHistoricalBudget(mergeFallbackBudgetValues(normalized, fallback), fallback);
+    const otherBudgets = budgets.filter((budget) => budget.editionId !== canonical.editionId);
+    return recalculateBudgetFormulas(enrichBudgetWithLinkedActuals(canonical, [...otherBudgets, canonical]));
+  }
+
   useEffect(() => {
     if (!selectedBudget) return;
 
@@ -2119,15 +2192,22 @@ function BudgetTrackingPage({ Panel }) {
       // Écho de notre propre enregistrement : le brouillon correspond déjà au document.
       const currentDraft = draftBudgetRef.current;
       if (isDraftDirtyRef.current && currentDraft && buildBudgetDiff(selectedBudget, currentDraft).length) {
-        setSaveStatus("Ce budget vient d'être modifié ailleurs. Tes modifications en cours sont conservées ; en enregistrant, elles remplaceront les lignes concernées.");
+        // Enregistrement fait ailleurs pendant une saisie : on fusionne tout de
+        // suite, pour voir ses changements sans perdre les nôtres.
+        const mergedDraft = recalculateBudgetFormulas(
+          mergeBudgetDraft(baseBudgetRef.current, currentDraft, structuredClone(selectedBudget)),
+        );
+        baseBudgetRef.current = selectedBudget;
+        setDraftBudget(mergedDraft);
+        setSaveStatus("Ce budget vient d'être modifié ailleurs : ses changements ont été ajoutés, tes modifications en cours sont conservées.");
         return;
       }
-      setDraftBudget(recalculateBudgetFormulas(structuredClone(selectedBudget)));
+      loadDraftFrom(selectedBudget);
       return;
     }
 
     draftEditionIdRef.current = selectedBudget.editionId;
-    setDraftBudget(recalculateBudgetFormulas(structuredClone(selectedBudget)));
+    loadDraftFrom(selectedBudget);
     setActiveTab("overview");
     if (selectedBudget.editionId === pendingNewBudgetId) {
       setIsEditMode(true);
@@ -2589,7 +2669,7 @@ function BudgetTrackingPage({ Panel }) {
 
   function resetDraft() {
     if (!isBudgetEditable || !selectedBudget) return;
-    setDraftBudget(recalculateBudgetFormulas(structuredClone(selectedBudget)));
+    loadDraftFrom(selectedBudget);
     setIsEditMode(false);
     setSaveStatus("Les modifications locales ont été réinitialisées.");
   }
@@ -2610,23 +2690,34 @@ function BudgetTrackingPage({ Panel }) {
 
     try {
       const budgetRef = doc(db, BUDGET_COLLECTION, draftBudget.editionId);
-      const serializedBudget = serializeBudgetDocument(draftBudget, {
-        actorName,
-        actorUid: currentUser?.uid || "",
+      // Lecture + écriture dans une transaction : si quelqu'un a enregistré
+      // entre-temps, on repart de sa version et on n'y applique que nos
+      // propres changements, au lieu de renvoyer tout le budget chargé.
+      const { mergedBudget, latestBudget } = await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(budgetRef);
+        const storedBudget = prepareStoredBudget(snapshot);
+        const nextBudget = storedBudget
+          ? recalculateBudgetFormulas(mergeBudgetDraft(baseBudgetRef.current ?? selectedBudget, draftBudget, storedBudget))
+          : draftBudget;
+        transaction.set(
+          budgetRef,
+          {
+            ...serializeBudgetDocument(nextBudget, { actorName, actorUid: currentUser?.uid || "" }),
+            createdAt: (snapshot.exists() && snapshot.data().createdAt) || serverTimestamp(),
+            updatedAt: serverTimestamp(),
+          },
+          { merge: true },
+        );
+        return { mergedBudget: nextBudget, latestBudget: storedBudget };
       });
-      const historySummary = !hasPersistedBudget && !budgetDiff.length
-        ? "Initialisation du budget"
-        : `${budgetDiff.length} modification(s) enregistrée(s)`;
 
-      await setDoc(
-        budgetRef,
-        {
-          ...serializedBudget,
-          createdAt: persistedBudget?.createdAt ?? serverTimestamp(),
-          updatedAt: serverTimestamp(),
-        },
-        { merge: true },
-      );
+      const savedChanges = latestBudget ? buildBudgetDiff(latestBudget, mergedBudget) : budgetDiff;
+      const historyChanges = buildHistoryChanges(latestBudget ?? selectedBudget, mergedBudget, savedChanges);
+      const historySummary = !latestBudget && !historyChanges.length
+        ? "Initialisation du budget"
+        : `${historyChanges.length} modification(s) enregistrée(s)`;
+      baseBudgetRef.current = mergedBudget;
+      setDraftBudget(mergedBudget);
 
       try {
         await addDoc(collection(db, BUDGET_COLLECTION, draftBudget.editionId, BUDGET_HISTORY_COLLECTION), {
@@ -2634,8 +2725,8 @@ function BudgetTrackingPage({ Panel }) {
           actorName,
           actorUid: currentUser?.uid || "",
           summary: historySummary,
-          changeCount: budgetDiff.length,
-          changes: budgetDiff.slice(0, 80),
+          changeCount: historyChanges.length,
+          changes: historyChanges.slice(0, 80),
         });
       } catch (historyError) {
         console.error("Unable to log budget history entry", historyError);
@@ -3408,31 +3499,7 @@ function BudgetTrackingPage({ Panel }) {
           ) : (
             <div className="budget-history-list">
               {historyEntries.map((entry) => (
-                <article className="budget-history-entry" key={entry.id}>
-                  <div className="budget-history-entry__header">
-                    <div>
-                      <strong>{entry.summary || "Modification budgétaire"}</strong>
-                      <p>{formatDateTime(entry.createdAt)} • {entry.actorName || "Admin"}</p>
-                    </div>
-                    <span className="status-pill">{entry.changeCount} changement(s)</span>
-                  </div>
-                  {entry.changes.length ? (
-                    <div className="budget-history-entry__changes">
-                      {entry.changes.slice(0, 8).map((change, index) => (
-                        <div className="budget-history-change" key={`${entry.id}-${change.rowId}-${change.field}-${index}`}>
-                          <strong>{change.rowLabel}</strong>
-                          <span>{historyFieldLabels[change.field] || change.field}</span>
-                          <small>
-                            {formatHistoryValue(change.before)} → {formatHistoryValue(change.after)}
-                          </small>
-                        </div>
-                      ))}
-                      {entry.changes.length > 8 ? (
-                        <p className="panel-note">+ {entry.changes.length - 8} autre(s) changement(s) enregistrés.</p>
-                      ) : null}
-                    </div>
-                  ) : null}
-                </article>
+                <BudgetHistoryEntry entry={entry} key={entry.id} />
               ))}
             </div>
           )}

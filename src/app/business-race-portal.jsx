@@ -474,7 +474,9 @@ function BusinessRaceTeamsSection({ language, portalId, portal, organization, en
 
 // Coordonnées de facturation (vipPartnerPortals/{id}/billing/current) : document
 // privé, lu et écrit par l'entreprise et par l'organisation. Pas de date limite.
-function BusinessRaceBillingSection({ language, portalId, isDemo = false, collapsed = false, onToggle }) {
+// allowIncomplete : l'organisation (page admin Business Race) peut enregistrer
+// ce qu'elle a reçu par e-mail même s'il manque un champ obligatoire.
+function BusinessRaceBillingSection({ language, portalId, isDemo = false, collapsed = false, onToggle, allowIncomplete = false }) {
   const c = getBusinessRaceCopy(language);
   const [stored, setStored] = useState(() => normalizeBusinessRaceBilling(isDemo ? DEMO_BILLING : {}));
   const [draft, setDraft] = useState(stored);
@@ -510,7 +512,7 @@ function BusinessRaceBillingSection({ language, portalId, isDemo = false, collap
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (missingDraft.size) {
+    if (missingDraft.size && !allowIncomplete) {
       setFeedback(c.billingMissing);
       return;
     }

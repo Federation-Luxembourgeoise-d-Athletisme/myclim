@@ -160,6 +160,9 @@ function buildTeamBoard(teams = [], volunteers = []) {
       needed,
       missing: Math.max(needed - placed, 0),
       leads,
+      expectedLeads,
+      // Chefs encore à nommer (ex. 1 nommé sur 4 prévus → 3).
+      missingLeads: Math.max(expectedLeads - leads, 0),
       missingLead: expectedLeads > 0 && leads < expectedLeads,
       toInform: members.filter((member) => needsInforming(member.volunteer)).length,
     };

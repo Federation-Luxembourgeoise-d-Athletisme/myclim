@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import { arrayUnion, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { TEAM_CONFIGURATION_DOC_PATH, VOLUNTEER_ALERT_LOG_DOC_PATH, platformRoleOptions } from "./seed-data";
@@ -13,8 +13,16 @@ import { DirectTeamLeadPanel } from "./team-lead-direct";
 import { LEAD_ROLE, MEMBER_ROLE, createDirectMember } from "./direct-assignment";
 import { TeamAddPicker } from "./team-add-picker";
 import { useTr } from "./use-tr";
-import { rolesLinkedToTeam } from "./team-linked-roles";
+import { isAthleteShuttleTeam, rolesLinkedToTeam } from "./team-linked-roles";
 import { isOffMeetingDayTeam } from "./off-meeting-day";
+import { AssignmentMailDialog } from "./assignment-mail-dialog";
+import { ASSIGNMENT_MAIL_DOC_PATH, fillAssignmentMail, normalizeAssignmentMail } from "./volunteer-assignment-mail";
+import { getAppBaseUrl } from "../services/app-url";
+import { buildBasketCarrierRoster, isBasketCarrierTeam } from "./basket-carrier-team";
+import { useU14RequestsList } from "./u14-hooks";
+import { useOrganisationTeams } from "./organisation-hooks";
+import { listOrganisationVolunteerLeads } from "./organisation-teams";
+import { getU14ChildStage } from "./u14-stage";
 import "./teams-workspace.css";
 import {
   REPLACEMENT_ROLE,
@@ -99,12 +107,25 @@ export function VolunteerAssignmentsPage({
   const [dropTeam, setDropTeam] = useState("");
   const [status, setStatus] = useState(null);
   const [sending, setSending] = useState(false);
+  // Bénévoles de l'envoi en cours d'aperçu (fenêtre « E-mail d'affectation »).
+  const [mailDialog, setMailDialog] = useState(null);
+  const [mailTemplate, setMailTemplate] = useState(() => normalizeAssignmentMail(null));
   const [searchParams, setSearchParams] = useSearchParams();
   const [teamSearch, setTeamSearch] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [poolOpen, setPoolOpen] = useState(false);
   const [teamsReady, setTeamsReady] = useState(false);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, ...ASSIGNMENT_MAIL_DOC_PATH),
+        (snapshot) => setMailTemplate(normalizeAssignmentMail(snapshot.exists() ? snapshot.data() : null)),
+        () => setMailTemplate(normalizeAssignmentMail(null)),
+      ),
+    [],
+  );
 
   useEffect(
     () =>
@@ -134,7 +155,47 @@ export function VolunteerAssignmentsPage({
     return () => window.clearTimeout(timeoutId);
   }, [applications]);
 
-  const board = useMemo(() => buildTeamBoard(teams, volunteers), [teams, volunteers]);
+  // Porte-paniers inscrits dans U12 / U14 : montrés dans l'équipe bénévole
+  // « Porte-panier », les enfants retenus comptent dans ses places.
+  const { requests: u14Requests } = useU14RequestsList(true);
+  const basketRoster = useMemo(() => buildBasketCarrierRoster(u14Requests, (request) => getU14ChildStage(request)), [u14Requests]);
+  // Chefs venus des équipes organisation (« Chef·fe de » dans Équipes
+  // organisation, p. ex. étudiants LUNEX) : comptés comme chefs de l'équipe
+  // bénévole sans en être membres.
+  const { teams: organisationTeams } = useOrganisationTeams(true);
+  const organisationLeadsByRole = useMemo(() => listOrganisationVolunteerLeads(organisationTeams), [organisationTeams]);
+  const board = useMemo(
+    () =>
+      // Athlete transport (navettes athlètes) : gérée dans Autour du meeting
+      // (Margot, 09/12/2026), pas dans la liste des équipes du dimanche.
+      buildTeamBoard(teams.filter((team) => !isAthleteShuttleTeam(team.roleName)), volunteers).map((entry) => {
+        // Un chef organisation déjà membre bénévole de l'équipe n'est montré
+        // (et compté) qu'une fois : sa ligne bénévole suffit.
+        const memberKeys = new Set(
+          entry.members.flatMap(({ volunteer }) => [
+            `${volunteer.firstName} ${volunteer.lastName}`.trim().toLowerCase(),
+            (volunteer.email || "").trim().toLowerCase(),
+          ]).filter(Boolean),
+        );
+        const organisationLeads = (organisationLeadsByRole[entry.team.id] || []).filter(
+          (lead) =>
+            !memberKeys.has(`${lead.firstName} ${lead.lastName}`.trim().toLowerCase()) &&
+            !memberKeys.has((lead.email || "").trim().toLowerCase()),
+        );
+        const leads = entry.leads + organisationLeads.length;
+        const next = {
+          ...entry,
+          organisationLeads,
+          leads,
+          missingLeads: Math.max(entry.expectedLeads - leads, 0),
+          missingLead: entry.expectedLeads > 0 && leads < entry.expectedLeads,
+        };
+        if (!isBasketCarrierTeam(entry.team.roleName)) return next;
+        const placed = entry.placed + basketRoster.retained;
+        return { ...next, basketChildren: basketRoster.rows, placed, missing: Math.max(entry.needed - placed, 0) };
+      }),
+    [teams, volunteers, basketRoster, organisationLeadsByRole],
+  );
   const activeVolunteers = useMemo(() => volunteers.filter((volunteer) => volunteer.workflowStatus !== "Annulé"), [volunteers]);
   const toInform = useMemo(() => activeVolunteers.filter(needsInforming), [activeVolunteers]);
   const totals = useMemo(
@@ -173,6 +234,7 @@ export function VolunteerAssignmentsPage({
     .filter((entry) => !incompleteOnly || entry.missing > 0 || entry.missingLead)
     .filter((entry) => !teamNeedle || entry.team.roleName.toLowerCase().includes(teamNeedle));
   const teamsWithoutLead = board.filter((entry) => entry.missingLead).length;
+  const leadsToAppoint = board.reduce((sum, entry) => sum + entry.missingLeads, 0);
   // Équipe choisie : celle de l'adresse, sinon la première (bureau). « picked »
   // sert au téléphone : sans équipe dans l'adresse, on montre la liste.
   const pickedId = searchParams.get("equipe") || "";
@@ -343,38 +405,55 @@ export function VolunteerAssignmentsPage({
     persist(volunteer, buildMemberRolePatch(volunteer, teamName, memberRole));
   }
 
-  async function sendAssignmentMails(list) {
+  // Champs de l'e-mail d'affectation pour un bénévole ({équipe}, {fonction}…).
+  function assignmentMailData(volunteer) {
+    const [primaryTeam, ...otherTeams] = getAssignedTeams(volunteer);
+    // Équipe hors jour J : dit dans l'e-mail (pas le dimanche du meeting).
+    const mailName = (name) => (isOffMeetingDayTeam(name, teams) ? `${name} (hors jour J / not on meeting day)` : name);
+    return {
+      firstName: volunteer.firstName,
+      team: mailName(primaryTeam),
+      role: getMemberRole(volunteer, primaryTeam),
+      otherTeams: otherTeams.map((name) => ({ name: mailName(name), role: getMemberRole(volunteer, name) })),
+      link: `${getAppBaseUrl()}/app`,
+    };
+  }
+
+  // Le bouton ouvre d'abord la fenêtre d'aperçu : on voit et on peut modifier
+  // l'e-mail avant l'envoi.
+  function sendAssignmentMails(list) {
     if (!list.length) return;
-    if (
-      !window.confirm(
-        tr(
-          `Envoyer l'e-mail d'affectation à ${list.length} bénévole(s) ?`,
-          `Send the assignment e-mail to ${list.length} volunteer(s)?`,
-        ),
-      )
-    )
-      return;
+    setStatus(null);
+    setMailDialog(list);
+  }
+
+  async function confirmAssignmentMails({ template, saveTemplate }) {
+    const list = mailDialog || [];
+    setMailDialog(null);
+    if (!list.length) return;
     setSending(true);
     setStatus(null);
     const failures = [];
     let sent = 0;
+    if (saveTemplate) {
+      try {
+        await setDoc(doc(db, ...ASSIGNMENT_MAIL_DOC_PATH), { ...normalizeAssignmentMail(template), updatedAt: serverTimestamp() });
+      } catch (saveError) {
+        failures.push(`${tr("texte non enregistré", "text not saved")}${describeError(saveError)}`);
+      }
+    }
     try {
-      const { buildVolunteerRoleAssignmentMail, enqueueTransactionalMail } = await loadMailQueueModule();
+      const { buildVolunteerAssignmentMailFromText, enqueueTransactionalMail } = await loadMailQueueModule();
       for (const volunteer of list) {
         try {
           const teamsOfVolunteer = getAssignedTeams(volunteer);
-          const [primaryTeam, ...otherTeams] = teamsOfVolunteer;
+          const [primaryTeam] = teamsOfVolunteer;
           const primaryRole = getMemberRole(volunteer, primaryTeam);
-          // Équipe hors jour J : dit dans l'e-mail (pas le dimanche du meeting).
-          const mailName = (name) => (isOffMeetingDayTeam(name, teams) ? `${name} (hors jour J / not on meeting day)` : name);
           if (volunteer.email) {
             await enqueueTransactionalMail(
-              buildVolunteerRoleAssignmentMail({
+              buildVolunteerAssignmentMailFromText({
                 email: volunteer.email,
-                firstName: volunteer.firstName,
-                assignedRole: mailName(primaryTeam),
-                teamRole: primaryRole,
-                otherTeams: otherTeams.map((name) => ({ name: mailName(name), role: getMemberRole(volunteer, name) })),
+                ...fillAssignmentMail(template, assignmentMailData(volunteer)),
               }),
             );
           }
@@ -559,7 +638,9 @@ export function VolunteerAssignmentsPage({
         <span className="tw-kpi"><b>{totals.needed}</b> {tr("places", "places")}</span>
         <span className="tw-kpi"><b>{totals.placed}</b> {tr("affectés", "assigned")}</span>
         <span className="tw-kpi tw-kpi--red"><b>{totals.missing}</b> {tr("manquants", "missing")}</span>
-        <span className="tw-kpi tw-kpi--red"><b>{teamsWithoutLead}</b> {tr("sans chef", "without lead")}</span>
+        <span className="tw-kpi tw-kpi--red"><b>{teamsWithoutLead}</b> {tr("sans chef", "without lead")}
+          {leadsToAppoint > teamsWithoutLead ? <small> · {tr(`${leadsToAppoint} chefs à nommer`, `${leadsToAppoint} leads to appoint`)}</small> : null}
+        </span>
         <span className="tw-kpi tw-kpi--amber"><b>{toInform.length}</b> {tr("à informer", "to inform")}</span>
         <button className="tw-btn tw-btn--red tw-bar__send" disabled={!toInform.length || sending} type="button" onClick={() => sendAssignmentMails(toInform)}>
           {sending ? tr("Envoi…", "Sending…") : tr(`Envoyer tous les e-mails (${toInform.length})`, `Send all e-mails (${toInform.length})`)}
@@ -567,6 +648,17 @@ export function VolunteerAssignmentsPage({
       </div>
 
       {status ? <p className={`assign-status assign-status--${status.tone}`}>{status.text}</p> : null}
+
+      {mailDialog ? (
+        <AssignmentMailDialog
+          getMailData={assignmentMailData}
+          nameOf={nameOf}
+          template={mailTemplate}
+          volunteers={mailDialog}
+          onCancel={() => setMailDialog(null)}
+          onSend={confirmAssignmentMails}
+        />
+      ) : null}
 
       <div className="tw-grid">
         {/* Équipes */}
@@ -581,9 +673,12 @@ export function VolunteerAssignmentsPage({
           </div>
           <ul className="tw-tl">
             {visibleBoard.map((item) => {
-              const leadNames = item.members.filter((member) => member.memberRole === TEAM_LEAD_ROLE).map((member) => nameOf(member.volunteer));
+              const leadNames = [
+                ...item.organisationLeads.map((lead) => `${lead.firstName} ${lead.lastName}`.trim()),
+                ...item.members.filter((member) => member.memberRole === TEAM_LEAD_ROLE).map((member) => nameOf(member.volunteer)),
+              ];
               const replacements = item.members.filter((member) => member.memberRole === REPLACEMENT_ROLE).length;
-              const expectedLeads = Number(item.team.expectedLeadCount) || 0;
+              const expectedLeads = item.expectedLeads;
               return (
                 <li key={item.team.id}>
                   <button
@@ -603,7 +698,11 @@ export function VolunteerAssignmentsPage({
                     <span className="tw-gauge"><i style={{ width: `${item.needed ? Math.min(100, (item.placed / item.needed) * 100) : 100}%` }} /></span>
                     <span className={`tw-tl__lead${item.missingLead ? " is-miss" : ""}`}>
                       {item.missingLead
-                        ? tr("● chef manquant", "● no team lead")
+                        ? item.leads === 0
+                          ? expectedLeads > 1
+                            ? tr(`● ${expectedLeads} chefs manquants`, `● ${expectedLeads} team leads missing`)
+                            : tr("● chef manquant", "● no team lead")
+                          : tr(`● chefs ${item.leads}/${expectedLeads} : ${leadNames.join(", ")}`, `● leads ${item.leads}/${expectedLeads}: ${leadNames.join(", ")}`)
                         : expectedLeads === 0
                           ? tr("pas de chef prévu", "no lead planned")
                           : `${tr("Chef", "Lead")} : ${leadNames.join(", ")}`}
@@ -630,7 +729,13 @@ export function VolunteerAssignmentsPage({
               </button>
               <div className="tw-th__top">
                 <h2>{team.roleName}</h2>
-                {entry.missingLead ? <span className="tw-pill tw-pill--red">{tr("Chef manquant", "No team lead")}</span> : null}
+                {entry.missingLead ? (
+                  <span className="tw-pill tw-pill--red">
+                    {entry.expectedLeads > 1
+                      ? tr(`Chefs ${entry.leads}/${entry.expectedLeads}`, `Leads ${entry.leads}/${entry.expectedLeads}`)
+                      : tr("Chef manquant", "No team lead")}
+                  </span>
+                ) : null}
                 {team.offMeetingDay ? (
                   <span className="tw-pill tw-pill--violet" title={tr("Pas compté le dimanche, pas dans les présences du jour J, badge bénévole à part (sans jour).", "Not counted on Sunday, not in meeting-day check-in, separate volunteer badge (no day).")}>
                     {tr("Hors jour J", "Not meeting day")}
@@ -674,7 +779,14 @@ export function VolunteerAssignmentsPage({
 
             {entry.missingLead && entry.members.length ? (
               <div className="tw-alert">
-                <span>{tr("● Chef manquant — nommer :", "● No team lead — appoint:")}</span>
+                <span>
+                  {entry.expectedLeads > 1
+                    ? tr(
+                        `● ${entry.leads}/${entry.expectedLeads} chefs prévus — encore ${entry.missingLeads} à nommer :`,
+                        `● ${entry.leads}/${entry.expectedLeads} planned leads — ${entry.missingLeads} more to appoint:`,
+                      )
+                    : tr("● Chef manquant — nommer :", "● No team lead — appoint:")}
+                </span>
                 <select
                   aria-label={tr("Nommer chef d'équipe", "Appoint team lead")}
                   value=""
@@ -684,7 +796,7 @@ export function VolunteerAssignmentsPage({
                   }}
                 >
                   <option value="">{tr("choisir un membre…", "pick a member…")}</option>
-                  {entry.members.map((member) => (
+                  {entry.members.filter((member) => member.memberRole !== TEAM_LEAD_ROLE).map((member) => (
                     <option key={member.volunteer.id} value={member.volunteer.id}>{nameOf(member.volunteer)}</option>
                   ))}
                 </select>
@@ -699,15 +811,37 @@ export function VolunteerAssignmentsPage({
                 <span>{tr("Autres équipes", "Other teams")}</span>
                 <span />
               </div>
-              {entry.members.length ? null : (
+              {entry.members.length || entry.organisationLeads.length ? null : (
                 <p className="tw-empty">
                   {tr("Personne dans cette équipe. Ajoutez quelqu'un ci-dessous ou depuis « À placer ».", "No one in this team yet. Add someone below or from \"To place\".")}
                 </p>
               )}
-              {entry.members.map(({ volunteer, memberRole }) => {
+              {/* Chefs venus d'une équipe organisation : modifiés dans Équipes organisation. */}
+              {entry.organisationLeads.map((lead) => (
+                <div key={`org-${lead.teamId}-${lead.memberId}`} className="tw-row tw-row--org">
+                  <span className="tw-row__name">
+                    <strong>{`${lead.firstName} ${lead.lastName}`.trim()}</strong>
+                    <small>{lead.teamName}</small>
+                  </span>
+                  <span className="tw-org-lead">{tr("Chef d'équipe", "Team lead")}</span>
+                  <span className="tw-org-muted">{tr("Organisation", "Organisation")}</span>
+                  <Link className="tw-org-muted" to="/app/equipes/organisation">{tr("Modifier", "Edit")}</Link>
+                  <span />
+                </div>
+              ))}
+              {/* Chefs d'abord, puis une fine séparation avant le reste de l'équipe. */}
+              {[...entry.members]
+                .sort((a, b) => (b.memberRole === TEAM_LEAD_ROLE) - (a.memberRole === TEAM_LEAD_ROLE))
+                .map(({ volunteer, memberRole }, index, sorted) => {
                 const otherTeams = getAssignedTeams(volunteer).filter((name) => !sameName(name, team.roleName));
+                const hasLeads = entry.organisationLeads.length > 0 || sorted.some((item) => item.memberRole === TEAM_LEAD_ROLE);
+                const firstOfTeam = memberRole !== TEAM_LEAD_ROLE && (index === 0 || sorted[index - 1].memberRole === TEAM_LEAD_ROLE);
                 return (
-                  <div key={volunteer.id} className="tw-row">
+                  <Fragment key={volunteer.id}>
+                  {hasLeads && firstOfTeam ? (
+                    <div className="tw-row-sep">{tr("Équipe", "Team")}</div>
+                  ) : null}
+                  <div className="tw-row">
                     <span className="tw-row__name">
                       <strong>{nameOf(volunteer)}</strong>
                       <small>{[volunteer.phone, volunteer.languages.join(", ")].filter(Boolean).join(" · ")}</small>
@@ -741,9 +875,42 @@ export function VolunteerAssignmentsPage({
                       ×
                     </button>
                   </div>
+                  </Fragment>
                 );
               })}
             </div>
+
+            {entry.basketChildren ? (
+              <div className="tw-kids">
+                <div className="tw-kids__head">
+                  <strong>{tr("Porte-paniers inscrits (U12 / U14)", "Registered basket carriers (U12 / U14)")}</strong>
+                  <span className="tw-count">
+                    {tr(`${basketRoster.retained} retenu(s) sur ${entry.basketChildren.length}`, `${basketRoster.retained} retained of ${entry.basketChildren.length}`)}
+                  </span>
+                  <Link className="tw-btn tw-btn--sm tw-ph__end" to="/app/u14/porte-panier">{tr("Gérer dans U12 / U14 →", "Manage in U12 / U14 →")}</Link>
+                </div>
+                {entry.basketChildren.length ? (
+                  entry.basketChildren.map((child) => (
+                    <div key={child.id} className={`tw-row tw-kids__row${child.retained ? "" : " is-pending"}`}>
+                      <span className="tw-row__name">
+                        <strong>{child.name}</strong>
+                        <small>{[child.category, child.club].filter(Boolean).join(" · ")}</small>
+                      </span>
+                      <span className={`tw-pill tw-pill--${child.stage.key === "confirmed" ? "green" : child.retained ? "amber" : "blue"}`}>{child.stage.label}</span>
+                      <small className="tw-kids__detail">{child.stage.detail}</small>
+                    </div>
+                  ))
+                ) : (
+                  <p className="tw-empty">{tr("Aucun porte-panier inscrit pour l'instant.", "No basket carrier registered yet.")}</p>
+                )}
+                <p className="tw-kids__note">
+                  {tr(
+                    "Les enfants retenus (confirmés ou en attente du parent) comptent dans les places de l'équipe. Inscriptions, choix et e-mails aux parents restent dans U12 / U14.",
+                    "Retained children (confirmed or waiting for the parent) count in the team's places. Registrations, choices and e-mails to parents stay in U12 / U14.",
+                  )}
+                </p>
+              </div>
+            ) : null}
 
             <div className="tw-add">
               <TeamAddPicker

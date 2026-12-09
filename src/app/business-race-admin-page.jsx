@@ -44,6 +44,7 @@ import {
   vipPortalAllowsCompanions,
 } from "./vip-helpers";
 import { saveBusinessRaceSettings, useBusinessRaceSettings } from "./business-race-settings";
+import { BusinessRaceBillingSection } from "./business-race-portal";
 import "./business-race.css";
 
 // Date longue pour l'écran (« jeudi 7 janvier 2027 »).
@@ -112,6 +113,9 @@ function BusinessRaceAdminPage() {
   const [saving, setSaving] = useState(false);
   const [expanded, setExpanded] = useState({});
   const [copiedId, setCopiedId] = useState("");
+  // Portail dont la facturation est saisie par l'organisation (coordonnées
+  // reçues par e-mail).
+  const [billingEditId, setBillingEditId] = useState("");
   const { settings, saved: settingsSaved } = useBusinessRaceSettings();
   const [settingsDraft, setSettingsDraft] = useState(null);
   const [settingsSaving, setSettingsSaving] = useState(false);
@@ -1059,7 +1063,13 @@ function BusinessRaceAdminPage() {
                                   <span className={`br-chip br-chip--${row.billingComplete ? "ok" : row.billing ? "warn" : "empty"}`}>
                                     {row.billingComplete ? tr("Complète", "Complete") : row.billing ? tr("Incomplète", "Incomplete") : tr("Pas encore saisie", "Not entered yet")}
                                   </span>
+                                  <button className="br-link" type="button" onClick={() => setBillingEditId((current) => (current === portal.id ? "" : portal.id))}>
+                                    {billingEditId === portal.id ? tr("Fermer", "Close") : row.billing ? tr("Modifier", "Edit") : tr("Saisir", "Enter")}
+                                  </button>
                                 </div>
+                                {billingEditId === portal.id ? (
+                                  <BusinessRaceBillingSection allowIncomplete language={language} portalId={portal.id} />
+                                ) : null}
                                 {row.billing ? (
                                   <p className="br-muted br-billing-lines">
                                     {[

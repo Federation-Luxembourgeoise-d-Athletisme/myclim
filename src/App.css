@@ -9182,6 +9182,8 @@ tr.row--warning > td {
 .mdp-btn--danger { color: #b0182b; }
 .mdp-board { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 10px; align-items: start; }
 .mdp-board--collapsed { grid-template-columns: minmax(0, 1fr) 26px; }
+.mdp-board--wide { grid-template-columns: minmax(0, 1fr); }
+.mdp-panel[hidden] { display: none; }
 .mdp-panel__collapse { position: absolute; top: 6px; right: 6px; width: 22px; height: 22px; padding: 0; border: 1px solid #dfe6ee; border-radius: 5px; background: #fff; color: #5b6b80; font-size: 15px; line-height: 1; cursor: pointer; }
 .mdp-panel__collapse:hover, .mdp-rail:hover { background: #f1f5fa; color: #1f2d3d; }
 .mdp-panel > h3:first-of-type { padding-right: 26px; }
@@ -9511,7 +9513,7 @@ tr.row--warning > td {
 .orgb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; padding: 8px 12px; border-bottom: 1px solid #e8edf2; background: #fbfcfe; font-size: 12.5px; }
 .orgb-bar__title { font-size: 10.5px; font-weight: 800; letter-spacing: .07em; text-transform: uppercase; color: #17324a; }
 .orgb-cat { display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 9px; border: 1px solid #d9e0e7; border-radius: 999px; background: #fff; }
-.orgb-cat select { height: 24px; border: 0; background: none; font-size: 12.5px; font-weight: 600; }
+.orgb-cat select { width: auto; min-width: 130px; height: 24px; padding: 0 20px 0 2px; line-height: 24px; border: 0; background-color: transparent; font-size: 12.5px; font-weight: 600; }
 .orgb-dot { width: 9px; height: 9px; border-radius: 50%; flex: none; }
 .orgb-bar__label, .orgb-bar__zones { display: inline-flex; align-items: center; gap: 6px; color: #627788; }
 .orgb-bar__label input { width: 170px; height: 26px; padding: 0 7px; border: 1px solid #d9e0e7; border-radius: 6px; font-size: 12.5px; }
@@ -12660,3 +12662,9 @@ body.mdp-body--full { overflow: hidden; }
 .mdp-planning--full .mdp-gridwrap { max-height: calc(100vh - 150px); }
 .mdp-planning--full .mdp-listwrap { max-height: calc(100vh - 150px); }
 @media print { .mdp-zoom { display: none; } .mdp-planning--full { position: static; padding: 0; } .mdp-grid, .mdp-list { zoom: 1; } }
+
+/* Page Kiné : kinés cochés sur une plage, changement de kiné (09/12/2026). */
+.physio-picks { flex-basis: 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; margin: 0; padding: 6px 10px; border: 1px solid #dfe6ee; border-radius: 6px; }
+.physio-picks legend { padding: 0 4px; font-size: 12px; font-weight: 600; color: #5b6b80; }
+.physio-pick { display: inline-flex; align-items: center; gap: 5px; font-size: 13px; }
+.physio-reassign { height: 26px; padding: 0 6px; font-size: 12.5px; }

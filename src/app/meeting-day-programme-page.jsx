@@ -1148,7 +1148,9 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
         </button>
       </div>
 
-      <div className="mdp-board">
+      {/* Rien de sélectionné : pas de panneau (aide + « Réimporter l'an dernier »),
+          la grille prend toute la largeur (Margot, 09/12/2026). */}
+      <div className={`mdp-board${selection ? "" : " mdp-board--wide"}`}>
         {isGrid ? (
           <div className="mdp-gridwrap">
             <div
@@ -1326,7 +1328,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
           </div>
         )}
 
-        <aside className="mdp-panel">
+        <aside className="mdp-panel" hidden={!selection}>
           {selection?.type === "categories" ? (
             <CategoryEditor
               categories={categories}

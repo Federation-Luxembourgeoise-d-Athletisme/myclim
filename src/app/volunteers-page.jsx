@@ -15,6 +15,8 @@ import { db } from "../services/firebase";
 import { useLanguage } from "./language-context";
 import { SupportVolunteersTable } from "./support-volunteers-table";
 import { ATHLETE_SHUTTLE_TEAM_NAME, isAthleteShuttleTeam } from "./team-linked-roles";
+import { useOrganisationTeams } from "./organisation-hooks";
+import { listOrganisationVolunteerLeads } from "./organisation-teams";
 
 const DEFAULT_LIST_PAGE_SIZE = 10;
 
@@ -678,7 +680,22 @@ function VolunteersPage(props) {
   }
 
   // Équipe des navettes athlètes (nom libre, reconnue par team-linked-roles).
-  const shuttleTeamName = teamBoard.find((entry) => isAthleteShuttleTeam(entry.team.roleName))?.team.roleName || "";
+  const shuttleEntry = teamBoard.find((entry) => isAthleteShuttleTeam(entry.team.roleName)) || null;
+  const shuttleTeamName = shuttleEntry?.team.roleName || "";
+  // Équipe affichée en tête d'Autour du meeting : chefs (organisation +
+  // bénévoles chefs) et membres, retirables ici (elle n'est plus dans
+  // Équipes bénévoles).
+  const { teams: organisationTeams } = useOrganisationTeams(activeVolunteerView === "support");
+  const shuttleTeam = useMemo(() => {
+    if (!shuttleEntry) return null;
+    const organisationLeads = (listOrganisationVolunteerLeads(organisationTeams)[shuttleEntry.team.id] || []).map((lead) => `${lead.firstName} ${lead.lastName}`.trim());
+    const volunteerLeads = shuttleEntry.members.filter((member) => member.memberRole === "Chef d'équipe").map((member) => member.volunteer);
+    return {
+      name: shuttleEntry.team.roleName,
+      leads: [...organisationLeads, ...volunteerLeads.map((volunteer) => `${volunteer.firstName} ${volunteer.lastName}`.trim())],
+      members: shuttleEntry.members.filter((member) => member.memberRole !== "Chef d'équipe").map((member) => member.volunteer),
+    };
+  }, [shuttleEntry, organisationTeams]);
 
   // Tâche « Athlete shuttle » sur un créneau : la personne rejoint aussi
   // l'équipe Athlete shuttle (rôles navettes, Mon équipe…). Retirer la tâche
@@ -1223,6 +1240,8 @@ function VolunteersPage(props) {
               allVolunteers={supportVolunteers}
               getAssignedTeams={getVolunteerAssignedRoles}
               shuttleTeamName={shuttleTeamName}
+              shuttleTeam={shuttleTeam}
+              onRemoveFromShuttle={(volunteer) => removeVolunteerFromTeam(volunteer, shuttleTeamName)}
               volunteers={visibleSupportVolunteers}
               onOpen={setSelectedVolunteerId}
               onTask={updateSupportTask}

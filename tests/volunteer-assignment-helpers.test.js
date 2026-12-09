@@ -81,6 +81,17 @@ test('board counts places without replacements and flags missing leads', () => {
   assert.equal(needsInforming(volunteers[3]), false);
 });
 
+test('board counts leads still to appoint when several are planned', () => {
+  const board = buildTeamBoard(
+    [{ id: 'ac', roleName: "Athletics' Corner", neededCount: 15, expectedLeadCount: 4 }],
+    [{ id: '1', lastName: 'R', assignedRoles: ["Athletics' Corner"], teamRoleAssignments: { "Athletics' Corner": "Chef d'équipe" } }],
+  );
+  assert.equal(board[0].leads, 1);
+  assert.equal(board[0].expectedLeads, 4);
+  assert.equal(board[0].missingLeads, 3);
+  assert.equal(board[0].missingLead, true);
+});
+
 test('suggestions favour preferences, then languages, and skip current teams', () => {
   const board = buildTeamBoard(teams, []);
   const suggestions = suggestTeams(
