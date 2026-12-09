@@ -12748,3 +12748,19 @@ body.mdp-body--full { overflow: hidden; }
 .vip-children__add { justify-self: start; margin-top: 4px; }
 @media (max-width: 640px) { .vip-children__grid { grid-template-columns: 1fr; } }
 .accreditation-child { display: block; color: #6b7f8d; font-size: 0.78rem; }
+/* Liste d'invitation : barre de filtres (09/12/2026). */
+.vip-admin .vip-filterbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
+.vip-admin .vip-filterbar__search { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 6px; font-size: 0.85rem; }
+.vip-filterbar__chips { display: inline-flex; padding: 2px; border: 1px solid #d1d9e2; border-radius: 8px; background: #f8fafc; }
+.vip-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #475569; font: 500 0.8rem/1 sans-serif; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.vip-chip:hover { color: #0f172a; }
+.vip-chip.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
+.vip-chip__count { padding: 1px 6px; border-radius: 999px; background: #e2e8f0; color: #475569; font-size: 0.72rem; }
+.vip-chip.is-active .vip-chip__count { background: #0f172a; color: #fff; }
+.vip-filterbar--selects { padding-bottom: 10px; border-bottom: 1px solid #edf1f6; }
+.vip-filter { display: grid; gap: 2px; min-width: 0; }
+.vip-filter > span { color: #6b7f8d; font-size: 0.68rem; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.vip-admin .vip-filter select { width: auto; max-width: 220px; height: 28px; padding: 0 6px; border-radius: 6px; font-size: 0.8rem; }
+.vip-admin .vip-filter.is-set select { border-color: #0d6fb8; background: #eef5fc; color: #0d4f86; }
+.vip-filter-reset { align-self: flex-end; height: 28px; padding: 0 8px; border: 0; background: none; color: #b42318; font: 500 0.8rem/1 sans-serif; font-family: inherit; cursor: pointer; }
+.vip-filter-reset:hover { text-decoration: underline; }
