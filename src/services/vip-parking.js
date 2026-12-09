@@ -3,7 +3,8 @@
 //   Coque : 2 rue Léon Hengen, L-1745, arrêt de tram « Coque » ;
 //   P+R Bouillon : rue de Bouillon, L-1248 (Hollerich), gratuit, desservi par
 //     des bus (pas de tram) → bus jusqu'à la Gare puis tram T1 ;
-//   Parking du Glacis : allée Scheffer, L-2520 (Limpertsberg), payant,
+//   Parking du Glacis : allée Scheffer, L-2520 (Limpertsberg), payant du
+//     lundi au vendredi de 8h à 18h seulement (info-lux, 09/2026) → gratuit le dimanche,
 //     arrêt de tram T1 « Faïencerie » ;
 //   Parking Erasme : rue Érasme, L-1468 (Kirchberg), payant, < 500 m à pied.
 // Les transports publics sont gratuits au Luxembourg.
@@ -15,7 +16,7 @@ const PARKING_COPY = {
       "Le parking de la Coque est payant et très vite complet. Nous vous conseillons de vous garer sur l'un des parkings suivants et de prendre le tram (gratuit, comme tous les transports publics au Luxembourg) jusqu'à l'arrêt « Coque » :",
     items: [
       ["P+R Bouillon (gratuit)", "rue de Bouillon, L-1248 Luxembourg (Hollerich)", "bus jusqu'à la Gare centrale, puis tram T1 jusqu'à « Coque »"],
-      ["Parking du Glacis (payant)", "allée Scheffer, L-2520 Luxembourg (Limpertsberg)", "tram T1 à l'arrêt « Faïencerie » jusqu'à « Coque »"],
+      ["Parking du Glacis (gratuit le dimanche)", "allée Scheffer, L-2520 Luxembourg (Limpertsberg)", "tram T1 à l'arrêt « Faïencerie » jusqu'à « Coque »"],
       ["Parking Erasme (payant)", "rue Érasme, L-1468 Luxembourg (Kirchberg)", "à moins de 500 m de la Coque, à pied"],
     ],
   },
@@ -25,7 +26,7 @@ const PARKING_COPY = {
       "The Coque car park is paying and fills up very quickly. We recommend parking at one of the following car parks and taking the tram (free, like all public transport in Luxembourg) to the \"Coque\" stop:",
     items: [
       ["P+R Bouillon (free)", "rue de Bouillon, L-1248 Luxembourg (Hollerich)", "bus to the Central Station, then tram T1 to \"Coque\""],
-      ["Glacis car park (paying)", "allée Scheffer, L-2520 Luxembourg (Limpertsberg)", "tram T1 from the \"Faïencerie\" stop to \"Coque\""],
+      ["Glacis car park (free on Sundays)", "allée Scheffer, L-2520 Luxembourg (Limpertsberg)", "tram T1 from the \"Faïencerie\" stop to \"Coque\""],
       ["Erasme car park (paying)", "rue Érasme, L-1468 Luxembourg (Kirchberg)", "less than 500 m from the Coque, on foot"],
     ],
   },
@@ -35,7 +36,7 @@ const PARKING_COPY = {
       "Der Parkplatz der Coque ist kostenpflichtig und schnell voll. Wir empfehlen Ihnen, auf einem der folgenden Parkplätze zu parken und die Tram (kostenlos, wie alle öffentlichen Verkehrsmittel in Luxemburg) bis zur Haltestelle „Coque“ zu nehmen:",
     items: [
       ["P+R Bouillon (kostenlos)", "rue de Bouillon, L-1248 Luxemburg (Hollerich)", "Bus bis zum Hauptbahnhof, dann Tram T1 bis „Coque“"],
-      ["Parking Glacis (kostenpflichtig)", "allée Scheffer, L-2520 Luxemburg (Limpertsberg)", "Tram T1 ab Haltestelle „Faïencerie“ bis „Coque“"],
+      ["Parking Glacis (sonntags kostenlos)", "allée Scheffer, L-2520 Luxemburg (Limpertsberg)", "Tram T1 ab Haltestelle „Faïencerie“ bis „Coque“"],
       ["Parking Erasme (kostenpflichtig)", "rue Érasme, L-1468 Luxemburg (Kirchberg)", "weniger als 500 m von der Coque, zu Fuß"],
     ],
   },
