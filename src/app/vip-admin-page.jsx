@@ -1395,8 +1395,10 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                         <td>
                           <div className="table-stack table-stack--tight">
                             <strong>{buildVipFullName(invitation) || invitation.organization || "—"}</strong>
-                            {buildVipFullName(invitation) && invitation.organization ? <span>{invitation.organization}</span> : null}
                             <span className="vip-table-muted">
+                              {buildVipFullName(invitation) && invitation.organization ? (
+                                <span className="vip-table-org">{invitation.organization} · </span>
+                              ) : null}
                               {invitation.category || "—"} · {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
                             </span>
                           </div>
@@ -1408,8 +1410,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                         </td>
                         <td>
                           <div className="table-stack table-stack--tight">
-                            <label className="vip-table-inline-select vip-table-inline-select--stacked">
-                              <span className="vip-table-label">{t("vipThisYear")}</span>
+                            <label className="vip-table-inline-select" title={t("vipThisYear")}>
+                              <span className="vip-table-label">{activeEditionId || t("vipThisYear")}</span>
                               <select
                                 value={invitation.invitedThisEdition || "non"}
                                 onChange={(event) =>
@@ -1423,8 +1425,10 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                                 <option value="non">{t("vipNo")}</option>
                               </select>
                             </label>
-                            <span className="vip-table-muted">{invitation.archived ? t("vipArchived") : t("vipActive")}</span>
-                            <span className="vip-table-muted">{formatMailStatus(invitation.invitationMailStatus, t)}</span>
+                            <span className="vip-table-muted">
+                              {invitation.archived ? `${t("vipArchived")} · ` : ""}
+                              {formatMailStatus(invitation.invitationMailStatus, t)}
+                            </span>
                           </div>
                         </td>
                         <td>

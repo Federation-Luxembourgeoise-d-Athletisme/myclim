@@ -12696,3 +12696,16 @@ body.mdp-body--full { overflow: hidden; }
 .vip-row-menu button { padding: 7px 10px; border: 0; border-radius: 5px; background: none; color: #17304e; font: 0.82rem/1.3 inherit; font-family: inherit; text-align: left; cursor: pointer; }
 .vip-row-menu button:hover:not(:disabled) { background: #f1f5f9; }
 .vip-row-menu button:disabled { color: #94a3b8; cursor: default; }
+/* Lignes basses : statut sur deux lignes (« 2027 [Oui] » puis l'état du mail),
+   marges réduites, « À rapprocher » sur une ligne. */
+.vip-admin .data-table--vip-invitations td { padding: 6px 8px; vertical-align: middle; }
+.vip-admin .data-table--vip-invitations th:nth-child(4),
+.vip-admin .data-table--vip-invitations td:nth-child(4) { width: 15%; }
+.vip-admin .data-table--vip-invitations th:nth-child(5),
+.vip-admin .data-table--vip-invitations td:nth-child(5) { width: 15%; }
+.vip-admin .data-table--vip-invitations td:nth-child(5) span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.85rem; }
+.vip-admin .data-table--vip-invitations td:nth-child(4) .vip-table-muted { white-space: nowrap; }
+.vip-admin .data-table--vip-invitations .vip-table-inline-select select { width: 58px; height: 24px; }
+.vip-admin .data-table--vip-invitations td:nth-child(2) strong,
+.vip-admin .data-table--vip-invitations td:nth-child(2) .vip-table-muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vip-admin .vip-table-org { color: #17304e; }
