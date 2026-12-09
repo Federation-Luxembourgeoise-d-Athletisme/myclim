@@ -708,6 +708,38 @@ The CMCM Luxembourg Indoor Meeting team`,
   };
 }
 
+// Texte libre (modifié dans Équipes bénévoles avant l'envoi) mis en page :
+// paragraphes, liens cliquables, partie anglaise dans son encadré.
+function plainTextToHtml(text) {
+  const escape = (value) =>
+    value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+  return String(text || "")
+    .trim()
+    .split(/\n\s*\n/)
+    .filter((paragraph) => paragraph.trim())
+    .map((paragraph) => {
+      const inner = escape(paragraph.trim())
+        .replace(/(https?:\/\/[^\s<]+)/g, '<a href="$1" style="color:#0d6fb8;font-weight:700;">$1</a>')
+        .replace(/\n/g, "<br />");
+      return `<p style="margin:0 0 16px 0;font-size:16px;line-height:1.7;">${inner}</p>`;
+    })
+    .join("");
+}
+
+export function buildVolunteerAssignmentMailFromText({ email, subject, bodyFr, bodyEn }) {
+  return {
+    type: "volunteer-role-assigned",
+    to: email,
+    subject,
+    body: [bodyFr, bodyEn].filter((part) => String(part || "").trim()).join("\n\n---\n\n"),
+    html: buildBrandedEmailShell({
+      title: "Votre affectation bénévole",
+      preheader: "Une affectation a été préparée pour vous / An assignment has been prepared for you.",
+      content: `${plainTextToHtml(bodyFr)}${String(bodyEn || "").trim() ? englishBox(plainTextToHtml(bodyEn)) : ""}`,
+    }),
+  };
+}
+
 // ─── Pré-programme U14 ───────────────────────────────────────────────────────
 
 function formatMailDate(value, locale) {

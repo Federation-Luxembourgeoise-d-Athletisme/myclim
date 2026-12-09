@@ -476,6 +476,12 @@ service cloud.firestore {
       allow read, write: if isAdminOrManager();
     }
 
+    // Texte de l'e-mail d'affectation bénévole (modifié avant l'envoi dans
+    // Équipes bénévoles) : ceux qui envoient ces e-mails.
+    match /appSettings/volunteerAssignmentMail {
+      allow read, write: if isAdminOrManager();
+    }
+
     // Fiche d'un membre de l'organisation (identifiant = son e-mail) : ses
     // équipes, pour « Mon planning ». Lisible par lui seul ; recopiée par les
     // admins et gestionnaires à chaque enregistrement des équipes.

@@ -15,6 +15,9 @@ import { TeamAddPicker } from "./team-add-picker";
 import { useTr } from "./use-tr";
 import { rolesLinkedToTeam } from "./team-linked-roles";
 import { isOffMeetingDayTeam } from "./off-meeting-day";
+import { AssignmentMailDialog } from "./assignment-mail-dialog";
+import { ASSIGNMENT_MAIL_DOC_PATH, fillAssignmentMail, normalizeAssignmentMail } from "./volunteer-assignment-mail";
+import { getAppBaseUrl } from "../services/app-url";
 import "./teams-workspace.css";
 import {
   REPLACEMENT_ROLE,
@@ -99,12 +102,25 @@ export function VolunteerAssignmentsPage({
   const [dropTeam, setDropTeam] = useState("");
   const [status, setStatus] = useState(null);
   const [sending, setSending] = useState(false);
+  // Bénévoles de l'envoi en cours d'aperçu (fenêtre « E-mail d'affectation »).
+  const [mailDialog, setMailDialog] = useState(null);
+  const [mailTemplate, setMailTemplate] = useState(() => normalizeAssignmentMail(null));
   const [searchParams, setSearchParams] = useSearchParams();
   const [teamSearch, setTeamSearch] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [settingsSaving, setSettingsSaving] = useState(false);
   const [poolOpen, setPoolOpen] = useState(false);
   const [teamsReady, setTeamsReady] = useState(false);
+
+  useEffect(
+    () =>
+      onSnapshot(
+        doc(db, ...ASSIGNMENT_MAIL_DOC_PATH),
+        (snapshot) => setMailTemplate(normalizeAssignmentMail(snapshot.exists() ? snapshot.data() : null)),
+        () => setMailTemplate(normalizeAssignmentMail(null)),
+      ),
+    [],
+  );
 
   useEffect(
     () =>
@@ -344,38 +360,55 @@ export function VolunteerAssignmentsPage({
     persist(volunteer, buildMemberRolePatch(volunteer, teamName, memberRole));
   }
 
-  async function sendAssignmentMails(list) {
+  // Champs de l'e-mail d'affectation pour un bénévole ({équipe}, {fonction}…).
+  function assignmentMailData(volunteer) {
+    const [primaryTeam, ...otherTeams] = getAssignedTeams(volunteer);
+    // Équipe hors jour J : dit dans l'e-mail (pas le dimanche du meeting).
+    const mailName = (name) => (isOffMeetingDayTeam(name, teams) ? `${name} (hors jour J / not on meeting day)` : name);
+    return {
+      firstName: volunteer.firstName,
+      team: mailName(primaryTeam),
+      role: getMemberRole(volunteer, primaryTeam),
+      otherTeams: otherTeams.map((name) => ({ name: mailName(name), role: getMemberRole(volunteer, name) })),
+      link: `${getAppBaseUrl()}/app`,
+    };
+  }
+
+  // Le bouton ouvre d'abord la fenêtre d'aperçu : on voit et on peut modifier
+  // l'e-mail avant l'envoi.
+  function sendAssignmentMails(list) {
     if (!list.length) return;
-    if (
-      !window.confirm(
-        tr(
-          `Envoyer l'e-mail d'affectation à ${list.length} bénévole(s) ?`,
-          `Send the assignment e-mail to ${list.length} volunteer(s)?`,
-        ),
-      )
-    )
-      return;
+    setStatus(null);
+    setMailDialog(list);
+  }
+
+  async function confirmAssignmentMails({ template, saveTemplate }) {
+    const list = mailDialog || [];
+    setMailDialog(null);
+    if (!list.length) return;
     setSending(true);
     setStatus(null);
     const failures = [];
     let sent = 0;
+    if (saveTemplate) {
+      try {
+        await setDoc(doc(db, ...ASSIGNMENT_MAIL_DOC_PATH), { ...normalizeAssignmentMail(template), updatedAt: serverTimestamp() });
+      } catch (saveError) {
+        failures.push(`${tr("texte non enregistré", "text not saved")}${describeError(saveError)}`);
+      }
+    }
     try {
-      const { buildVolunteerRoleAssignmentMail, enqueueTransactionalMail } = await loadMailQueueModule();
+      const { buildVolunteerAssignmentMailFromText, enqueueTransactionalMail } = await loadMailQueueModule();
       for (const volunteer of list) {
         try {
           const teamsOfVolunteer = getAssignedTeams(volunteer);
-          const [primaryTeam, ...otherTeams] = teamsOfVolunteer;
+          const [primaryTeam] = teamsOfVolunteer;
           const primaryRole = getMemberRole(volunteer, primaryTeam);
-          // Équipe hors jour J : dit dans l'e-mail (pas le dimanche du meeting).
-          const mailName = (name) => (isOffMeetingDayTeam(name, teams) ? `${name} (hors jour J / not on meeting day)` : name);
           if (volunteer.email) {
             await enqueueTransactionalMail(
-              buildVolunteerRoleAssignmentMail({
+              buildVolunteerAssignmentMailFromText({
                 email: volunteer.email,
-                firstName: volunteer.firstName,
-                assignedRole: mailName(primaryTeam),
-                teamRole: primaryRole,
-                otherTeams: otherTeams.map((name) => ({ name: mailName(name), role: getMemberRole(volunteer, name) })),
+                ...fillAssignmentMail(template, assignmentMailData(volunteer)),
               }),
             );
           }
@@ -570,6 +603,17 @@ export function VolunteerAssignmentsPage({
       </div>
 
       {status ? <p className={`assign-status assign-status--${status.tone}`}>{status.text}</p> : null}
+
+      {mailDialog ? (
+        <AssignmentMailDialog
+          getMailData={assignmentMailData}
+          nameOf={nameOf}
+          template={mailTemplate}
+          volunteers={mailDialog}
+          onCancel={() => setMailDialog(null)}
+          onSend={confirmAssignmentMails}
+        />
+      ) : null}
 
       <div className="tw-grid">
         {/* Équipes */}

@@ -175,3 +175,27 @@
 .tw-set__offday strong { color: #5b3ba3; }
 
 .tw-set__grid textarea::placeholder { color: #a9b6c2; font-style: italic; }
+
+/* Fenêtre « E-mail d'affectation » : texte modifiable à gauche, aperçu à droite. */
+.tw-modal { position: fixed; inset: 0; z-index: 200; display: grid; place-items: center; padding: 16px; background: rgba(16, 35, 63, 0.45); }
+.tw-modal__box { display: flex; flex-direction: column; width: min(1100px, 100%); max-height: calc(100vh - 32px); background: #fff; border-radius: 12px; box-shadow: 0 18px 50px rgba(16, 35, 63, 0.25); overflow: hidden; }
+.tw-modal__head, .tw-modal__foot { display: flex; align-items: center; gap: 10px; padding: 10px 14px; border-bottom: 1px solid var(--tw-line); }
+.tw-modal__foot { border-bottom: 0; border-top: 1px solid var(--tw-line); flex-wrap: wrap; }
+.tw-modal__close { margin-left: auto; font-size: 20px; }
+.tw-modal__body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; padding: 12px 14px; overflow: auto; }
+.tw-field { display: grid; gap: 3px; margin-bottom: 8px; }
+.tw-field > span { font-size: 11px; font-weight: 600; color: var(--tw-muted); text-transform: uppercase; letter-spacing: 0.04em; }
+.tw-field textarea { resize: vertical; font-size: 12.5px; line-height: 1.45; }
+.tw-mail-fields { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; color: var(--tw-muted); font-size: 12px; }
+.tw-mail-fields small { flex-basis: 100%; color: var(--tw-dim); }
+.tw-chip { border: 1px solid #c5d9f1; background: var(--tw-blue-soft); color: var(--tw-blue); border-radius: 999px; padding: 1px 8px; font: 600 11.5px/1.5 inherit; font-family: inherit; cursor: pointer; }
+.tw-mail-sheet { border: 1px solid var(--tw-line); border-radius: 10px; background: var(--tw-side); padding: 12px 14px; }
+.tw-mail-meta { margin: 0 0 4px; color: var(--tw-muted); font-size: 12px; }
+.tw-mail-subject { margin: 0 0 10px; padding-bottom: 8px; border-bottom: 1px solid var(--tw-line); font-weight: 700; }
+.tw-mail-text { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.5; }
+.tw-mail-en { margin-top: 12px; padding: 10px 12px; border: 1px solid #dbe4f0; border-radius: 8px; background: #fff; }
+.tw-mail-en > small { display: block; margin-bottom: 4px; color: var(--tw-dim); text-transform: uppercase; letter-spacing: 0.08em; font-size: 10.5px; }
+.tw-mail-warn { margin: 8px 0 0; color: var(--tw-amber); font-size: 12px; }
+.tw-mail-keep { display: flex; align-items: center; gap: 6px; color: var(--tw-muted); white-space: nowrap; }
+.tw .tw-mail-keep input { width: auto; margin: 0; }
+@media (max-width: 800px) { .tw-modal__body { grid-template-columns: 1fr; } }
