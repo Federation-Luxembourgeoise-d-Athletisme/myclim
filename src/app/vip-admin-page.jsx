@@ -43,10 +43,14 @@ import {
   normalizeVipComparableValue,
   getVipEntryChildren,
   formatVipChildLabel,
+  countVipEntryPlaces,
+  vipEntryHasCompanion,
 } from "./vip-helpers";
 import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
 import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
+import { VipToursTab } from "./vip-tours-tab";
+import "./vip-tours-tab.css";
 import { getBusinessRacePack, getBusinessRaceTeamCount, isBusinessRacePortal } from "./business-race-helpers";
 
 async function downloadWorkbook(workbook, filename) {
@@ -1025,6 +1029,61 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
     }
   }
 
+  // Export des tours VIP : une feuille par tour, une ligne par personne
+  // (invité, puis son accompagnant et ses enfants), pour les guides.
+  async function handleExportToursExcel(groups, sourceLabel) {
+    setIsExportingVip(true);
+    setError("");
+    setStatusMessage("");
+    try {
+      const ExcelJSModule = await import("exceljs");
+      const ExcelJS = ExcelJSModule.default ?? ExcelJSModule;
+      const workbook = new ExcelJS.Workbook();
+      workbook.creator = "MyCLIM";
+      workbook.created = new Date();
+      workbook.title = `Tours VIP ${activeEditionId}`;
+      [
+        ["coque", "Tour Coque"],
+        ["coulisses", "Tour Coulisses"],
+      ].forEach(([tour, sheetName]) => {
+        const sheet = workbook.addWorksheet(sheetName);
+        sheet.columns = [
+          { header: "#", key: "num", width: 5 },
+          { header: "Nom", key: "lastName", width: 18 },
+          { header: "Prénom", key: "firstName", width: 16 },
+          { header: "Rôle", key: "role", width: 16 },
+          { header: "Organisation", key: "organization", width: 24 },
+          { header: "Provenance", key: "source", width: 26 },
+          { header: "Téléphone", key: "phone", width: 16 },
+          { header: "Présent", key: "present", width: 9 },
+        ];
+        sheet.getRow(1).font = { bold: true };
+        let num = 0;
+        (groups[tour] || []).forEach((registration) => {
+          const base = { organization: registration.organization || "", source: sourceLabel(registration) };
+          num += 1;
+          sheet.addRow({ ...base, num, lastName: registration.lastName || "", firstName: registration.firstName || "", role: "Invité", phone: registration.phone || "" });
+          if (vipEntryHasCompanion(registration)) {
+            num += 1;
+            sheet.addRow({ ...base, num, lastName: registration.guestLastName || "(à préciser)", firstName: registration.guestFirstName || "", role: "Accompagnant" });
+          }
+          getVipEntryChildren(registration).forEach((child) => {
+            num += 1;
+            sheet.addRow({ ...base, num, lastName: child.lastName || "", firstName: child.firstName || "", role: child.birthYear ? `Enfant (${child.birthYear})` : "Enfant" });
+          });
+        });
+      });
+      const filename = `vip-tours-${activeEditionId}.xlsx`;
+      await downloadWorkbook(workbook, filename);
+      setStatusMessage(`Export Excel prêt : ${filename}`);
+    } catch (exportError) {
+      console.error("VIP tours Excel export failed", exportError);
+      setError("L'export Excel a échoué.");
+    } finally {
+      setIsExportingVip(false);
+    }
+  }
+
   // The invitation list is primarily a mailing list — recipient, contact
   // language and whether the invite mail already went out — rather than the
   // richer per-guest details tracked once someone actually registers.
@@ -1170,6 +1229,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         matchedInvitation: findMatchingVipInvitation(invitations, registration),
       })),
     [allRegistrations, invitations],
+  );
+
+  // Personnes inscrites à un tour (invité + accompagnant + enfants), toutes sources.
+  const tourPeopleCount = useMemo(
+    () =>
+      registrationRows
+        .filter((row) => ["coque", "coulisses"].includes(String(row.vipTourChoice || "none")))
+        .reduce((sum, row) => sum + countVipEntryPlaces(row), 0),
+    [registrationRows],
   );
 
   const filteredRegistrationRows = useMemo(
@@ -1344,6 +1412,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           ["invitations", t("vipTabInvitations"), invitationRows.length],
           ["registrations", t("vipTabRegistrations"), registrationRows.length],
           ["partner-portals", t("vipTabPartnerPortals"), partnerPortalRows.length],
+          ["tours", tr("Tours VIP", "VIP tours"), tourPeopleCount],
         ].map(([key, label, count]) => (
           <button
             key={key}
@@ -1998,6 +2067,15 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
             </div>
           </Panel>
         </>
+      ) : activeVipTab === "tours" ? (
+        <VipToursTab
+          activeEditionId={activeEditionId}
+          language={language}
+          partnerPortals={partnerPortals}
+          registrations={registrationRows}
+          onExport={handleExportToursExcel}
+          onTourChange={handleRegistrationFieldUpdate}
+        />
       ) : (
         <>
           {pendingPlaceRequests.length ? (
