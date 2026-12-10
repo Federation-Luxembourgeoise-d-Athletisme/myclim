@@ -3037,21 +3037,6 @@
       "sourceSheets": [
         "vip2025"
       ]
-    },
-    {
-      "email": "kennyneal.wolmering@fla.lu",
-      "firstName": "Kenny Neal",
-      "lastName": "Wolmering",
-      "organization": "FLA staff",
-      "category": "Partenaire",
-      "invitedFor2027": "oui",
-      "notes": "",
-      "importSources": [
-        "liste_vip_2026"
-      ],
-      "sourceSheets": [
-        "VIP 2026"
-      ]
     }
   ]
 }
