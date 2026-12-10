@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { useIsNarrow } from "./use-is-narrow";
 import { runTransaction, serverTimestamp, setDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useTeamConfiguration } from "./config-hooks";
@@ -50,6 +52,8 @@ import {
   toggleGroupInSelection,
 } from "./planning-groups";
 import { downloadPlanningWorkbook } from "./planning-export";
+import { useFieldTasks } from "./communication/com-data.js";
+import { FIELD_ACTIVITY_COLORS, groupForPlanning } from "./communication/com-field-plan.js";
 
 const ZOOM_MIN = 0.5;
 const ZOOM_MAX = 2;
@@ -643,6 +647,31 @@ function BriefingSeriesDialog({ catalogue, programme, seriesId, leads, people, t
   );
 }
 
+// Bloc de la colonne Communication : une ou plusieurs tâches com du même créneau.
+function ComBlock({ block, lane, laneCount, onSelect }) {
+  const top = ((Math.max(toMinutes(block.start), PROGRAMME_START) - PROGRAMME_START) / PROGRAMME_STEP) * ROW_PX;
+  const end = Math.min(toMinutes(block.end), PROGRAMME_END);
+  const height = Math.max(((end - Math.max(toMinutes(block.start), PROGRAMME_START)) / PROGRAMME_STEP) * ROW_PX - 1, ROW_PX - 1);
+  const width = 100 / laneCount;
+  const color = FIELD_ACTIVITY_COLORS[block.activity] || "#0b7fb3";
+  const details = block.tasks.map((task) => `• ${task.start}${task.end ? `–${task.end}` : ""} ${task.title}${task.people.length ? ` (${task.people.join(", ")})` : ""}`).join("\n");
+  return (
+    <button
+      className="mdp-block mdp-block--com"
+      style={{ top, height, left: `calc(${lane * width}% + 2px)`, width: `calc(${width}% - 4px)`, borderLeftColor: color }}
+      title={`${block.start}–${block.end} · Communication\n${details}\n\nCliquer pour ouvrir dans le plan des 3 jours`}
+      type="button"
+      onClick={(event) => {
+        event.stopPropagation();
+        onSelect();
+      }}
+    >
+      <small>{block.start}</small> {block.title}
+      {block.people && height > 34 ? <small className="mdp-block__place">{block.people}</small> : null}
+    </button>
+  );
+}
+
 function ActivityBlock({ activity, categories, lane, laneCount, selected, dimmed, onSelect }) {
   const category = getCategory(activity.category, categories);
   const top = ((toMinutes(activity.start) - PROGRAMME_START) / PROGRAMME_STEP) * ROW_PX;
@@ -683,6 +712,10 @@ export function MeetingDayProgrammePage() {
   const edition = editions.find((item) => Number(item.year || item.id) === Number(year)) || null;
   const allDays = useAllDayProgrammes(year);
   const [dayKey, setDayKey] = useState("sunday");
+  // Téléphone : le jour choisi reste visible dans la bande des jours.
+  useEffect(() => {
+    document.querySelector(".mdp-days .mdp-day--on")?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [dayKey, year]);
   // Plein écran (01/12/2026) : le planning couvre toute la fenêtre, menu masqué.
   const [fullscreen, setFullscreen] = useState(false);
   const planningRef = useRef(null);
@@ -792,6 +825,37 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
   const [draft, setDraft] = useState(null);
   const [selection, setSelection] = useState(null); // { type: "activity" | "column", id }
   const [hiddenCategories, setHiddenCategories] = useState(() => new Set());
+  // Colonne Communication (plan des 3 jours de l'équipe com, vendredi →
+  // dimanche) : lecture seule, masquable, choix gardé dans le navigateur.
+  const navigate = useNavigate();
+  const [showCom, setShowComState] = useState(() => {
+    try {
+      return window.localStorage.getItem("mdp-show-com") !== "0";
+    } catch {
+      return true;
+    }
+  });
+  function setShowCom(value) {
+    setShowComState(value);
+    try {
+      window.localStorage.setItem("mdp-show-com", value ? "1" : "0");
+    } catch {
+      /* stockage indisponible */
+    }
+  }
+  const isComDay = ["friday", "saturday", "sunday"].includes(dayKey);
+  // Téléphone : liste par défaut (sans toucher au mode enregistré du jour),
+  // outils d'édition repliés derrière « Outils ».
+  const narrow = useIsNarrow();
+  const [phoneMode, setPhoneMode] = useState("list");
+  const [toolsOpen, setToolsOpen] = useState(false);
+  const { tasks: fieldTasks } = useFieldTasks({ year, enabled: isComDay });
+  const comBlocks = useMemo(() => (isComDay ? groupForPlanning(fieldTasks, dayKey) : []), [fieldTasks, dayKey, isComDay]);
+  const hasCom = comBlocks.length > 0;
+  const comVisible = hasCom && showCom;
+  function openComBlock(block) {
+    navigate(block.tasks.length === 1 ? `/app/calendrier/plan-3-jours?task=${block.tasks[0].id}` : `/app/calendrier/plan-3-jours?day=${dayKey}`);
+  }
   const [viewAs, setViewAs] = useState("");
   const [series, setSeries] = useState(null); // { seriesId } (null = fermé)
   const [saveState, setSaveState] = useState("");
@@ -1031,7 +1095,12 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
   const allDayActivities = visibleActivities.filter((activity) => activity.allDay);
   const listActivities = sortActivitiesForList(visibleActivities);
   const columnById = new Map(programme.columns.map((column) => [column.id, column]));
-  const isGrid = programme.mode === "grid";
+  const isGrid = narrow ? phoneMode === "grid" : programme.mode === "grid";
+  // Liste : activités et blocs Communication mêlés, par heure.
+  const listRows = [
+    ...listActivities.map((activity, order) => ({ kind: "activity", item: activity, allDay: activity.allDay, start: activity.start, order })),
+    ...(comVisible ? comBlocks.map((block, order) => ({ kind: "com", item: block, allDay: block.allDay, start: block.start, order: 1000 + order })) : []),
+  ].sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || String(a.start).localeCompare(String(b.start)) || a.order - b.order);
   const viewTimeline = viewAs ? getTimelineForGroups(programme, [viewAs]) : [];
   // Une colonne où des activités se chevauchent s'élargit (une voie = 92 px,
   // 5 voies au plus) pour rester lisible.
@@ -1052,6 +1121,12 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
     return { column, activities, laneById, laneCount, width: laneCount <= 1 ? 140 : Math.min(laneCount, 5) * 92 };
   });
 
+  const comLayout = (() => {
+    const timed = comBlocks.filter((block) => !block.allDay);
+    const { laneById, laneCount } = layoutLanes(timed);
+    return { blocks: timed, laneById, laneCount, width: laneCount <= 1 ? 150 : Math.min(laneCount, 4) * 100 };
+  })();
+
   function selectBlock(activity) {
     if (activity.stack) {
       // Une pile s'ouvre sur sa série ; en « Voir comme », sur le briefing du groupe.
@@ -1068,12 +1143,12 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
 
   return (
     <section className="mdp">
-      <div className="mdp-bar">
+      <div className={`mdp-bar${toolsOpen ? " mdp-bar--tools" : ""}`}>
         <div className="mdp-seg" aria-label="Affichage du jour">
-          <button className={isGrid ? "is-on" : ""} type="button" onClick={() => !isGrid && update((current) => ({ ...current, mode: "grid" }))}>
+          <button className={isGrid ? "is-on" : ""} type="button" onClick={() => (narrow ? setPhoneMode("grid") : !isGrid && update((current) => ({ ...current, mode: "grid" })))}>
             Grille
           </button>
-          <button className={!isGrid ? "is-on" : ""} type="button" onClick={() => isGrid && update((current) => ({ ...current, mode: "list" }))}>
+          <button className={!isGrid ? "is-on" : ""} type="button" onClick={() => (narrow ? setPhoneMode("list") : isGrid && update((current) => ({ ...current, mode: "list" })))}>
             Liste
           </button>
         </div>
@@ -1085,7 +1160,10 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
             setSelection(null);
           }}
         />
-        <div className="mdp-cats" aria-label="Couleurs des activités (cliquer pour masquer ou afficher)">
+        <button className="mdp-btn mdp-bar__toggle" aria-expanded={toolsOpen} type="button" onClick={() => setToolsOpen(!toolsOpen)}>
+          {toolsOpen ? "Masquer les outils" : "Outils ▾"}
+        </button>
+        <div className="mdp-cats mdp-tool" aria-label="Couleurs des activités (cliquer pour masquer ou afficher)">
           <span className="mdp-cats__label">Couleurs</span>
           {categories.map((category) => (
             <button
@@ -1109,15 +1187,26 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
           <button className="mdp-linkbtn" type="button" onClick={() => setSelection({ type: "categories" })}>
             ✎ modifier
           </button>
+          {hasCom ? (
+            <button
+              className={`mdp-cat mdp-cat--com${showCom ? "" : " mdp-cat--off"}`}
+              title={showCom ? "Masquer la colonne Communication" : "Afficher la colonne Communication (plan des 3 jours de l'équipe com)"}
+              type="button"
+              onClick={() => setShowCom(!showCom)}
+            >
+              <i style={{ background: "#0b7fb3" }} />
+              Communication ({comBlocks.reduce((sum, block) => sum + block.tasks.length, 0)})
+            </button>
+          ) : null}
         </div>
         <span className="mdp-bar__save">{saveState}</span>
-        <button className="mdp-btn" type="button" onClick={addColumn}>
+        <button className="mdp-btn mdp-tool" type="button" onClick={addColumn}>
           + Colonne
         </button>
-        <button className="mdp-btn" type="button" onClick={() => setSeries({ seriesId: "" })}>
+        <button className="mdp-btn mdp-tool" type="button" onClick={() => setSeries({ seriesId: "" })}>
           + Briefings par groupe
         </button>
-        <div className="mdp-zoom" aria-label="Zoom du planning">
+        <div className="mdp-zoom mdp-tool" aria-label="Zoom du planning">
           <button disabled={zoom <= ZOOM_MIN} title="Dézoomer" type="button" onClick={() => onZoom(zoom - 0.1)}>
             −
           </button>
@@ -1128,11 +1217,11 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
             +
           </button>
         </div>
-        <button className="mdp-btn" title={fullscreen ? "Revenir à la page (Échap)" : "Afficher le planning sur tout l'écran"} type="button" onClick={onToggleFullscreen}>
+        <button className="mdp-btn mdp-tool" title={fullscreen ? "Revenir à la page (Échap)" : "Afficher le planning sur tout l'écran"} type="button" onClick={onToggleFullscreen}>
           {fullscreen ? "✕ Quitter le plein écran" : "⤢ Plein écran"}
         </button>
         <button
-          className="mdp-btn"
+          className="mdp-btn mdp-tool"
           disabled={exporting || !exportDays.length}
           title={viewAs ? "Toute la semaine, seulement ce que voit ce groupe" : "Toute la semaine : une liste + une grille par jour"}
           type="button"
@@ -1140,7 +1229,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
         >
           {exporting ? "Export…" : "Exporter (Excel)"}
         </button>
-        <button className="mdp-btn" type="button" onClick={() => window.print()}>
+        <button className="mdp-btn mdp-tool" type="button" onClick={() => window.print()}>
           Imprimer
         </button>
         <button className="mdp-btn mdp-btn--primary" type="button" onClick={() => addActivity(null)}>
@@ -1155,7 +1244,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
           <div className="mdp-gridwrap">
             <div
               className="mdp-grid"
-              style={{ gridTemplateColumns: `46px ${isMeetingDay ? "160px " : ""}${columnLayouts.map((layout) => `${layout.width}px`).join(" ")}` }}
+              style={{ gridTemplateColumns: `46px ${isMeetingDay ? "160px " : ""}${columnLayouts.map((layout) => `${layout.width}px`).join(" ")}${comVisible ? ` ${comLayout.width}px` : ""}` }}
             >
               <div className="mdp-hcell mdp-hcell--time" />
               {isMeetingDay ? (
@@ -1184,6 +1273,11 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                   </span>
                 </button>
               ))}
+              {comVisible ? (
+                <div className="mdp-hcell mdp-hcell--com" title="Plan des 3 jours de l'équipe com (Communication › Calendrier). Lecture seule ici.">
+                  Communication<small>plan des 3 jours · lecture seule</small>
+                </div>
+              ) : null}
 
               {allDayActivities.length ? (
                 <>
@@ -1208,6 +1302,7 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                         ))}
                     </div>
                   ))}
+                  {comVisible ? <div className="mdp-allday" /> : null}
                 </>
               ) : null}
 
@@ -1275,6 +1370,23 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                   })}
                 </div>
               ))}
+              {comVisible ? (
+                <div className="mdp-col mdp-col--com">
+                  {Array.from({ length: rows }, (_, index) => {
+                    const minute = PROGRAMME_START + index * PROGRAMME_STEP;
+                    return <div key={minute} className={`mdp-slot${(minute + PROGRAMME_STEP) % 60 === 0 ? " mdp-slot--hour" : ""}`} />;
+                  })}
+                  {comLayout.blocks.map((block) => (
+                    <ComBlock
+                      key={block.id}
+                      block={block}
+                      lane={comLayout.laneById.get(block.id)}
+                      laneCount={comLayout.laneCount}
+                      onSelect={() => openComBlock(block)}
+                    />
+                  ))}
+                </div>
+              ) : null}
             </div>
           </div>
         ) : (
@@ -1298,31 +1410,52 @@ function PlanningDayEditor({ year, dayKey, edition, teams, orgTeams, teamAssignm
                     </td>
                   </tr>
                 ) : null}
-                {listActivities.map((activity) => (
-                  <tr
-                    key={activity.id}
-                    className={`${activity.id === selectedActivity?.id ? "orgt-row--active" : ""}${isVisibleForView(activity) ? "" : " mdp-row--dim"}`}
-                    onClick={() => setSelection({ type: "activity", id: activity.id })}
-                  >
-                    <td className="mdp-list__time">{activity.allDay ? "Journée" : `${activity.start}–${activity.end}`}</td>
-                    <td className="mdp-list__title">
-                      <i style={{ background: getCategory(activity.category, categories).border }} />
-                      {activity.title}
-                      {activity.people ? <small className="mdp-muted"> · {activity.people}</small> : null}
-                    </td>
-                    <td>
-                      <GroupChips
-                        assignment={getActivityGroups(activity, programme.columns)}
-                        catalogue={catalogue}
-                        empty="personne"
-                        inherited={!activity.groups}
-                      />
-                    </td>
-                    <td>{activity.owner || "—"}</td>
-                    <td>{activity.place || "—"}</td>
-                    <td className="mdp-muted">{columnById.get(activity.column) ? columnTitle(columnById.get(activity.column), catalogue) : "—"}</td>
-                  </tr>
-                ))}
+                {listRows.map(({ kind, item }) => {
+                  if (kind === "com") {
+                    const block = item;
+                    return (
+                      <tr key={block.id} className="mdp-row--com" onClick={() => openComBlock(block)}>
+                        <td className="mdp-list__time">{block.allDay ? "Journée" : `${block.start}–${block.end}`}</td>
+                        <td className="mdp-list__title">
+                          <i style={{ background: FIELD_ACTIVITY_COLORS[block.activity] || "#0b7fb3" }} />
+                          {block.title}
+                        </td>
+                        <td>{block.people || "—"}</td>
+                        <td className="mdp-list__none">—</td>
+                        <td className={`mdp-list__place${block.tasks.some((task) => task.place) ? "" : " mdp-list__none"}`}>
+                          {[...new Set(block.tasks.map((task) => task.place).filter(Boolean))].join(", ") || "—"}
+                        </td>
+                        <td className="mdp-muted mdp-list__col">Communication</td>
+                      </tr>
+                    );
+                  }
+                  const activity = item;
+                  return (
+                    <tr
+                      key={activity.id}
+                      className={`${activity.id === selectedActivity?.id ? "orgt-row--active" : ""}${isVisibleForView(activity) ? "" : " mdp-row--dim"}`}
+                      onClick={() => setSelection({ type: "activity", id: activity.id })}
+                    >
+                      <td className="mdp-list__time">{activity.allDay ? "Journée" : `${activity.start}–${activity.end}`}</td>
+                      <td className="mdp-list__title">
+                        <i style={{ background: getCategory(activity.category, categories).border }} />
+                        {activity.title}
+                        {activity.people ? <small className="mdp-muted"> · {activity.people}</small> : null}
+                      </td>
+                      <td>
+                        <GroupChips
+                          assignment={getActivityGroups(activity, programme.columns)}
+                          catalogue={catalogue}
+                          empty="personne"
+                          inherited={!activity.groups}
+                        />
+                      </td>
+                      <td className={`mdp-list__owner${activity.owner ? "" : " mdp-list__none"}`}>{activity.owner || "—"}</td>
+                      <td className={`mdp-list__place${activity.place ? "" : " mdp-list__none"}`}>{activity.place || "—"}</td>
+                      <td className="mdp-muted mdp-list__col">{columnById.get(activity.column) ? columnTitle(columnById.get(activity.column), catalogue) : "—"}</td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

@@ -1,5 +1,6 @@
 import { getAppBaseUrl } from "./app-url";
 import { buildVipGreeting } from "./vip-greeting";
+import { buildVipParkingHtml, buildVipParkingText } from "./vip-parking";
 
 function getMailFunctionUrl() {
   const env = typeof import.meta !== "undefined" && import.meta.env ? import.meta.env : {};
@@ -1121,6 +1122,8 @@ Please use the main entrance of the Arena, then go to the VIP desk.
 Tours start at 2:15 PM and last around 40 minutes.
 The pre-programme starts around 3:00 PM and the international programme at 4:00 PM.
 
+${buildVipParkingText("en")}
+
 Website: https://www.cmcm-luxembourg-indoor-meeting.lu
 
 Please confirm your attendance using the link below:
@@ -1141,6 +1144,8 @@ Les portes ouvrent à partir de 14h00.
 Entrée par la porte principale de l'Arena, puis rendez-vous au bureau VIP.
 Les visites commencent à 14h15 et durent environ 40 min.
 Le pré-programme commencera vers 15h00 et le programme international à 16h00.
+
+${buildVipParkingText("fr")}
 
 Site internet : https://www.cmcm-luxembourg-indoor-meeting.lu
 
@@ -1174,6 +1179,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           Tours start at <strong>2:15 PM</strong> and last around <strong>40 minutes</strong>.<br />
           The pre-programme starts around <strong>3:00 PM</strong> and the international programme at <strong>4:00 PM</strong>.
         </p>
+        ${buildVipParkingHtml("en")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Website:
           <a href="https://www.cmcm-luxembourg-indoor-meeting.lu" style="color:#0f5f9c;">
@@ -1208,6 +1214,7 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           Les visites commencent à <strong>14h15</strong> et durent environ <strong>40 min</strong>.<br />
           Le pré-programme commencera vers <strong>15h00</strong> et le programme international à <strong>16h00</strong>.
         </p>
+        ${buildVipParkingHtml("fr")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Site internet :
           <a href="https://www.cmcm-luxembourg-indoor-meeting.lu" style="color:#0f5f9c;">
@@ -1262,6 +1269,8 @@ Please use the main entrance of the Arena, then go to the VIP desk.
 Tours start at 2:15 PM and last around 40 minutes.
 The pre-programme starts around 3:00 PM and the international programme at 4:00 PM.
 
+${buildVipParkingText("en")}
+
 Website: https://www.cmcm-luxembourg-indoor-meeting.lu
 
 If needed, you can use the following link again:
@@ -1283,6 +1292,7 @@ The CMCM Luxembourg Indoor Meeting team`,
             Tours start at <strong>2:15 PM</strong> and last around <strong>40 minutes</strong>.<br />
             The pre-programme starts around <strong>3:00 PM</strong> and the international programme at <strong>4:00 PM</strong>.
           </p>
+        ${buildVipParkingHtml("en")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Website:
           <a href="https://www.cmcm-luxembourg-indoor-meeting.lu" style="color:#0f5f9c;">
@@ -1312,6 +1322,8 @@ Eingang über den Haupteingang der Arena, danach bitte zum VIP-Schalter.
 Die Führungen beginnen um 14:15 Uhr und dauern etwa 40 Minuten.
 Das Vorprogramm beginnt gegen 15:00 Uhr, das internationale Programm um 16:00 Uhr.
 
+${buildVipParkingText("de")}
+
 Website: https://www.cmcm-luxembourg-indoor-meeting.lu
 
 Bei Bedarf können Sie folgenden Link erneut verwenden:
@@ -1333,6 +1345,7 @@ Das Team des CMCM Luxembourg Indoor Meeting`,
             Die Führungen beginnen um <strong>14:15 Uhr</strong> und dauern etwa <strong>40 Minuten</strong>.<br />
             Das Vorprogramm beginnt gegen <strong>15:00 Uhr</strong>, das internationale Programm um <strong>16:00 Uhr</strong>.
           </p>
+        ${buildVipParkingHtml("de")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Website:
           <a href="https://www.cmcm-luxembourg-indoor-meeting.lu" style="color:#0f5f9c;">
@@ -1361,6 +1374,8 @@ Entrée par la porte principale de l'Arena, puis rendez-vous au bureau VIP.
 Les visites commencent à 14h15 et durent environ 40 min.
 Le pré-programme commencera vers 15h00 et le programme international à 16h00.
 
+${buildVipParkingText("fr")}
+
 Site internet : https://www.cmcm-luxembourg-indoor-meeting.lu
 
 Au plaisir de vous accueillir,
@@ -1379,6 +1394,7 @@ L'équipe du CMCM Luxembourg Indoor Meeting`,
           Les visites commencent à <strong>14h15</strong> et durent environ <strong>40 min</strong>.<br />
           Le pré-programme commencera vers <strong>15h00</strong> et le programme international à <strong>16h00</strong>.
         </p>
+        ${buildVipParkingHtml("fr")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Site internet :
           <a href="https://www.cmcm-luxembourg-indoor-meeting.lu" style="color:#0f5f9c;">

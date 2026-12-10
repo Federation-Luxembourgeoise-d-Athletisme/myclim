@@ -6,6 +6,7 @@ import { useSponsorCategories, useSponsors } from "../../site/site-hooks";
 import { sponsorCategoryLabel } from "../../site/sponsor-utils";
 import { COM_COLLECTIONS, COMMUNICATION_ROLES, normalizePublication } from "./com-domain.js";
 import { buildComPartner, normalizeObligation } from "./com-partners.js";
+import { FIELD_COLLECTION, compareFieldTasks, normalizeFieldTask } from "./com-field-plan.js";
 
 const mapDocs = (snapshot) => snapshot.docs.map((entry) => ({ ...entry.data(), id: entry.id }));
 
@@ -204,4 +205,35 @@ export function useRubriquePublications(rubriqueIds) {
     );
   }, [key]);
   return key ? pubs : [];
+}
+
+// Plan des 3 jours (com_field_tasks) : tâches et idées de l'édition.
+// mine : seulement les tâches où figure l'e-mail (Mon planning, non-gestionnaires).
+export function useFieldTasks({ year, email = "", mine = false, enabled = true } = {}) {
+  const [state, setState] = useState({ tasks: [], loading: true, error: "" });
+  const mail = String(email || "").toLowerCase();
+  const active = Boolean(enabled && year && (!mine || mail));
+  useEffect(() => {
+    if (!active) return undefined;
+    const source = mine
+      ? query(collection(db, FIELD_COLLECTION), where("peopleEmails", "array-contains", mail))
+      : query(collection(db, FIELD_COLLECTION), where("editionYear", "==", Number(year)));
+    return onSnapshot(
+      source,
+      (snapshot) =>
+        setState({
+          tasks: mapDocs(snapshot)
+            .map(normalizeFieldTask)
+            .filter((task) => task.editionYear === Number(year))
+            .sort(compareFieldTasks),
+          loading: false,
+          error: "",
+        }),
+      (error) => {
+        console.error("Field plan load failed", error);
+        setState({ tasks: [], loading: false, error: "Impossible de charger le plan des 3 jours." });
+      },
+    );
+  }, [active, mine, mail, year]);
+  return active ? state : { tasks: [], loading: false, error: "" };
 }

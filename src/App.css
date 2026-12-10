@@ -9206,6 +9206,12 @@ tr.row--warning > td {
 .mdp-col { position: relative; border-right: 1px solid #eef2f6; }
 .mdp-col--general { background: #f6fbf8; }
 .mdp-col--track { background: #f8f9fb; }
+.mdp-col--com { background: #f5fafc; }
+.mdp-hcell--com { background: #e8f4fa; color: #0b5d80; }
+.mdp-hcell--com small { display: block; font-weight: 400; font-size: 10px; color: #4d7d91; }
+.mdp-block--com { background: #e3f1f7; }
+.mdp-row--com td { background: #f5fafc; }
+.mdp-cat--com { margin-left: 8px; }
 .mdp-slot { display: block; width: 100%; height: 20px; border: 0; border-bottom: 1px solid #f4f6f9; background: transparent; padding: 0; }
 .mdp-slot--hour { border-bottom-color: #e6ebf1; }
 .mdp-slot--add { cursor: copy; }
@@ -12766,3 +12772,51 @@ body.mdp-body--full { overflow: hidden; }
 .vip-admin .vip-filter.is-set select { border-color: #0d6fb8; background: #eef5fc; color: #0d4f86; }
 .vip-filter-reset { align-self: flex-end; height: 28px; padding: 0 8px; border: 0; background: none; color: #b42318; font: 500 0.8rem/1 sans-serif; font-family: inherit; cursor: pointer; }
 .vip-filter-reset:hover { text-decoration: underline; }
+
+/* ── Planning sur téléphone (10/12/2026) ── */
+.mdp-bar__toggle { display: none; }
+@media (max-width: 640px) {
+  .mdp-bar__toggle { display: inline-flex; }
+  .mdp-bar .mdp-tool { display: none; }
+  .mdp-bar--tools .mdp-tool { display: flex; }
+  .mdp-bar--tools .mdp-cats { flex-basis: 100%; flex-wrap: wrap; }
+  .mdp-bar__save { margin-left: 0; }
+  .mdp-day { min-width: 78px; padding: 4px 8px; }
+  .mdp-listwrap { overflow: visible; max-height: none; }
+  .mdp-list { min-width: 0; }
+  .mdp-list thead { display: none; }
+  .mdp-list tbody tr { display: grid; grid-template-columns: 50px minmax(0, 1fr); column-gap: 8px; padding: 7px 8px; border-bottom: 1px solid #eef2f6; }
+  .mdp-list td { display: block; border: 0 !important; padding: 0 !important; background: none; white-space: normal !important; }
+  .mdp-list td.mdp-list__time { grid-row: 1 / span 5; font-size: 12px; font-weight: 700; line-height: 1.25; word-break: break-word; }
+  .mdp-list td:not(.mdp-list__time) { grid-column: 2; }
+  .mdp-list td.mdp-list__title { font-size: 13.5px; font-weight: 600; }
+  .mdp-list td:nth-child(n + 3) { font-size: 11.5px; color: #5b6b7c; }
+  .mdp-list td.mdp-list__owner::before { content: "Resp. "; }
+  .mdp-list td.mdp-list__place::before { content: "📍 "; }
+  .mdp-list td.mdp-list__none, .mdp-list td.mdp-list__col { display: none; }
+  .mdp-panel { position: fixed; left: 0; right: 0; bottom: 0; top: auto; z-index: 60; max-height: 78vh; overflow: auto; border-radius: 14px 14px 0 0; box-shadow: 0 -10px 30px rgba(19, 33, 58, 0.22); padding: 12px 14px calc(14px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 640px) {
+  .mdp-panel .mdp-panel__actions { position: sticky; bottom: calc(-14px - env(safe-area-inset-bottom)); z-index: 1; margin: 8px -14px 0; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #eef2f6; }
+}
+/* Mon planning : jour affiché, « Maintenant / Ensuite » le jour J (10/12/2026) */
+.myp-daychips { position: sticky; top: 0; z-index: 3; display: flex; overflow-x: auto; width: fit-content; max-width: 100%; }
+.myp-daychips button { white-space: nowrap; text-transform: capitalize; }
+.myp-now { display: grid; gap: 6px; padding: 10px 12px; background: #13213a; color: #fff; border-radius: 10px; }
+.myp-now p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
+.myp-now strong { font-size: 15px; }
+.myp-now small { color: #c9d4e3; font-size: 12px; }
+.myp-now__tag { padding: 1px 7px; border-radius: 9px; background: #e5383b; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.myp-now__tag--next { background: #3c5a80; }
+.myp-row--past { opacity: 0.45; }
+.myp-row--now .mdp-timeline__time { color: #e5383b; }
+.myp-row--now .mdp-timeline__body { box-shadow: inset 0 0 0 2px #e5383b; }
+.mdp-timeline__time small { font-weight: 500; color: #8391a3; }
+@media (max-width: 640px) {
+  .myp-day { padding: 8px 10px; }
+  .mdp-timeline__row { grid-template-columns: 50px minmax(0, 1fr); }
+  .mdp-timeline__time { display: grid; align-content: start; font-size: 12.5px; padding-right: 6px; }
+  .mdp-timeline__time small { display: block; font-size: 11px; }
+  .mdp-timeline__body { padding: 6px 8px; }
+  .mdp-timeline__body strong { font-size: 14px; line-height: 1.3; }
+}
