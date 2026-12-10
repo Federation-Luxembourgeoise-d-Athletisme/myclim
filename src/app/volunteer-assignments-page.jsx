@@ -815,6 +815,7 @@ export function VolunteerAssignmentsPage({
                 <span>{tr("Langues", "Languages")} <b>{team.requiredLanguages.join(", ") || "—"}</b></span>
                 <span>{tr("Chefs attendus", "Expected leads")} <b>{Number(team.expectedLeadCount) || 0}</b></span>
               </div>
+              <TeamDescription key={team.id} text={team.teamInfo} />
               <div className="tw-prog">
                 <span className="tw-gauge tw-gauge--big"><i style={{ width: `${entry.needed ? Math.min(100, (entry.placed / entry.needed) * 100) : 100}%` }} /></span>
                 <span className={entry.missing ? "is-miss" : "is-ok"}>
@@ -1063,6 +1064,30 @@ export function VolunteerAssignmentsPage({
 }
 
 const SETTINGS_LANGUAGES = ["Français", "Anglais", "Allemand", "Luxembourgeois"];
+
+// Brève description de l'équipe (« Informations pour l'équipe ») sous
+// l'en-tête (Margot, 10/12/2026) : coupée au-delà de DESCRIPTION_PREVIEW
+// caractères, avec « plus » / « moins » pour l'agrandir.
+const DESCRIPTION_PREVIEW = 220;
+
+function TeamDescription({ text }) {
+  const tr = useTr();
+  const [expanded, setExpanded] = useState(false);
+  const value = String(text || "").trim();
+  if (!value) return null;
+  const long = value.length > DESCRIPTION_PREVIEW;
+  const shown = long && !expanded ? `${value.slice(0, DESCRIPTION_PREVIEW).replace(/\s+\S*$/, "")}…` : value;
+  return (
+    <p className="tw-desc">
+      {shown}
+      {long ? (
+        <button className="tw-desc__more" type="button" onClick={() => setExpanded((open) => !open)}>
+          {expanded ? tr("moins", "less") : tr("plus", "more")}
+        </button>
+      ) : null}
+    </p>
+  );
+}
 
 // Réglages de l'équipe, ouverts sur place (Margot, 08/12/2026 : on reste
 // sur l'équipe, plus de va-et-vient entre Équipes bénévoles et Affectations).
