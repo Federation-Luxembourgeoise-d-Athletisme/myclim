@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from "react";
 // Libellés { fr, en } : voir pick() dans com-i18n.js.
 export const COM_SECTIONS = [
   { to: "/app/calendrier", label: { fr: "Calendrier éditorial", en: "Editorial calendar" }, end: true },
+  { to: "/app/calendrier/plan-3-jours", label: { fr: "Plan des 3 jours", en: "3-day plan" } },
   { to: "/app/calendrier/evenements", label: { fr: "Événements", en: "Events" } },
   { to: "/app/calendrier/rubriques", label: { fr: "Rubriques récurrentes", en: "Recurring series" } },
   { to: "/app/calendrier/galerie", label: { fr: "Galerie photos", en: "Photo gallery" } },

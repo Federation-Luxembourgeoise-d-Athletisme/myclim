@@ -8,6 +8,7 @@ import { ComCalendarPage } from "./com-calendar-page.jsx";
 import { ComEventsPage } from "./com-events-page.jsx";
 import { ComGalleryPage } from "./com-gallery-page.jsx";
 import { ComImportPage } from "./com-import-page.jsx";
+import { ComFieldPlanPage } from "./com-field-plan-page.jsx";
 import { ComPartnerDetailPage, ComPartnersPage } from "./com-partners-pages.jsx";
 import { ComPublicationPage } from "./com-publication-page.jsx";
 import { ComRubriquesPage } from "./com-rubriques-page.jsx";
@@ -20,6 +21,7 @@ function CalendarRoutes() {
     <Routes>
       <Route index element={<ComCalendarPage />} />
       <Route path="publication/:id" element={<ComPublicationPage />} />
+      <Route path="plan-3-jours" element={<ComFieldPlanPage />} />
       <Route path="evenements" element={<ComEventsPage />} />
       <Route path="rubriques" element={<ComRubriquesPage />} />
       <Route path="galerie" element={<ComGalleryPage />} />

@@ -245,7 +245,8 @@ export function importFieldPlan(raw = {}, { editionYear = null } = {}) {
 
   const tasks = [...byKey.values()]
     .map((task) => {
-      const { person, sourceRow, sourceRows, ...rest } = task;
+      const rest = { ...task };
+      ["person", "sourceRow", "sourceRows"].forEach((key) => delete rest[key]);
       return normalizeFieldTask({ ...rest, editionYear, kind: "task" });
     })
     .sort(compareFieldTasks);

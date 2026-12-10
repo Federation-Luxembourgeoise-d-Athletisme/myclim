@@ -926,6 +926,23 @@ service cloud.firestore {
       allow read, write: if isAdminOrManager();
     }
 
+    // Plan des 3 jours de l'équipe com (vendredi → dimanche du meeting) :
+    // l'organisation gère tout ; une personne nommée sur une tâche (son e-mail
+    // dans peopleEmails) la lit dans Mon planning et peut en changer le statut.
+    function isFieldTaskPerson(data) {
+      return isSignedIn() && request.auth.token.email != null &&
+        data.peopleEmails is list && request.auth.token.email.lower() in data.peopleEmails;
+    }
+
+    match /com_field_tasks/{taskId} {
+      allow read: if isAdminOrManager() || isFieldTaskPerson(resource.data);
+      allow create, delete: if isAdminOrManager();
+      allow update: if isAdminOrManager() ||
+        (isFieldTaskPerson(resource.data) &&
+         request.resource.data.diff(resource.data).affectedKeys().hasOnly(["status", "updatedAt"]) &&
+         request.resource.data.status in ["todo", "shooting", "edit", "approved", "published"]);
+    }
+
     // Contact, contrat et notes des partenaires : jamais dans siteSponsors,
     // qui est public (logos du site).
     match /com_partner_details/{sponsorId} {
