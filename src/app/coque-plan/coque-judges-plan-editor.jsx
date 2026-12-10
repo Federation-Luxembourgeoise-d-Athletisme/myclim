@@ -2,7 +2,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
 import { useLanguage } from "../language-context";
 import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg, planScale, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
-import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesPlanSvg, teamColor } from "./coque-judges-plan-data";
+import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesAccessZones, judgesHiddenZones, judgesPlanSvg, judgesZoneList, teamColor } from "./coque-judges-plan-data";
+import { useCoquePlan } from "./coque-plan-hooks";
+import { usePlanAutosave } from "./plan-autosave";
+import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judges-plan-hooks";
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
 import { RotationField, ScaleField } from "./coque-plan-editor";
@@ -32,6 +35,9 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   const { language } = useLanguage();
   const lang = language === "fr" ? "fr" : "en";
   const plan = useJudgesPlan();
+  // Zones d'accès : positions du plan de la Coque (plan Accréditations), cochées ici pour s'afficher
+  const coquePlan = useCoquePlan();
+  const accessZones = useMemo(() => judgesAccessZones(coquePlan.elements), [coquePlan.elements]);
   const [elements, setElements] = useState(plan.elements);
   const [teams, setTeams] = useState(plan.teams);
   const [dirty, setDirty] = useState(false);
@@ -48,6 +54,16 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
   const handleRef = useRef(null);
+  const snapshot = useMemo(() => ({ elements, teams }), [elements, teams]);
+  const autosave = usePlanAutosave({
+    key: "judges",
+    snapshot,
+    restore: (st) => { setElements(st.elements); setTeams(st.teams); },
+    dirty,
+    setDirty,
+    save,
+    saving,
+  });
 
   useEffect(() => {
     if (!dirty) {
@@ -135,11 +151,13 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
 
   async function save() {
     setSaving(true);
+    const version = autosave.begin();
     try {
       await saveJudgesPlan(elements, teams, currentUserLabel);
-      setDirty(false);
+      if (autosave.isCurrent(version)) setDirty(false);
       setMessage(tr("Plan enregistré.", "Plan saved."));
     } catch (error) {
+      autosave.failed();
       setMessage(
         error?.code === "permission-denied"
           ? tr("Enregistrement refusé : seuls les admins et gestionnaires peuvent modifier le plan.", "Save refused: only admins and managers can edit the plan.")
@@ -149,16 +167,10 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
       setSaving(false);
     }
   }
-  function cancel() {
-    setElements(plan.elements);
-    setTeams(plan.teams);
-    setDirty(false);
-    setMessage(tr("Modifications annulées.", "Changes discarded."));
-  }
   function resetToDefault() {
     if (!window.confirm(tr(
-      "Remettre le plan de départ (équipes, juges, repères) ? Ce qui a été ajouté ou déplacé sera perdu (après Enregistrer).",
-      "Put back the starting plan (teams, judges, markers)? What was added or moved will be lost (after Save).",
+      "Remettre le plan de départ (équipes, juges, repères) ? Ce qui a été ajouté ou déplacé sera perdu (la flèche ↶ permet de revenir en arrière).",
+      "Put back the starting plan (teams, judges, markers)? What was added or moved will be lost (the ↶ arrow takes you back).",
     ))) return;
     const defaults = judgesPlanDefaults();
     setTeams(defaults.teams);
@@ -169,7 +181,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   function print() {
     const win = window.open("", "_blank", "width=900,height=1100");
     if (win) {
-      win.document.write(judgesPlanPrintHtml(elements, teams, { lang, details }));
+      win.document.write(judgesPlanPrintHtml(elements, teams, { lang, details, zones: accessZones }));
       win.document.close();
       return;
     }
@@ -180,7 +192,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
     frame.title = "print";
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
     frame.onload = () => setTimeout(() => frame.contentWindow?.print(), 250);
-    frame.srcdoc = judgesPlanPrintHtml(elements, teams, { lang, details, autoPrint: false });
+    frame.srcdoc = judgesPlanPrintHtml(elements, teams, { lang, details, autoPrint: false, zones: accessZones });
     document.body.appendChild(frame);
   }
 
@@ -251,6 +263,17 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
 
   const baseHtml = useMemo(() => judgesPlanSvg(elements, lang, details), [elements, lang, details]);
   const judges = elements.filter((el) => el.kind === "judge");
+  const hiddenZones = judgesHiddenZones(elements);
+  const zoneList = judgesZoneList(accessZones);
+  function toggleZone(num) {
+    change((list) => {
+      const id = `azone-${num}`;
+      const current = list.find((el) => el.id === id);
+      return current
+        ? list.map((el) => (el.id === id ? { ...el, hidden: !el.hidden } : el))
+        : [...list, { id, kind: "azone", num, hidden: true }];
+    });
+  }
   const others = elements.filter((el) => ["area", "mark", "door", "line"].includes(el.kind));
   const drawn = [...others.filter((el) => el.kind === "area"), ...others.filter((el) => el.kind !== "area"), ...judges];
   const deselect = (event) => { if (event.target === event.currentTarget || event.target.closest(".coque-plan__layer")) setSelected(null); };
@@ -287,13 +310,9 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
           <b>{tr("Plan de l'infield — juges", "Infield plan — judges")}</b>
           <span>{tr("Salle, gradins et infield · positions des juges par équipe", "Hall, stands and infield · judge positions by team")}</span>
         </div>
-        <div className={`cpe-status ${dirty ? "is-dirty" : ""}`}>
-          {plan.loading ? tr("Chargement…", "Loading…") : dirty ? message || tr("Modifications non enregistrées", "Unsaved changes") : message || savedNote}
+        <div className="cpe-status">
           <button type="button" className="cpe-btn" onClick={print}>{tr("Imprimer (A4)", "Print (A4)")}</button>
-          {dirty ? <button type="button" className="cpe-btn" onClick={cancel} disabled={saving}>{tr("Annuler", "Cancel")}</button> : null}
-          <button type="button" className="cpe-btn cpe-btn--primary" onClick={save} disabled={saving || (!dirty && plan.saved)}>
-            {saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}
-          </button>
+          <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
         </div>
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
@@ -337,6 +356,16 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
           })}
           <div className="cpe-adds">
             <button type="button" className="cpe-btn" onClick={addTeam}>+ {tr("Équipe", "Team")}</button>
+          </div>
+
+          <h3 className="jpe-h3">{tr("Zones d'accès", "Access zones")}</h3>
+          <div className="cpe-checks jpe-facilities">
+            {zoneList.length ? zoneList.map((zone) => (
+              <label key={zone.num}>
+                <input type="checkbox" checked={!hiddenZones.has(zone.num)} onChange={() => toggleZone(zone.num)} />
+                <span className="cp-zone cp-zone--chip" style={{ background: zone.color }}>{zone.num}</span> {zone.label}
+              </label>
+            )) : <small className="cpe-empty">{tr("Aucune zone d'accès sur le plan de la Coque (plan Accréditations).", "No access zone on the Coque plan (Accreditations map).")}</small>}
           </div>
 
           <h3 className="jpe-h3">{tr("Aires de concours", "Event areas")}</h3>
@@ -386,6 +415,11 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
           <div className="cpe-canvas jpe-canvas" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <div ref={canvasRef} className="judges-plan" onPointerDown={deselect}>
               <div className="coque-plan__layer" dangerouslySetInnerHTML={{ __html: baseHtml }} />
+              {accessZones.filter((z) => !hiddenZones.has(z.num)).map((z) => (
+                <div key={z.id} className="coque-plan__el jpe-azone" style={{ left: `${z.x}%`, top: `${z.y}%` }} title={tr("Zone d'accès : se déplace dans le plan de la Coque", "Access zone: move it on the Coque plan")}>
+                  <span className="cp-zone" style={{ background: z.color }}>{z.num}</span>
+                </div>
+              ))}
               {renderItems(drawn)}
               {selectedEl && (selectedEl.kind === "mark" || (selectedEl.kind === "area" && !selectedEl.shape))
                 ? (() => {

@@ -1,15 +1,20 @@
 // Impression A4 du plan des juges : une page, le plan à gauche, la légende (juges par équipe,
 // repères) à droite. HTML autonome pour une fenêtre d'impression, comme les badges.
 import { PLAN_ICONS, planMarkerHtml } from "./coque-plan-data";
-import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jText, jTransform, judgesPlanSvg, teamColor } from "./coque-judges-plan-data";
+import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jText, jTransform, judgesHiddenZones, judgesPlanSvg, judgesZoneList, teamColor } from "./coque-judges-plan-data";
 
 const esc = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
 const judgeDotHtml = (el, color, lang) => `<span class="cp-judge" style="background:${color}">${esc(jText(el, "label", lang))}</span>`;
 
 // Éléments posés (zones, repères, flèches, juges), en HTML
-function itemsHtml(elements, teams, lang) {
-  return [
+function itemsHtml(elements, teams, lang, zones = []) {
+  const hidden = judgesHiddenZones(elements);
+  const zonesHtml = zones
+    .filter((z) => !hidden.has(z.num))
+    .map((z) => `<div class="coque-plan__el" style="left:${z.x}%;top:${z.y}%"><span class="cp-zone" style="background:${z.color}">${z.num}</span></div>`)
+    .join("");
+  return zonesHtml + [
     ...elements.filter((el) => el.kind === "area"),
     ...elements.filter((el) => el.kind === "mark" || el.kind === "door"),
     ...elements.filter((el) => el.kind === "judge"),
@@ -25,11 +30,11 @@ function itemsHtml(elements, teams, lang) {
 }
 
 // Le plan seul (fond + éléments), en HTML : sert à l'impression.
-export function judgesPlanBoxHtml(elements, teams, lang = "fr", details = "") {
-  return `<div class="judges-plan"><div class="coque-plan__layer">${judgesPlanSvg(elements, lang, details)}</div>${itemsHtml(elements, teams, lang)}</div>`;
+export function judgesPlanBoxHtml(elements, teams, lang = "fr", details = "", zones = []) {
+  return `<div class="judges-plan"><div class="coque-plan__layer">${judgesPlanSvg(elements, lang, details)}</div>${itemsHtml(elements, teams, lang, zones)}</div>`;
 }
 
-export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", autoPrint = true, details = "" } = {}) {
+export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", autoPrint = true, details = "", zones = [] } = {}) {
   const en = lang === "en";
   const t = (fr, enText) => (en ? enText : fr);
   const teamBlocks = teams
@@ -60,6 +65,11 @@ export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", 
       return `<div class="jp-row"><span class="jp-key">${key}</span><span><b>${esc(label)}</b>${desc && desc !== label ? ` — ${esc(desc)}` : ""}</span></div>`;
     })
     .join("");
+  const hiddenZones = judgesHiddenZones(elements);
+  const zoneRows = judgesZoneList(zones)
+    .filter((z) => !hiddenZones.has(z.num))
+    .map((z) => `<div class="jp-row"><span class="jp-key"><span class="cp-zone" style="background:${z.color}">${z.num}</span></span><span><b>${esc(z.label)}</b></span></div>`)
+    .join("");
   const facilities = elements
     .filter((el) => el.kind === "facility" && !el.hidden)
     .map((el) => t(JUDGES_FACILITIES[el.facility].label, JUDGES_FACILITIES[el.facility].en))
@@ -82,6 +92,7 @@ export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", 
   .judges-plan { position: relative; width: 100%; aspect-ratio: ${JUDGES_BOX.w} / ${JUDGES_BOX.h}; border: .25mm solid #c9d3db; overflow: hidden; }
   .coque-plan__layer, .coque-plan__layer > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .coque-plan__el { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
+  .cp-zone { display: grid; place-items: center; width: 4.2mm; height: 4.2mm; border-radius: 50%; color: #fff; border: .3mm solid #fff; font: 800 6.4pt/1 Arial, sans-serif; }
   .cp-judge { display: grid; place-items: center; min-width: 3.6mm; height: 3.6mm; padding: 0 .5mm; border-radius: 99px; color: #fff; border: .3mm solid #fff; font: 800 6.2pt/1 "Barlow Condensed", Arial, sans-serif; }
   .cp-door, .cp-picto { display: grid; place-items: center; color: #fff; border: .3mm solid #fff; }
   .cp-door { width: 4.2mm; height: 4.2mm; border-radius: 50%; font: 900 7pt/1 Arial, sans-serif; }
@@ -113,7 +124,8 @@ export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", 
   <header class="jp-head"><div><h1>${esc(heading)}</h1><p>CMCM Luxembourg Indoor Meeting · Coque · ${t("niveau 0 et infield", "level 0 and infield")}</p></div><small>${t("Imprimé le", "Printed on")} ${esc(printedOn)}</small></header>
   <main class="jp-main">
     <div class="jp-left">
-      ${judgesPlanBoxHtml(elements, teams, lang, details)}
+      ${judgesPlanBoxHtml(elements, teams, lang, details, zones)}
+      ${zoneRows ? `<div class="jp-legend"><h2>${t("Zones d'accès", "Access zones")}</h2><div class="jp-others">${zoneRows}</div></div>` : ""}
       ${others ? `<div class="jp-legend"><h2>${t("Repères", "Key")}</h2><div class="jp-others">${others}</div></div>` : ""}
       ${facilities ? `<p class="jp-foot">${t("Aires", "Areas")} : ${esc(facilities)}</p>` : ""}
     </div>

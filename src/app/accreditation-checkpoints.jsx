@@ -4,6 +4,8 @@ import { BADGE_CATEGORIES } from "./accreditation-config";
 import { attachPlanIcons, CTRL_BADGE_NAMES, normalizePlanElements, PLAN_PRINT_CSS, planBoxHtml, planColorOf, planDesc } from "./coque-plan/coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { PlanCanvas } from "./coque-plan/coque-plan-view";
+import { usePlanAutosave } from "./coque-plan/plan-autosave";
+import { PlanAutosaveStatus } from "./coque-plan/plan-autosave-status";
 import "./accreditation-checkpoints.css";
 
 // Accréditations › Contrôles : la règle de chaque point de contrôle. On laisse passer un badge
@@ -29,6 +31,8 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState("");
   const [selectedId, setSelectedId] = useState("");
+  const snapshot = useMemo(() => ({ elements }), [elements]);
+  const autosave = usePlanAutosave({ key: "checkpoints", snapshot, restore: (st) => setElements(st.elements), dirty, setDirty, save, saving, enabled: canEdit });
 
   useEffect(() => {
     if (!dirty) setElements(plan.rawElements);
@@ -77,11 +81,13 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
 
   async function save() {
     setSaving(true);
+    const version = autosave.begin();
     try {
       await saveCoquePlan(normalizePlanElements(elements), currentUserLabel, plan.published, plan.icons);
-      setDirty(false);
+      if (autosave.isCurrent(version)) setDirty(false);
       setMessage(tr("Contrôles enregistrés.", "Checkpoints saved."));
     } catch (error) {
+      autosave.failed();
       setMessage(
         error?.code === "permission-denied"
           ? tr("Enregistrement refusé : seuls les admins et gestionnaires peuvent modifier les contrôles.", "Save refused: only admins and managers can edit checkpoints.")
@@ -90,11 +96,6 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
     } finally {
       setSaving(false);
     }
-  }
-  function cancel() {
-    setElements(plan.rawElements);
-    setDirty(false);
-    setMessage(tr("Modifications annulées.", "Changes discarded."));
   }
 
   // La règle en une phrase : « 1 ou 2 · badge VIP »
@@ -171,15 +172,7 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
           "Pour chaque point de contrôle : les numéros de zone qui passent, et les badges acceptés d'office (ex. le badge VIP, sans numéro). Tout autre badge est refusé.",
           "For each checkpoint: the zone numbers that go through, and the badges always accepted (e.g. the VIP badge, which has no number). Any other badge is turned away.",
         )}</p>
-        <div className={`ctl-status ${dirty ? "is-dirty" : ""}`}>
-          {plan.loading ? tr("Chargement…", "Loading…") : message || (dirty ? tr("Modifications non enregistrées", "Unsaved changes") : "")}
-          {dirty ? <button type="button" className="cpe-btn" onClick={cancel} disabled={saving}>{tr("Annuler", "Cancel")}</button> : null}
-          {canEdit ? (
-            <button type="button" className="cpe-btn cpe-btn--primary" onClick={save} disabled={saving || !dirty}>
-              {saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}
-            </button>
-          ) : null}
-        </div>
+        <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} className="ctl-status" canEdit={canEdit} />
       </div>
 
       <div className="ctl-layout">

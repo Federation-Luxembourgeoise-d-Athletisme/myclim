@@ -431,3 +431,10 @@
 .cpe-handle--rotate:active { cursor: grabbing; }
 .ep-canvas .ep-handle--rotate { fill: #fff; stroke: #1a4aa1; stroke-width: 0.9; cursor: grab; }
 .ep-canvas .ep-rotate-arm { stroke: #1a4aa1; stroke-width: 0.5; stroke-dasharray: 1.2 1; pointer-events: none; }
+
+/* Flèche « revenir en arrière » des plans (enregistrement automatique) */
+.cpe-btn.cpe-undo { font-size: 16px; line-height: 1; padding: 4px 10px; }
+.cpe-btn.cpe-undo:disabled { opacity: .35; cursor: default; }
+
+/* Plan de l'entrée : texte d'un repère sur deux lignes (Entrée dans le champ) */
+.cpe-field textarea.ep-label-input { min-height: 0; height: auto; resize: vertical; }

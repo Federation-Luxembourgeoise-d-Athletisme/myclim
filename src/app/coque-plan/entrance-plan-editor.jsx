@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { usePlanAutosave } from "./plan-autosave";
+import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { useTr } from "../use-tr";
 import { PLAN_ICONS, planIconSvg, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
 import { ScaleField } from "./coque-plan-editor";
@@ -66,6 +68,8 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
   const [grid, setGrid] = useState(false);
   const stageRef = useRef(null);
   const dragRef = useRef(null);
+  const snapshot = useMemo(() => ({ items }), [items]);
+  const autosave = usePlanAutosave({ key: "entrance", snapshot, restore: (st) => setItems(st.items), dirty, setDirty, save, saving });
 
   useEffect(() => {
     if (!dirty) setItems(plan.items);
@@ -111,11 +115,13 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
 
   async function save() {
     setSaving(true);
+    const version = autosave.begin();
     try {
       await saveEntrancePlan(items, currentUserLabel);
-      setDirty(false);
+      if (autosave.isCurrent(version)) setDirty(false);
       setMessage(tr("Plan enregistré.", "Plan saved."));
     } catch (error) {
+      autosave.failed();
       setMessage(
         error?.code === "permission-denied"
           ? tr("Enregistrement refusé : seuls les admins et gestionnaires peuvent modifier le plan.", "Save refused: only admins and managers can edit the plan.")
@@ -126,16 +132,10 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
     }
   }
 
-  function cancel() {
-    setItems(plan.items);
-    setDirty(false);
-    setMessage(tr("Modifications annulées.", "Changes discarded."));
-  }
-
   function resetToDefault() {
     if (!window.confirm(tr(
-      "Repartir du plan de départ ? Tout ce qui a été placé sera remplacé (après Enregistrer).",
-      "Start again from the starting plan? Everything placed will be replaced (after Save).",
+      "Repartir du plan de départ ? Tout ce qui a été placé sera remplacé (la flèche ↶ permet de revenir en arrière).",
+      "Start again from the starting plan? Everything placed will be replaced (the ↶ arrow takes you back).",
     ))) return;
     change(() => ENTRANCE_DEFAULT_ITEMS);
     setSelectedId(null);
@@ -284,13 +284,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
           <button type="button" onClick={() => printEntrancePlan(items, { lang: "fr" })}>{tr("Imprimer A4 · FR", "Print A4 · FR")}</button>
           <button type="button" onClick={() => printEntrancePlan(items, { lang: "en" })}>EN</button>
         </div>
-        <div className={`cpe-status ${dirty ? "is-dirty" : ""}`}>
-          {plan.loading ? tr("Chargement…", "Loading…") : dirty ? message || tr("Modifications non enregistrées", "Unsaved changes") : message || savedNote}
-          {dirty ? <button type="button" className="cpe-btn" onClick={cancel} disabled={saving}>{tr("Annuler", "Cancel")}</button> : null}
-          <button type="button" className="cpe-btn cpe-btn--primary" onClick={save} disabled={saving || (!dirty && plan.saved)}>
-            {saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}
-          </button>
-        </div>
+        <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
 
@@ -429,11 +423,19 @@ function ItemDetail({ item, onPatch, onDuplicate, onDelete }) {
     <>
       <label className="cpe-field">
         <span>{item.kind === "line" ? tr("Nom dans la légende", "Name in the legend") : tr("Texte sur le plan", "Text on the plan")} <small>{tr("court", "short")}</small></span>
-        <input type="text" value={item.label} maxLength={40} onChange={(event) => onPatch({ label: event.target.value })} />
+        {item.kind === "line" ? (
+          <input type="text" value={item.label} maxLength={40} onChange={(event) => onPatch({ label: event.target.value })} />
+        ) : (
+          <textarea className="ep-label-input" rows={2} value={item.label} maxLength={40} placeholder={tr("Entrée = passer à la ligne", "Enter = new line")} onChange={(event) => onPatch({ label: event.target.value })} />
+        )}
       </label>
       <label className="cpe-field">
         <span>{tr("Texte en anglais", "English text")} <small>{tr("vide = texte ci-dessus", "empty = text above")}</small></span>
-        <input type="text" value={item.labelEn} maxLength={40} onChange={(event) => onPatch({ labelEn: event.target.value })} />
+        {item.kind === "line" ? (
+          <input type="text" value={item.labelEn} maxLength={40} onChange={(event) => onPatch({ labelEn: event.target.value })} />
+        ) : (
+          <textarea className="ep-label-input" rows={2} value={item.labelEn} maxLength={40} onChange={(event) => onPatch({ labelEn: event.target.value })} />
+        )}
       </label>
       <label className="cpe-field">
         <span>{tr("Légende", "Legend")} <small>{tr("le détail, sous le plan imprimé", "the detail, under the printed plan")}</small></span>

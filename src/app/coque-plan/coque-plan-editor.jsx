@@ -13,6 +13,7 @@ import {
   PLAN_LEVELS,
   PLAN_MAPS,
   PLAN_PALETTE,
+  PLAN_ZONE_RED,
   planColorOf,
   planHasIcon,
   planIconHtml,
@@ -31,7 +32,9 @@ import {
   planScale,
 } from "./coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan-hooks";
-import { syncPlanZones } from "./plan-zone-sync";
+import { getZonePlacement, syncPlanZones } from "./plan-zone-sync";
+import { usePlanAutosave } from "./plan-autosave";
+import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { ICON_FILE_TYPES, processIconFile } from "./coque-plan-icon-upload";
 import { PlanCanvas, PlanLegend } from "./coque-plan-view";
 import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
@@ -89,6 +92,16 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
   const handleRef = useRef(null);
+  const snapshot = useMemo(() => ({ elements, icons, published }), [elements, icons, published]);
+  const autosave = usePlanAutosave({
+    key: "coque",
+    snapshot,
+    restore: (s) => { setElements(s.elements); setIcons(s.icons); setPublished(s.published); },
+    dirty,
+    setDirty,
+    save,
+    saving,
+  });
 
   // Tant qu'on n'a rien modifié, on suit la version enregistrée (mises à jour des autres comprises).
   useEffect(() => {
@@ -128,6 +141,24 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
   // L'ordre est enregistré ; il sert aussi d'ordre de la légende.
   const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
 
+  // Zones d'accès pas encore posées sur le plan des badges (ex. 7 Volunteer Zone, ajoutée après coup)
+  const unplacedZones = useMemo(() => {
+    const { counts } = getZonePlacement(elements, accreditationZones);
+    return accreditationZones.filter((zone) => !counts.get(Number(zone.order)));
+  }, [elements, accreditationZones]);
+
+  // Nouvelle zone d'accès : la première pas encore placée, sinon le numéro suivant. Posée sur les
+  // plans Accréditations et Points de contrôle, au milieu : à glisser à sa place.
+  function addZone() {
+    const zone = unplacedZones[0] || null;
+    const used = elements.filter((el) => el.kind === "zone").map((el) => Number(el.num) || 0);
+    const num = zone ? Number(zone.order) : Math.max(0, ...used) + 1;
+    const id = `zone-${Date.now().toString(36)}`;
+    const maps = Object.fromEntries(PLAN_MAPS.map((m) => [m.key, m.key === "acc" || m.key === "ctrl"]));
+    change((list) => [...list, { id, kind: "zone", num, label: zone?.name || `Zone ${num}`, labelEn: "", desc: "", color: PLAN_ZONE_RED, level: "rdc", x: 50, y: 45, maps }]);
+    setSelectedId(id);
+  }
+
   function addElement(kind) {
     const id = `${kind}-${Date.now().toString(36)}`;
     const maps = Object.fromEntries(PLAN_MAPS.map((m) => [m.key, m.key === mapKey]));
@@ -145,13 +176,15 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
 
   async function save() {
     setSaving(true);
+    const version = autosave.begin();
     try {
       // Les icônes perso que plus aucun repère n'utilise restent dans la bibliothèque (réutilisables)
       // Les zones gardent le nom de la liste des accréditations.
       await saveCoquePlan(syncPlanZones(elements, accreditationZones), currentUserLabel, published, icons);
-      setDirty(false);
+      if (autosave.isCurrent(version)) setDirty(false);
       setMessage(tr("Plan enregistré.", "Map saved."));
     } catch (error) {
+      autosave.failed();
       setMessage(
         error?.code === "permission-denied"
           ? tr("Enregistrement refusé : seuls les admins et gestionnaires peuvent modifier le plan.", "Save refused: only admins and managers can edit the map.")
@@ -162,18 +195,10 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
     }
   }
 
-  function cancel() {
-    setElements(plan.rawElements);
-    setIcons(plan.icons);
-    setPublished(plan.published);
-    setDirty(false);
-    setMessage(tr("Modifications annulées.", "Changes discarded."));
-  }
-
   function resetToDefault() {
     if (!window.confirm(tr(
-      "Remettre tous les repères du plan de départ ? Les repères ajoutés ou déplacés seront perdus (après Enregistrer).",
-      "Put back all the starting markers? Added or moved markers will be lost (after Save).",
+      "Remettre tous les repères du plan de départ ? Les repères ajoutés ou déplacés seront perdus (la flèche ↶ permet de revenir en arrière).",
+      "Put back all the starting markers? Added or moved markers will be lost (the ↶ arrow takes you back).",
     ))) return;
     change(() => normalizePlanElements(PLAN_DEFAULT_ELEMENTS));
     setSelectedId(null);
@@ -283,13 +308,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
           <input type="checkbox" checked={published} onChange={(event) => { setPublished(event.target.checked); setDirty(true); setMessage(""); }} />
           {tr("Publié sur le site", "Published on the site")}
         </label>
-        <div className={`cpe-status ${dirty ? "is-dirty" : ""}`}>
-          {plan.loading ? tr("Chargement…", "Loading…") : dirty ? message || tr("Modifications non enregistrées", "Unsaved changes") : message || savedNote}
-          {dirty ? <button type="button" className="cpe-btn" onClick={cancel} disabled={saving}>{tr("Annuler", "Cancel")}</button> : null}
-          <button type="button" className="cpe-btn cpe-btn--primary" onClick={save} disabled={saving || (!dirty && plan.saved)}>
-            {saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}
-          </button>
-        </div>
+        <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
 
@@ -345,6 +364,14 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
             );
           })}
           <div className="cpe-adds">
+            <button
+              type="button"
+              className="cpe-btn"
+              onClick={addZone}
+              title={unplacedZones.length ? tr(`Pas encore sur le plan : ${unplacedZones.map((z) => `${z.order}. ${z.name}`).join(", ")}`, `Not on the map yet: ${unplacedZones.map((z) => `${z.order}. ${z.name}`).join(", ")}`) : undefined}
+            >
+              + {tr("Zone d'accès", "Access zone")}{unplacedZones.length ? ` (${unplacedZones.map((z) => z.order).join(", ")})` : ""}
+            </button>
             <button type="button" className="cpe-btn" onClick={() => addElement("mark")}>+ {tr("Repère", "Marker")}</button>
             <button type="button" className="cpe-btn" onClick={() => addElement("area")}>+ {tr("Zone de stand", "Stand area")}</button>
             <button type="button" className="cpe-btn" onClick={() => addElement("door")}>+ {tr("Flèche d'entrée", "Entrance arrow")}</button>
