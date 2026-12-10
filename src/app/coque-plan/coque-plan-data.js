@@ -50,6 +50,7 @@ export const PLAN_ICONS = {
   chair: { label: "Chaise", en: "Chair", svg: `<path d="M8 3.5v9h8" /><path d="M8 12.5v8M16 12.5v8" /><path d="M8 7.5h0" />` },
   bench: { label: "Banc", en: "Bench", svg: `<rect x="3" y="10" width="18" height="3.5" rx="1" ${FILL} /><path d="M6 13.5v5M18 13.5v5" />` },
   barrier: { label: "Barrière", en: "Barrier", svg: `<path d="M3.5 9h17M3.5 14h17" /><path d="M6 6v13M18 6v13M12 9v5" />` },
+  museum: { label: "Musée", en: "Museum", svg: `<path d="M3.5 9L12 4l8.5 5z" ${FILL} /><path d="M6 11.5v6M10 11.5v6M14 11.5v6M18 11.5v6" /><path d="M3.5 20h17" />` },
   star: { label: "Étoile", en: "Star", svg: `<path d="M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.8l-5.2 2.8 1-5.8-4.3-4.1 5.9-.8z" ${FILL} />` },
 };
 export const planIconSvg = (name) =>
@@ -113,7 +114,9 @@ export const normalizePlanScale = (value) => {
   if (!Number.isFinite(n) || n <= 0) return 1;
   return Math.round(Math.min(PLAN_SCALE.max, Math.max(PLAN_SCALE.min, n)) * 100) / 100;
 };
-export const planScalable = (el) => PLAN_SCALABLE_KINDS.includes(el?.kind);
+// Zone dessinée (forme libre) : son nom ou son icône est posé dessus, réglable comme un repère.
+export const planIconCapable = (el) => el?.kind === "mark" || (el?.kind === "area" && Array.isArray(el.shape));
+export const planScalable = (el) => PLAN_SCALABLE_KINDS.includes(el?.kind) || (el?.kind === "area" && Array.isArray(el.shape));
 export const planScale = (el) => (planScalable(el) ? normalizePlanScale(el.scale ?? 1) : 1);
 // Poignée de rotation : angle (degrés, -180 à 180) du pointeur autour du centre, poignée au-dessus
 // de l'élément à 0°. Calé par 5° ; Maj = libre (1°).
@@ -174,7 +177,7 @@ export const PLAN_DEFAULT_ELEMENTS = [
   { id: "m3", kind: "mark", labelEn: "Drink cards", descEn: "Drink cards on sale at the bar", icon: "ticket", label: "Drink cards", desc: "Vente des drink cards, à la buvette", color: "#e5719a", level: "rdc", ...at(420, 335), maps: on("web", "vol") },
   { id: "m2", kind: "mark", labelEn: "Bar & food", descEn: "Bar and food along the gym wall", icon: "bar", label: "Bar & food", desc: "Bar et restauration, le long du mur du gymnase", color: "#e5719a", level: "rdc", ...at(700, 445), maps: on("web", "vol") },
   {
-    id: "m5", kind: "area", labelEn: "Discovery corner", descEn: "Athletics Discovery Corner: workshops for kids, between the bar and the amphitheatre", label: "Discovery corner", color: "#e30613", level: "rdc", ...at(530, 180), bg: "piste",
+    id: "m5", kind: "area", icon: "museum", labelEn: "Discovery corner", descEn: "Athletics Discovery Corner: workshops for kids, between the bar and the amphitheatre", label: "Discovery corner", color: "#e30613", level: "rdc", ...at(530, 180), bg: "piste",
     desc: "Athletics Discovery Corner : ateliers pour les enfants, dans le couloir entre la buvette et l'amphithéâtre",
     shape: pts([[-100, -67], [56, -136], [60, -120], [23, -92], [15, -40], [30, 15], [70, 46], [95, 42], [128, 103], [31, 116], [-45, 47], [-74, 10]]),
     pictos: [{ t: "runner", dx: -28, dy: -66, sc: 1.7 }, { t: "hurdle", dx: 40, dy: 75, sc: 1.4 }, { t: "star", dx: 30, dy: -108, sc: 1 }, { t: "star", dx: -40, dy: -30, sc: 0.8 }, { t: "star", dx: 85, dy: 60, sc: 0.9 }],
@@ -318,6 +321,9 @@ export function normalizePlanElement(raw = {}, index = 0) {
     if (Array.isArray(raw.shape) && raw.shape.length >= 3) {
       element.shape = raw.shape.map((p) => ({ x: num(p?.x), y: num(p?.y) }));
       element.bg = raw.bg === "piste" ? "piste" : "";
+      element.icon = PLAN_ICONS[raw.icon] || (isCustomIcon(raw.icon) && raw.icon.length < 60) ? raw.icon : "";
+      element.showText = Boolean(raw.showText) && Boolean(element.icon);
+      if (normalizePlanScale(raw.scale ?? 1) !== 1) element.scale = normalizePlanScale(raw.scale);
       element.pictos = Array.isArray(raw.pictos)
         ? raw.pictos.map((p) => ({ t: String(p?.t || ""), dx: num(p?.dx), dy: num(p?.dy), sc: num(p?.sc, 1) }))
         : [];
@@ -515,8 +521,8 @@ export function planMarkerHtml(el, color = planColorOf(el), lang = "fr") {
   if (el.kind === "zone") return `<span class="cp-zone" style="background:${color}">${el.num}</span>`;
   if (el.kind === "ctrl") return `<span class="cp-ctrl" style="background:${color}">${label}</span>`;
   if (el.kind === "door") return `<span class="cp-door" style="background:${color}"><span style="display:inline-block;transform:rotate(${el.angle || 0}deg)">➜</span></span>`;
-  if (el.kind === "area" && el.shape) return `<span class="cp-area-label" style="color:${color}">${label}</span>`;
-  if (el.kind === "area") return `<span class="cp-area" style="background:${color}1f;border-color:${color};color:${color}">${label}</span>`;
+  if (el.kind === "area" && el.shape && !planHasIcon(el)) return `<span class="cp-area-label" style="color:${color}">${label}</span>`;
+  if (el.kind === "area" && !el.shape) return `<span class="cp-area" style="background:${color}1f;border-color:${color};color:${color}">${label}</span>`;
   if (planHasIcon(el) && el.showText) return `<span class="cp-pill cp-pill--icon" style="background:${color}">${planPillIconHtml(el)}${label}</span>`;
   if (planHasIcon(el)) return `<span class="cp-picto${el.iconImg ? " cp-picto--img" : ""}" style="background:${planPictoBg(el, color)}">${planIconHtml(el)}</span>`;
   return `<span class="cp-pill" style="background:${color}">${label}</span>`;
