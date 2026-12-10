@@ -21,7 +21,6 @@ import {
   BUDGET_INVOICE_CONFIGURATION_DOC_PATH,
   CERTIFICATE_CONFIGURATION_DOC_PATH,
   TEAM_CONFIGURATION_DOC_PATH,
-  defaultTeamRoleOptions,
   platformRoleOptions,
   supportTaskDayOptions,
   supportTaskOptions,
@@ -1006,7 +1005,6 @@ function TeamsPage(props) {
   const activeTeamTab = view || localTeamTab;
   const [teamAssignments, setTeamAssignments] = useState(defaultTeamAssignments);
   const [supportTasks, setSupportTasks] = useState(() => normalizeTeamConfigurationPayload({}).supportTasks);
-  const [subRoleDraft, setSubRoleDraft] = useState("");
   const [teamsLoading, setTeamsLoading] = useState(true);
   const [teamsStatus, setTeamsStatus] = useState("");
   const lastPersistedTeamsRef = useRef("");
@@ -1261,30 +1259,6 @@ function TeamsPage(props) {
     updateRole("shiftTime", nextShiftTime.trim());
   }
 
-  function addSubRole() {
-    const nextSubRole = subRoleDraft.trim();
-
-    if (!selectedRole || !nextSubRole) return;
-    if (defaultTeamRoleOptions.some((roleOption) => roleOption.toLowerCase() === nextSubRole.toLowerCase())) {
-      return;
-    }
-    if (selectedRole.subRoles.some((subRole) => subRole.toLowerCase() === nextSubRole.toLowerCase())) {
-      return;
-    }
-
-    updateRole("subRoles", [...selectedRole.subRoles, nextSubRole]);
-    setSubRoleDraft("");
-  }
-
-  function removeSubRole(subRoleToRemove) {
-    if (!selectedRole) return;
-
-    updateRole(
-      "subRoles",
-      selectedRole.subRoles.filter((subRole) => subRole !== subRoleToRemove),
-    );
-  }
-
   function addRole() {
     const existingNames = new Set(roles.map((role) => role.roleName.trim().toLowerCase()));
     let suffix = roles.length + 1;
@@ -1515,34 +1489,6 @@ function TeamsPage(props) {
                           {languageLabels[language] || language}
                         </label>
                       ))}
-                    </div>
-                  </div>
-                  <div className="teams-pro__field teams-pro__field--full">
-                    <span>{tr("Sous-rôles (repère, ne bloque aucune affectation)", "Sub-roles (for reference, never blocks an assignment)")}</span>
-                    <div className="teams-pro__subroles">
-                      {selectedRole.subRoles.map((subRole) => (
-                        <button
-                          key={`${selectedRole.id}-${subRole}`}
-                          className="teams-pro__tag"
-                          title={tr("Retirer ce sous-rôle", "Remove this sub-role")}
-                          type="button"
-                          onClick={() => removeSubRole(subRole)}
-                        >
-                          {subRole} ×
-                        </button>
-                      ))}
-                      <input
-                        placeholder={tr("+ sous-rôle (Entrée pour ajouter)", "+ sub-role (Enter to add)")}
-                        value={subRoleDraft}
-                        onBlur={addSubRole}
-                        onChange={(event) => setSubRoleDraft(event.target.value)}
-                        onKeyDown={(event) => {
-                          if (event.key === "Enter") {
-                            event.preventDefault();
-                            addSubRole();
-                          }
-                        }}
-                      />
                     </div>
                   </div>
                   <label className="teams-pro__field teams-pro__field--full">

@@ -213,7 +213,6 @@ async function syncVolunteerAssignmentsToTeamConfiguration(volunteer) {
 function getAvailableTeamRoles(role, extraRoles = []) {
   return normalizeSubRoles([
     ...defaultTeamRoleOptions,
-    ...normalizeSubRoles(role?.subRoles),
     ...normalizeSubRoles(extraRoles),
   ]);
 }

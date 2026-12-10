@@ -1078,7 +1078,6 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
     shiftStart,
     shiftEnd,
     requiredLanguages: team.requiredLanguages,
-    subRoles: team.subRoles.join(", "),
     teamInfo: team.teamInfo,
     offMeetingDay: Boolean(team.offMeetingDay),
   }));
@@ -1100,7 +1099,7 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
       briefingTime: draft.briefingTime,
       shiftTime: draft.shiftStart || draft.shiftEnd ? `${draft.shiftStart} - ${draft.shiftEnd}`.trim() : "",
       requiredLanguages: draft.requiredLanguages,
-      subRoles: [...new Set(draft.subRoles.split(",").map((value) => value.trim()).filter(Boolean))],
+      subRoles: [],
       teamInfo: draft.teamInfo,
       offMeetingDay: draft.offMeetingDay,
     });
@@ -1147,10 +1146,6 @@ function TeamSettingsForm({ team, memberCount, saving, onSave, onCancel, onDelet
               " — the team does not work on Sunday (e.g. Fri–Mon shuttles): not counted in Sunday places or meeting-day check-in, separate volunteer badge, no day.",
             )}
           </span>
-        </label>
-        <label className="tw-set__full">
-          {tr("Sous-rôles (séparés par des virgules, repère seulement)", "Sub-roles (comma-separated, for reference only)")}
-          <input value={draft.subRoles} onChange={set("subRoles")} />
         </label>
         <label className="tw-set__full">
           {tr("Informations pour l'équipe", "Information for the team")}
