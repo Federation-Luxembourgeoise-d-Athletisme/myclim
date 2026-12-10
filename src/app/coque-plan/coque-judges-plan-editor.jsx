@@ -4,6 +4,8 @@ import { useLanguage } from "../language-context";
 import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg, planScale, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
 import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesAccessZones, judgesHiddenZones, judgesPlanSvg, judgesZoneList, teamColor } from "./coque-judges-plan-data";
 import { useCoquePlan } from "./coque-plan-hooks";
+import { usePlanAutosave } from "./plan-autosave";
+import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judges-plan-hooks";
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
 import { RotationField, ScaleField } from "./coque-plan-editor";
@@ -52,6 +54,16 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
   const handleRef = useRef(null);
+  const snapshot = useMemo(() => ({ elements, teams }), [elements, teams]);
+  const autosave = usePlanAutosave({
+    key: "judges",
+    snapshot,
+    restore: (st) => { setElements(st.elements); setTeams(st.teams); },
+    dirty,
+    setDirty,
+    save,
+    saving,
+  });
 
   useEffect(() => {
     if (!dirty) {
@@ -139,11 +151,13 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
 
   async function save() {
     setSaving(true);
+    const version = autosave.begin();
     try {
       await saveJudgesPlan(elements, teams, currentUserLabel);
-      setDirty(false);
+      if (autosave.isCurrent(version)) setDirty(false);
       setMessage(tr("Plan enregistré.", "Plan saved."));
     } catch (error) {
+      autosave.failed();
       setMessage(
         error?.code === "permission-denied"
           ? tr("Enregistrement refusé : seuls les admins et gestionnaires peuvent modifier le plan.", "Save refused: only admins and managers can edit the plan.")
@@ -153,16 +167,10 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
       setSaving(false);
     }
   }
-  function cancel() {
-    setElements(plan.elements);
-    setTeams(plan.teams);
-    setDirty(false);
-    setMessage(tr("Modifications annulées.", "Changes discarded."));
-  }
   function resetToDefault() {
     if (!window.confirm(tr(
-      "Remettre le plan de départ (équipes, juges, repères) ? Ce qui a été ajouté ou déplacé sera perdu (après Enregistrer).",
-      "Put back the starting plan (teams, judges, markers)? What was added or moved will be lost (after Save).",
+      "Remettre le plan de départ (équipes, juges, repères) ? Ce qui a été ajouté ou déplacé sera perdu (la flèche ↶ permet de revenir en arrière).",
+      "Put back the starting plan (teams, judges, markers)? What was added or moved will be lost (the ↶ arrow takes you back).",
     ))) return;
     const defaults = judgesPlanDefaults();
     setTeams(defaults.teams);
@@ -302,13 +310,9 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
           <b>{tr("Plan de l'infield — juges", "Infield plan — judges")}</b>
           <span>{tr("Salle, gradins et infield · positions des juges par équipe", "Hall, stands and infield · judge positions by team")}</span>
         </div>
-        <div className={`cpe-status ${dirty ? "is-dirty" : ""}`}>
-          {plan.loading ? tr("Chargement…", "Loading…") : dirty ? message || tr("Modifications non enregistrées", "Unsaved changes") : message || savedNote}
+        <div className="cpe-status">
           <button type="button" className="cpe-btn" onClick={print}>{tr("Imprimer (A4)", "Print (A4)")}</button>
-          {dirty ? <button type="button" className="cpe-btn" onClick={cancel} disabled={saving}>{tr("Annuler", "Cancel")}</button> : null}
-          <button type="button" className="cpe-btn cpe-btn--primary" onClick={save} disabled={saving || (!dirty && plan.saved)}>
-            {saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}
-          </button>
+          <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
         </div>
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}

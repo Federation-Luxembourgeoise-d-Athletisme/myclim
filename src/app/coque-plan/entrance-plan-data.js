@@ -218,7 +218,6 @@ export function entranceBaseSvgInner({ lang = "fr", grid = false } = {}) {
     <path d="${PLAN_GYM_EDGE}" fill="none" stroke="#5f6f7c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round" />
     ${doors}
     ${label(960, 600, en ? "GYM" : "GYMNASE", 10, "#a9b5be")}
-    ${label(860, 652, en ? "ENTRANCE HALL" : "HALL D'ENTRÉE", 9)}
     <text x="676" y="${y + h / 2}" transform="rotate(-90 676 ${y + h / 2})" text-anchor="middle" font-family="Barlow Condensed, Arial, sans-serif" font-weight="800" font-size="7" letter-spacing="1.5" fill="#8a9aa7">${en ? "STANDS · TRACK" : "TRIBUNES · PISTE"}</text>
     ${scale}`;
 }
@@ -237,17 +236,25 @@ function pillSvg(item, label, { size = 6 } = {}) {
     return `<circle r="${r + 0.9}" fill="#fff" /><circle r="${r}" fill="${item.color}" />
       ${iconAt(item.icon, 0, 0, r * 1.3)}`;
   }
-  const tw = Math.max(size, label.length * size * 0.5);
+  // Retour à la ligne dans le texte (Entrée dans le champ) : jusqu'à 3 lignes, centrées
+  const lines = String(label).split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 3);
+  if (!lines.length) lines.push("");
+  const lineW = (line) => Math.max(size, line.length * size * 0.5);
+  const tw = Math.max(...lines.map(lineW));
   const pad = size * 0.55;
   const iw = hasIcon ? size * 1.25 : 0;
   const width = tw + pad * 2 + iw;
-  const height = size * 1.75;
+  const height = size * (0.75 + lines.length);
   const x0 = -width / 2;
   const icon = hasIcon
     ? iconAt(item.icon, x0 + pad * 0.6 + size * 0.6, 0, size * 1.15)
     : "";
-  return `<rect x="${r1(x0)}" y="${r1(-height / 2)}" width="${r1(width)}" height="${r1(height)}" rx="${r1(height / 2)}" fill="${item.color}" stroke="#fff" stroke-width=".8" />
-    ${icon}<text x="${r1(x0 + pad + iw + tw / 2)}" y="${r1(size * 0.36)}" text-anchor="middle" font-family="Barlow, Arial, sans-serif" font-weight="700" font-size="${size}" fill="#fff" textLength="${r1(tw)}" lengthAdjust="spacingAndGlyphs">${esc(label)}</text>`;
+  const texts = lines
+    .map((line, i) => `<text x="${r1(x0 + pad + iw + tw / 2)}" y="${r1((i - (lines.length - 1) / 2) * size + size * 0.36)}" text-anchor="middle" font-family="Barlow, Arial, sans-serif" font-weight="700" font-size="${size}" fill="#fff" textLength="${r1(lineW(line))}" lengthAdjust="spacingAndGlyphs">${esc(line)}</text>`)
+    .join("");
+  const rx = lines.length > 1 ? size * 0.8 : height / 2;
+  return `<rect x="${r1(x0)}" y="${r1(-height / 2)}" width="${r1(width)}" height="${r1(height)}" rx="${r1(rx)}" fill="${item.color}" stroke="#fff" stroke-width=".8" />
+    ${icon}${texts}`;
 }
 
 function furnitureSvg(item) {

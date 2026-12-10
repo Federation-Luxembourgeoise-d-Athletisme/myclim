@@ -33,6 +33,8 @@ import {
 } from "./coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan-hooks";
 import { getZonePlacement, syncPlanZones } from "./plan-zone-sync";
+import { usePlanAutosave } from "./plan-autosave";
+import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { ICON_FILE_TYPES, processIconFile } from "./coque-plan-icon-upload";
 import { PlanCanvas, PlanLegend } from "./coque-plan-view";
 import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
@@ -90,6 +92,16 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
   const canvasRef = useRef(null);
   const dragRef = useRef(null);
   const handleRef = useRef(null);
+  const snapshot = useMemo(() => ({ elements, icons, published }), [elements, icons, published]);
+  const autosave = usePlanAutosave({
+    key: "coque",
+    snapshot,
+    restore: (s) => { setElements(s.elements); setIcons(s.icons); setPublished(s.published); },
+    dirty,
+    setDirty,
+    save,
+    saving,
+  });
 
   // Tant qu'on n'a rien modifié, on suit la version enregistrée (mises à jour des autres comprises).
   useEffect(() => {
@@ -164,13 +176,15 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
 
   async function save() {
     setSaving(true);
+    const version = autosave.begin();
     try {
       // Les icônes perso que plus aucun repère n'utilise restent dans la bibliothèque (réutilisables)
       // Les zones gardent le nom de la liste des accréditations.
       await saveCoquePlan(syncPlanZones(elements, accreditationZones), currentUserLabel, published, icons);
-      setDirty(false);
+      if (autosave.isCurrent(version)) setDirty(false);
       setMessage(tr("Plan enregistré.", "Map saved."));
     } catch (error) {
+      autosave.failed();
       setMessage(
         error?.code === "permission-denied"
           ? tr("Enregistrement refusé : seuls les admins et gestionnaires peuvent modifier le plan.", "Save refused: only admins and managers can edit the map.")
@@ -181,18 +195,10 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
     }
   }
 
-  function cancel() {
-    setElements(plan.rawElements);
-    setIcons(plan.icons);
-    setPublished(plan.published);
-    setDirty(false);
-    setMessage(tr("Modifications annulées.", "Changes discarded."));
-  }
-
   function resetToDefault() {
     if (!window.confirm(tr(
-      "Remettre tous les repères du plan de départ ? Les repères ajoutés ou déplacés seront perdus (après Enregistrer).",
-      "Put back all the starting markers? Added or moved markers will be lost (after Save).",
+      "Remettre tous les repères du plan de départ ? Les repères ajoutés ou déplacés seront perdus (la flèche ↶ permet de revenir en arrière).",
+      "Put back all the starting markers? Added or moved markers will be lost (the ↶ arrow takes you back).",
     ))) return;
     change(() => normalizePlanElements(PLAN_DEFAULT_ELEMENTS));
     setSelectedId(null);
@@ -302,13 +308,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
           <input type="checkbox" checked={published} onChange={(event) => { setPublished(event.target.checked); setDirty(true); setMessage(""); }} />
           {tr("Publié sur le site", "Published on the site")}
         </label>
-        <div className={`cpe-status ${dirty ? "is-dirty" : ""}`}>
-          {plan.loading ? tr("Chargement…", "Loading…") : dirty ? message || tr("Modifications non enregistrées", "Unsaved changes") : message || savedNote}
-          {dirty ? <button type="button" className="cpe-btn" onClick={cancel} disabled={saving}>{tr("Annuler", "Cancel")}</button> : null}
-          <button type="button" className="cpe-btn cpe-btn--primary" onClick={save} disabled={saving || (!dirty && plan.saved)}>
-            {saving ? tr("Enregistrement…", "Saving…") : tr("Enregistrer", "Save")}
-          </button>
-        </div>
+        <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
 
