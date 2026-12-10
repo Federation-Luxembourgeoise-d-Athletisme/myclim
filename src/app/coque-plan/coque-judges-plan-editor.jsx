@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useTr } from "../use-tr";
 import { useLanguage } from "../language-context";
 import { PLAN_ICONS, PLAN_LINE_STYLES, PLAN_PALETTE, planIconSvg, planScale, pointerAngle, rotateHandlePoint } from "./coque-plan-data";
-import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesPlanSvg, teamColor } from "./coque-judges-plan-data";
+import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jPoint, jText, jTransform, judgesAccessZones, judgesHiddenZones, judgesPlanSvg, judgesZoneList, teamColor } from "./coque-judges-plan-data";
+import { useCoquePlan } from "./coque-plan-hooks";
 import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judges-plan-hooks";
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
 import { RotationField, ScaleField } from "./coque-plan-editor";
@@ -32,6 +33,9 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   const { language } = useLanguage();
   const lang = language === "fr" ? "fr" : "en";
   const plan = useJudgesPlan();
+  // Zones d'accès : positions du plan de la Coque (plan Accréditations), cochées ici pour s'afficher
+  const coquePlan = useCoquePlan();
+  const accessZones = useMemo(() => judgesAccessZones(coquePlan.elements), [coquePlan.elements]);
   const [elements, setElements] = useState(plan.elements);
   const [teams, setTeams] = useState(plan.teams);
   const [dirty, setDirty] = useState(false);
@@ -169,7 +173,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
   function print() {
     const win = window.open("", "_blank", "width=900,height=1100");
     if (win) {
-      win.document.write(judgesPlanPrintHtml(elements, teams, { lang, details }));
+      win.document.write(judgesPlanPrintHtml(elements, teams, { lang, details, zones: accessZones }));
       win.document.close();
       return;
     }
@@ -180,7 +184,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
     frame.title = "print";
     frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
     frame.onload = () => setTimeout(() => frame.contentWindow?.print(), 250);
-    frame.srcdoc = judgesPlanPrintHtml(elements, teams, { lang, details, autoPrint: false });
+    frame.srcdoc = judgesPlanPrintHtml(elements, teams, { lang, details, autoPrint: false, zones: accessZones });
     document.body.appendChild(frame);
   }
 
@@ -251,6 +255,17 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
 
   const baseHtml = useMemo(() => judgesPlanSvg(elements, lang, details), [elements, lang, details]);
   const judges = elements.filter((el) => el.kind === "judge");
+  const hiddenZones = judgesHiddenZones(elements);
+  const zoneList = judgesZoneList(accessZones);
+  function toggleZone(num) {
+    change((list) => {
+      const id = `azone-${num}`;
+      const current = list.find((el) => el.id === id);
+      return current
+        ? list.map((el) => (el.id === id ? { ...el, hidden: !el.hidden } : el))
+        : [...list, { id, kind: "azone", num, hidden: true }];
+    });
+  }
   const others = elements.filter((el) => ["area", "mark", "door", "line"].includes(el.kind));
   const drawn = [...others.filter((el) => el.kind === "area"), ...others.filter((el) => el.kind !== "area"), ...judges];
   const deselect = (event) => { if (event.target === event.currentTarget || event.target.closest(".coque-plan__layer")) setSelected(null); };
@@ -339,6 +354,16 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
             <button type="button" className="cpe-btn" onClick={addTeam}>+ {tr("Équipe", "Team")}</button>
           </div>
 
+          <h3 className="jpe-h3">{tr("Zones d'accès", "Access zones")}</h3>
+          <div className="cpe-checks jpe-facilities">
+            {zoneList.length ? zoneList.map((zone) => (
+              <label key={zone.num}>
+                <input type="checkbox" checked={!hiddenZones.has(zone.num)} onChange={() => toggleZone(zone.num)} />
+                <span className="cp-zone cp-zone--chip" style={{ background: zone.color }}>{zone.num}</span> {zone.label}
+              </label>
+            )) : <small className="cpe-empty">{tr("Aucune zone d'accès sur le plan de la Coque (plan Accréditations).", "No access zone on the Coque plan (Accreditations map).")}</small>}
+          </div>
+
           <h3 className="jpe-h3">{tr("Aires de concours", "Event areas")}</h3>
           <div className="cpe-checks jpe-facilities">
             {elements.filter((el) => el.kind === "facility").map((el) => (
@@ -386,6 +411,11 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
           <div className="cpe-canvas jpe-canvas" onPointerMove={onPointerMove} onPointerUp={onPointerUp} onPointerCancel={onPointerUp}>
             <div ref={canvasRef} className="judges-plan" onPointerDown={deselect}>
               <div className="coque-plan__layer" dangerouslySetInnerHTML={{ __html: baseHtml }} />
+              {accessZones.filter((z) => !hiddenZones.has(z.num)).map((z) => (
+                <div key={z.id} className="coque-plan__el jpe-azone" style={{ left: `${z.x}%`, top: `${z.y}%` }} title={tr("Zone d'accès : se déplace dans le plan de la Coque", "Access zone: move it on the Coque plan")}>
+                  <span className="cp-zone" style={{ background: z.color }}>{z.num}</span>
+                </div>
+              ))}
               {renderItems(drawn)}
               {selectedEl && (selectedEl.kind === "mark" || (selectedEl.kind === "area" && !selectedEl.shape))
                 ? (() => {

@@ -13,6 +13,7 @@ import {
   PLAN_LEVELS,
   PLAN_MAPS,
   PLAN_PALETTE,
+  PLAN_ZONE_RED,
   planColorOf,
   planHasIcon,
   planIconHtml,
@@ -31,7 +32,7 @@ import {
   planScale,
 } from "./coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan-hooks";
-import { syncPlanZones } from "./plan-zone-sync";
+import { getZonePlacement, syncPlanZones } from "./plan-zone-sync";
 import { ICON_FILE_TYPES, processIconFile } from "./coque-plan-icon-upload";
 import { PlanCanvas, PlanLegend } from "./coque-plan-view";
 import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
@@ -127,6 +128,24 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
   // Liste de gauche : glisser une ligne pour la déplacer dans son groupe (ex. mettre les WC ensemble).
   // L'ordre est enregistré ; il sert aussi d'ordre de la légende.
   const reorder = useListReorder((id, targetId, after) => change((list) => moveInList(list, id, targetId, after)));
+
+  // Zones d'accès pas encore posées sur le plan des badges (ex. 7 Volunteer Zone, ajoutée après coup)
+  const unplacedZones = useMemo(() => {
+    const { counts } = getZonePlacement(elements, accreditationZones);
+    return accreditationZones.filter((zone) => !counts.get(Number(zone.order)));
+  }, [elements, accreditationZones]);
+
+  // Nouvelle zone d'accès : la première pas encore placée, sinon le numéro suivant. Posée sur les
+  // plans Accréditations et Points de contrôle, au milieu : à glisser à sa place.
+  function addZone() {
+    const zone = unplacedZones[0] || null;
+    const used = elements.filter((el) => el.kind === "zone").map((el) => Number(el.num) || 0);
+    const num = zone ? Number(zone.order) : Math.max(0, ...used) + 1;
+    const id = `zone-${Date.now().toString(36)}`;
+    const maps = Object.fromEntries(PLAN_MAPS.map((m) => [m.key, m.key === "acc" || m.key === "ctrl"]));
+    change((list) => [...list, { id, kind: "zone", num, label: zone?.name || `Zone ${num}`, labelEn: "", desc: "", color: PLAN_ZONE_RED, level: "rdc", x: 50, y: 45, maps }]);
+    setSelectedId(id);
+  }
 
   function addElement(kind) {
     const id = `${kind}-${Date.now().toString(36)}`;
@@ -345,6 +364,14 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
             );
           })}
           <div className="cpe-adds">
+            <button
+              type="button"
+              className="cpe-btn"
+              onClick={addZone}
+              title={unplacedZones.length ? tr(`Pas encore sur le plan : ${unplacedZones.map((z) => `${z.order}. ${z.name}`).join(", ")}`, `Not on the map yet: ${unplacedZones.map((z) => `${z.order}. ${z.name}`).join(", ")}`) : undefined}
+            >
+              + {tr("Zone d'accès", "Access zone")}{unplacedZones.length ? ` (${unplacedZones.map((z) => z.order).join(", ")})` : ""}
+            </button>
             <button type="button" className="cpe-btn" onClick={() => addElement("mark")}>+ {tr("Repère", "Marker")}</button>
             <button type="button" className="cpe-btn" onClick={() => addElement("area")}>+ {tr("Zone de stand", "Stand area")}</button>
             <button type="button" className="cpe-btn" onClick={() => addElement("door")}>+ {tr("Flèche d'entrée", "Entrance arrow")}</button>

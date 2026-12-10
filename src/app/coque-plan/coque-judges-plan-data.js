@@ -4,7 +4,7 @@
 // couleur), les chambres d'appel, la scène, les haies, l'entrée de l'infield, la salle et la tribune
 // des juges, les bancs d'attente : chacun à sa place réelle, comme sur l'ancien plan des juges.
 // Même grille que les plans de la Coque (unités du plan) ; positions des éléments en % du cadre.
-import { lineSvg, normalizePlanElement, normalizePlanScale, PLAN_PALETTE, planBaseSvg, planScale } from "./coque-plan-data";
+import { lineSvg, normalizePlanElement, normalizePlanScale, PLAN_H, PLAN_PALETTE, PLAN_W, PLAN_ZONE_RED, planBaseSvg, planScale } from "./coque-plan-data";
 
 // Cadre (unités du plan) : la salle autour de la piste (gradins, warm-up, salon VIP), format A4 portrait.
 export const JUDGES_BOX = { x: 30, y: 260, w: 800, h: 1130 };
@@ -217,6 +217,11 @@ export function normalizeJudgesElements(list, teams) {
       if (raw?.kind === "facility") {
         return JUDGES_FACILITIES[raw.facility] ? { id, kind: "facility", facility: raw.facility, hidden: Boolean(raw.hidden) } : null;
       }
+      // Zone d'accès décochée (sa position vient du plan de la Coque) : seule la case est gardée ici
+      if (raw?.kind === "azone") {
+        const n = Math.round(num(raw.num, 0));
+        return n >= 1 && n <= 20 ? { id: `azone-${n}`, kind: "azone", num: n, hidden: Boolean(raw.hidden) } : null;
+      }
       if (raw?.kind === "judge") {
         return {
           id,
@@ -256,6 +261,28 @@ export function normalizeJudgesElements(list, teams) {
   const missing = Object.keys(JUDGES_FACILITIES).filter((key) => !seen.has(key)).map((key) => ({ id: `fac-${key}`, kind: "facility", facility: key, hidden: false }));
   return [...missing, ...unique];
 }
+
+// ─── Zones d'accès (badges) ──────────────────────────────────────────────────
+
+// Zones d'accès du plan de la Coque (plan Accréditations), à leur place sur le cadre des juges.
+// Une même zone peut être posée plusieurs fois (ex. 3 Coaching Zone) ; hors cadre = ignorée.
+export function judgesAccessZones(coqueElements = []) {
+  return coqueElements
+    .filter((el) => el.kind === "zone" && el.maps?.acc)
+    .map((el) => {
+      const X = (el.x / 100) * PLAN_W;
+      const Y = (el.y / 100) * PLAN_H;
+      return { id: `az-${el.id}`, num: el.num, label: el.label, color: el.color || PLAN_ZONE_RED, x: ((X - B.x) / B.w) * 100, y: ((Y - B.y) / B.h) * 100 };
+    })
+    .filter((z) => z.x >= 0 && z.x <= 100 && z.y >= 0 && z.y <= 100);
+}
+
+// Une ligne par numéro (pour les cases à cocher et la légende), triée.
+export const judgesZoneList = (zones) =>
+  [...new Map(zones.map((z) => [z.num, { num: z.num, label: z.label, color: z.color }])).values()].sort((a, b) => a.num - b.num);
+
+// Numéros décochés dans le plan des juges
+export const judgesHiddenZones = (elements) => new Set(elements.filter((el) => el.kind === "azone" && el.hidden).map((el) => el.num));
 
 // ─── Textes ──────────────────────────────────────────────────────────────────
 
