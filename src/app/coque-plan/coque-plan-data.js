@@ -196,7 +196,7 @@ export const PLAN_DEFAULT_ELEMENTS = [
   { id: "m11", kind: "mark", labelEn: "VIP", descEn: "VIP access to the gallery", icon: "vip", label: "VIP", desc: "Accès VIP à la galerie : l'entrée à gauche de l'escalier", color: "#b8912a", level: "rdc", ...at(700, 605), maps: on("vol", "acc") },
   { id: "m13", kind: "mark", labelEn: "↑ Volunteers", descEn: "Spiral staircase to the volunteers area", label: "↑ Bénévoles", desc: "Escalier en colimaçon vers l'espace bénévoles (galerie)", color: "#4a5d6c", level: "rdc", ...at(436, 138), maps: on("vol", "acc") },
   { id: "d1", kind: "door", label: "Amphi", desc: "Entrée de l'amphithéâtre (salle aussi utilisée par les bénévoles)", color: "#4a5d6c", angle: 0, level: "rdc", ...at(550, 166), maps: on("vol") },
-  { id: "m14", kind: "mark", labelEn: "Call room", descEn: "Call room: in the warm-up, behind the stands, before going down to the track", label: "Call room", desc: "Call room : dans le warm-up, derrière les gradins, avant la descente vers la piste", color: "#f07c00", level: "rdc", ...at(112, 800), maps: on("vol", "acc", "ctrl") },
+  { id: "m14", kind: "mark", labelEn: "Call room", descEn: "Call room: in the warm-up, behind the stands, before going down to the track", label: "Call room", desc: "Call room : dans le warm-up, derrière les gradins, avant la descente vers la piste", color: "#f07c00", level: "rdc", ...at(112, 800), maps: on("vol", "acc") },
 
   { id: "m6", kind: "mark", labelEn: "First aid", descEn: "First aid, at track level (R-1)", label: "Secours", desc: "Premiers secours, au niveau de la piste (R-1)", color: "#e30613", level: "piste", ...at(300, 470), maps: on("acc") },
   { id: "m12", kind: "mark", label: "Bénévoles", desc: "Espace bénévoles (nouveau en 2027), galerie R+1", color: "#27a9e1", level: "etage", ...at(418, 125), maps: on() },
@@ -439,7 +439,6 @@ export function planBaseSvg({ infield = "#e3edf8", warmup = "#c9d9ee", crop = fa
     ${label(885, 330, en ? "GYM" : "GYMNASE", 26, "#a9b5be")}
     <path d="${PLAN_HALL_PATH}" fill="#f4f6f8" />
     <path d="${PLAN_HALL_FACADE}" fill="none" stroke="#5f6f7c" stroke-width="3" stroke-linejoin="round" />
-    ${label(880, 650, en ? "ENTRANCE HALL" : "HALL D'ENTRÉE", 18, "#7d8d99")}
     <path d="M1018 810 L1004 830 L1018 850 Z" fill="#0f8a5f" />
     <path d="${arcades}" fill="#f4f6f8" />
     <path d="M0 1085 L${PLAN_W} 1085 L${PLAN_W} 1700 L0 1700 Z M0 700 L300 700 L300 1085 L0 1085 Z" fill="${warmup}" clip-path="url(#${clip})" />
