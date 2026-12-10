@@ -52,6 +52,8 @@ import {
 const ROLE_LABELS = Object.fromEntries(platformRoleOptions.map((role) => [role.value, role.label]));
 
 const DRAG_TYPE = "text/x-myclim-volunteer";
+// Glisser une équipe dans la liste pour changer leur ordre (Margot, 10/12/2026).
+const TEAM_DRAG_TYPE = "text/x-myclim-team";
 
 function fullName(volunteer, fallback = "Sans nom") {
   return `${volunteer.firstName} ${volunteer.lastName}`.trim() || volunteer.email || fallback;
@@ -105,6 +107,8 @@ export function VolunteerAssignmentsPage({
   const [sundayOnly, setSundayOnly] = useState(false);
   const [incompleteOnly, setIncompleteOnly] = useState(false);
   const [dropTeam, setDropTeam] = useState("");
+  const [draggedTeamId, setDraggedTeamId] = useState("");
+  const [teamDropSlot, setTeamDropSlot] = useState(null);
   const [status, setStatus] = useState(null);
   const [sending, setSending] = useState(false);
   // Bénévoles de l'envoi en cours d'aperçu (fenêtre « E-mail d'affectation »).
@@ -603,19 +607,71 @@ export function VolunteerAssignmentsPage({
     event.dataTransfer.effectAllowed = "copyMove";
   }
 
-  function teamDropProps(teamName) {
+  // Ordre des équipes : celui du tableau « roles », repris partout (liste,
+  // formulaire bénévole). L'équipe glissée se place avant ou après la cible.
+  async function moveTeam(teamId, targetId, after) {
+    if (!teamId || teamId === targetId) return;
+    const moving = teams.find((item) => item.id === teamId);
+    const rest = teams.filter((item) => item.id !== teamId);
+    const targetIndex = rest.findIndex((item) => item.id === targetId);
+    if (!moving || targetIndex < 0) return;
+    const insertAt = after ? targetIndex + 1 : targetIndex;
+    const nextRoles = [...rest.slice(0, insertAt), moving, ...rest.slice(insertAt)];
+    if (nextRoles.every((item, index) => item.id === teams[index].id)) return;
+    setTeams(nextRoles);
+    setStatus(null);
+    try {
+      await saveRoles(nextRoles);
+    } catch (saveError) {
+      setStatus({ tone: "error", text: tr(`Ordre des équipes non enregistré${describeError(saveError)}.`, `Team order not saved${describeError(saveError)}.`) });
+    }
+  }
+
+  function teamDragProps(teamId) {
+    return {
+      draggable: true,
+      onDragStart: (event) => {
+        event.dataTransfer.setData(TEAM_DRAG_TYPE, teamId);
+        event.dataTransfer.effectAllowed = "move";
+        setDraggedTeamId(teamId);
+      },
+      onDragEnd: () => {
+        setDraggedTeamId("");
+        setTeamDropSlot(null);
+      },
+    };
+  }
+
+  function teamDropProps(teamName, teamId) {
     return {
       onDragOver: (event) => {
+        if (event.dataTransfer.types.includes(TEAM_DRAG_TYPE)) {
+          if (!teamId) return;
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          const after = event.clientY > box.top + box.height / 2;
+          if (teamDropSlot?.id !== teamId || teamDropSlot?.after !== after) setTeamDropSlot({ id: teamId, after });
+          return;
+        }
         if (!event.dataTransfer.types.includes(DRAG_TYPE)) return;
         event.preventDefault();
         if (dropTeam !== teamName) setDropTeam(teamName);
       },
       onDragLeave: (event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setDropTeam("");
+        if (event.currentTarget.contains(event.relatedTarget)) return;
+        setDropTeam("");
+        if (teamDropSlot?.id === teamId) setTeamDropSlot(null);
       },
       onDrop: (event) => {
         event.preventDefault();
         setDropTeam("");
+        if (event.dataTransfer.types.includes(TEAM_DRAG_TYPE)) {
+          const slot = teamDropSlot;
+          setTeamDropSlot(null);
+          setDraggedTeamId("");
+          moveTeam(event.dataTransfer.getData(TEAM_DRAG_TYPE), teamId, slot?.id === teamId ? slot.after : false);
+          return;
+        }
         addToTeam(event.dataTransfer.getData(DRAG_TYPE), teamName);
       },
     };
@@ -682,10 +738,11 @@ export function VolunteerAssignmentsPage({
               return (
                 <li key={item.team.id}>
                   <button
-                    className={`tw-tl__item${item.team.id === team?.id ? " is-on" : ""}${dropTeam === item.team.roleName ? " is-drop" : ""}`}
+                    className={`tw-tl__item${item.team.id === team?.id ? " is-on" : ""}${dropTeam === item.team.roleName ? " is-drop" : ""}${draggedTeamId === item.team.id ? " is-dragged" : ""}${teamDropSlot?.id === item.team.id && draggedTeamId !== item.team.id ? (teamDropSlot.after ? " is-after" : " is-before") : ""}`}
                     type="button"
                     onClick={() => selectTeam(item.team.id)}
-                    {...teamDropProps(item.team.roleName)}
+                    {...teamDragProps(item.team.id)}
+                    {...teamDropProps(item.team.roleName, item.team.id)}
                   >
                     <span className="tw-tl__name">
                       {item.team.roleName}
@@ -714,6 +771,7 @@ export function VolunteerAssignmentsPage({
             })}
             {visibleBoard.length ? null : <li className="tw-empty">{tr("Aucune équipe.", "No team.")}</li>}
           </ul>
+          <p className="tw-filter tw-org-muted">{tr("Glissez une équipe pour changer l'ordre.", "Drag a team to change the order.")}</p>
           <label className="tw-filter">
             <input checked={incompleteOnly} type="checkbox" onChange={(event) => setIncompleteOnly(event.target.checked)} />
             {tr("Seulement les incomplètes", "Only incomplete teams")}
