@@ -53,6 +53,8 @@ import { AccreditationDesk } from "./accreditation-desk";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { getZonePlacement, syncPlanZones } from "./coque-plan/plan-zone-sync";
 import { useTr } from "./use-tr";
+import { useOrganisationTeams } from "./organisation-hooks";
+import { buildOrganisationBadgeMatcher } from "./organisation-teams";
 
 const DEFAULT_LIST_PAGE_SIZE = 10;
 const AUTO_CANCEL_MESSAGE = "Cette accréditation a été annulée car le bénévole n'est plus affecté.";
@@ -293,6 +295,8 @@ function AccreditationsPage(props) {
     () => splitOffMeetingDayBadges(buildAccreditationUsers(users, teamAssignments), roles),
     [buildAccreditationUsers, roles, teamAssignments, users],
   );
+  const { teams: organisationTeams } = useOrganisationTeams(true);
+  const isOrganisationBadgeHolder = useMemo(() => buildOrganisationBadgeMatcher(organisationTeams), [organisationTeams]);
   const [selectedVolunteerId, setSelectedVolunteerId] = useState("");
 
   function volunteerHasPrintableAssignment(volunteer) {
@@ -340,6 +344,12 @@ function AccreditationsPage(props) {
 
   function shouldDisplayVolunteerAccreditation(volunteer) {
     const override = getVolunteerOverride(volunteer.id);
+    // Membre d'une équipe organisation avec badge : son badge vient d'Équipes
+    // organisation (Margot, 10/12/2026). On ne le garde ici que s'il reste un
+    // badge bénévole déjà imprimé à récupérer / détruire.
+    if (isOrganisationBadgeHolder(volunteer)) {
+      return !override.destroyedAt && volunteerHasPrintedBadgeEvidence(volunteer.id);
+    }
     // Une personne réaffectée réapparaît toujours, même si son ancien badge a été détruit,
     // mais seulement une fois son affectation confirmée (Margot, 12/11/2026 : un badge
     // pour un poste pas encore confirmé n'a pas de sens).
@@ -1723,8 +1733,15 @@ function AccreditationsPage(props) {
     (volunteer) =>
       volunteerHasPrintableAssignment(volunteer) &&
       getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length === 0 &&
+      !isOrganisationBadgeHolder(volunteer) &&
       !displayableVolunteers.includes(volunteer),
   ).length;
+  // Affectés dans une équipe bénévole mais badge venant d'Équipes organisation.
+  const organisationHiddenCount = new Set(
+    volunteers
+      .filter((volunteer) => volunteerHasPrintableAssignment(volunteer) && isOrganisationBadgeHolder(volunteer) && !displayableVolunteers.includes(volunteer))
+      .map((volunteer) => volunteer.uid || volunteer.id),
+  ).size;
   const peopleBucketCounts = printableVolunteers.reduce(
     (counts, volunteer) => {
       const { step } = getVolunteerStep(volunteer);
@@ -3520,6 +3537,19 @@ function AccreditationsPage(props) {
                   : tr(
                       `${unconfirmedVolunteersCount} bénévole affecté mais pas encore confirmé : badge masqué jusqu'à la confirmation du poste.`,
                       `${unconfirmedVolunteersCount} volunteer assigned but not confirmed yet: badge hidden until the position is confirmed.`,
+                    )}
+              </p>
+            ) : null}
+            {organisationHiddenCount ? (
+              <p className="panel-note acc-unconfirmed-note">
+                {organisationHiddenCount > 1
+                  ? tr(
+                      `${organisationHiddenCount} personnes de l'organisation aussi dans une équipe bénévole : leur badge s'imprime dans Équipes organisation.`,
+                      `${organisationHiddenCount} organisation members also in a volunteer team: their badge is printed from Organisation teams.`,
+                    )
+                  : tr(
+                      "1 personne de l'organisation aussi dans une équipe bénévole : son badge s'imprime dans Équipes organisation.",
+                      "1 organisation member also in a volunteer team: their badge is printed from Organisation teams.",
                     )}
               </p>
             ) : null}
