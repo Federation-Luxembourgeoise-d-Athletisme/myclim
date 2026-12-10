@@ -1311,8 +1311,9 @@ function BudgetOverview({
   const showActualColumn = isBudgetLocked || hasCurrentActualValues;
   // Un budget définitif se compare sur ses montants définitifs, sinon on compare le prévisionnel.
   const comparisonField = isBudgetLocked ? "currentActual" : "currentForecast";
-  // Tant qu'aucun réalisé n'est saisi, les chiffres clés montrent le prévisionnel.
-  const summaryField = !isBudgetLocked && !hasCurrentActualValues ? "currentForecast" : "currentActual";
+  // Tant que l'édition n'est pas clôturée (budget définitif), les chiffres clés montrent le prévisionnel ;
+  // le réalisé à date apparaît en second dans chaque bulle.
+  const summaryField = isBudgetLocked ? "currentActual" : "currentForecast";
   const summaryLabel = summaryField === "currentForecast" ? "prévues" : (isBudgetLocked ? "définitives" : "réalisées");
   const allSectionCount = expenseBlocs.length + revenueBlocs.length;
   const openSectionCount = Object.values(openSections.expenses).filter(Boolean).length
@@ -1343,13 +1344,19 @@ function BudgetOverview({
 
   function renderComparisonNote(collectionKey, positiveIsGood) {
     if (summaryField === "currentForecast") {
-      if (!hasComparison) return null;
-      const evolution = computeEvolutionPercent(totals[collectionKey].referenceActual, totals[collectionKey].currentForecast);
+      const evolution = hasComparison
+        ? computeEvolutionPercent(totals[collectionKey].referenceActual, totals[collectionKey].currentForecast)
+        : null;
       return (
-        <small>
-          <span className={getEvolutionToneClass(evolution, positiveIsGood ? "revenue" : "expense")}>{formatPercent(evolution)}</span>
-          {" "}vs réalisé {referenceEditionId} ({formatRoundedCurrency(totals[collectionKey].referenceActual)})
-        </small>
+        <>
+          {hasComparison ? (
+            <small>
+              <span className={getEvolutionToneClass(evolution, positiveIsGood ? "revenue" : "expense")}>{formatPercent(evolution)}</span>
+              {" "}vs réalisé {referenceEditionId} ({formatRoundedCurrency(totals[collectionKey].referenceActual)})
+            </small>
+          ) : null}
+          <small>Réalisé à date : {hasCurrentActualValues ? formatRoundedCurrency(totals[collectionKey].currentActual) : "—"}</small>
+        </>
       );
     }
 
@@ -1373,6 +1380,9 @@ function BudgetOverview({
           <span className="budget-kpi__label">Résultat {summaryField === "currentForecast" ? "prévu" : (isBudgetLocked ? "définitif" : "réalisé")}</span>
           <strong className="budget-kpi__value">{formatRoundedVariance(totals.balance[summaryField])}</strong>
           {hasComparison ? <small>Réalisé {referenceEditionId} : {formatRoundedVariance(totals.balance.referenceActual)}</small> : null}
+          {summaryField === "currentForecast" ? (
+            <small>Réalisé à date : {hasCurrentActualValues ? formatRoundedVariance(totals.balance.currentActual) : "—"}</small>
+          ) : null}
         </article>
         {showInvoiceCard ? (
           <button
