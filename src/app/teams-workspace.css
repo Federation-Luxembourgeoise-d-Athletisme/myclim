@@ -71,6 +71,9 @@
 .tw-pill--blue { background: var(--tw-blue-soft); color: var(--tw-blue); }
 .tw-meta { display: flex; flex-wrap: wrap; gap: 4px 14px; margin-top: 6px; color: var(--tw-muted); font-size: 12.5px; }
 .tw-meta b { color: var(--tw-ink); font-weight: 600; }
+.tw-desc { margin: 6px 0 0; max-width: 72ch; color: var(--tw-ink); font-size: 12.5px; line-height: 1.45; white-space: pre-line; }
+.tw-desc__more { margin-left: 6px; padding: 0; border: 0; background: none; color: var(--tw-blue, #1d6fb8); font: inherit; font-weight: 600; cursor: pointer; }
+.tw-desc__more:hover { text-decoration: underline; }
 .tw-prog { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 12px; font-weight: 700; }
 .tw-prog .is-miss { color: var(--tw-red); }
 .tw-prog .is-ok { color: var(--tw-green); }

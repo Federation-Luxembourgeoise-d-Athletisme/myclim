@@ -97,3 +97,18 @@ test('organisation badge holders: one badge per person, label, category and zone
   assert.equal(hasBadgeChangedSincePrint(denis, { roleLabel: 'LUNEX Student', zoneIds: ['z5', 'z4', 'z2'] }), false);
   assert.equal(hasBadgeChangedSincePrint(denis, { roleLabel: 'LUNEX Student', zoneIds: ['z2'] }), true);
 });
+
+test('organisation badge holders are recognised by e-mail or name, not when the team has no badge', async () => {
+  const { normalizeOrganisationTeams, buildOrganisationBadgeMatcher } = await import('../src/app/organisation-teams.js');
+  const teams = normalizeOrganisationTeams({
+    teams: [
+      { id: 'staff', name: 'Staff', badgeCategory: 'organisation', members: [{ firstName: 'Anne', lastName: 'Reiser', email: 'Anne@Fla.lu' }, { firstName: 'Léa', lastName: 'Müller' }] },
+      { id: 'friends', name: 'Friends', badgeCategory: 'none', members: [{ firstName: 'Paul', lastName: 'Kirsch', email: 'paul@x.lu' }] },
+    ],
+  });
+  const isHolder = buildOrganisationBadgeMatcher(teams);
+  assert.equal(isHolder({ email: 'anne@fla.lu', firstName: 'A', lastName: 'R' }), true);
+  assert.equal(isHolder({ email: 'other@x.lu', firstName: 'Lea', lastName: 'Muller' }), true);
+  assert.equal(isHolder({ email: 'paul@x.lu', firstName: 'Paul', lastName: 'Kirsch' }), false);
+  assert.equal(isHolder({ email: '', firstName: 'Anne', lastName: '' }), false);
+});

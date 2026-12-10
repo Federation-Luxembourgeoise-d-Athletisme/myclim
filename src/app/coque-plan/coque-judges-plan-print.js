@@ -1,6 +1,7 @@
 // Impression A4 du plan des juges : une page, le plan à gauche, la légende (juges par équipe,
-// repères) à droite. HTML autonome pour une fenêtre d'impression, comme les badges.
+// repères) à droite. Portrait ou paysage (paysage : plan | zones et repères | juges). HTML autonome pour une fenêtre d'impression, comme les badges.
 import { PLAN_ICONS, planMarkerHtml } from "./coque-plan-data";
+import { printPageCss } from "./plan-print";
 import { JUDGES_BOX, JUDGES_FACILITIES, jAreaSize, jText, jTransform, judgesHiddenZones, judgesPlanSvg, judgesZoneList, teamColor } from "./coque-judges-plan-data";
 
 const esc = (value) => String(value ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
@@ -34,7 +35,8 @@ export function judgesPlanBoxHtml(elements, teams, lang = "fr", details = "", zo
   return `<div class="judges-plan"><div class="coque-plan__layer">${judgesPlanSvg(elements, lang, details)}</div>${itemsHtml(elements, teams, lang, zones)}</div>`;
 }
 
-export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", autoPrint = true, details = "", zones = [] } = {}) {
+export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", autoPrint = true, details = "", zones = [], orientation = "portrait" } = {}) {
+  const wide = orientation === "landscape";
   const en = lang === "en";
   const t = (fr, enText) => (en ? enText : fr);
   const teamBlocks = teams
@@ -74,21 +76,26 @@ export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", 
     .filter((el) => el.kind === "facility" && !el.hidden)
     .map((el) => t(JUDGES_FACILITIES[el.facility].label, JUDGES_FACILITIES[el.facility].en))
     .join(" · ");
+  const keyBlocks = [
+    zoneRows ? `<div class="jp-legend"><h2>${t("Zones d'accès", "Access zones")}</h2><div class="jp-others">${zoneRows}</div></div>` : "",
+    others ? `<div class="jp-legend"><h2>${t("Repères", "Key")}</h2><div class="jp-others">${others}</div></div>` : "",
+    facilities ? `<p class="jp-foot">${t("Aires", "Areas")} : ${esc(facilities)}</p>` : "",
+  ].join("");
   const printedOn = new Date().toLocaleDateString(en ? "en-GB" : "fr-FR", { day: "numeric", month: "long", year: "numeric" });
   const heading = title || t("Plan de l'infield — juges", "Infield plan — judges");
 
   return `<!doctype html><html lang="${en ? "en" : "fr"}"><head><meta charset="utf-8"><title>${esc(heading)}</title>
 <style>
-  @page { size: A4 portrait; margin: 9mm; }
+  ${printPageCss(orientation, "9mm")}
   * { box-sizing: border-box; }
   html, body { margin: 0; }
   body { font: 7.4pt/1.3 Arial, "Segoe UI Symbol", sans-serif; color: #0b1b2b; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
-  .jp-sheet { width: 192mm; height: 278mm; display: grid; grid-template-rows: auto 1fr; gap: 3mm; margin: 0 auto; }
+  .jp-sheet { width: ${wide ? "279mm" : "192mm"}; height: ${wide ? "192mm" : "278mm"}; display: grid; grid-template-rows: auto 1fr; gap: 3mm; margin: 0 auto; }
   .jp-head { display: flex; justify-content: space-between; align-items: end; border-bottom: .5mm solid #0b1b2b; padding-bottom: 1.5mm; }
   .jp-head h1 { margin: 0; font: 800 15pt/1 "Barlow Condensed", Arial, sans-serif; letter-spacing: .02em; text-transform: uppercase; }
   .jp-head p { margin: .8mm 0 0; color: #4a5d6c; }
   .jp-head small { color: #6c7f8d; text-align: right; }
-  .jp-main { display: grid; grid-template-columns: 143mm 1fr; gap: 4mm; align-items: start; min-height: 0; }
+  .jp-main { display: grid; grid-template-columns: ${wide ? "118mm 1fr 62mm" : "143mm 1fr"}; gap: 4mm; align-items: start; min-height: 0; }
   .judges-plan { position: relative; width: 100%; aspect-ratio: ${JUDGES_BOX.w} / ${JUDGES_BOX.h}; border: .25mm solid #c9d3db; overflow: hidden; }
   .coque-plan__layer, .coque-plan__layer > svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
   .coque-plan__el { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; }
@@ -117,18 +124,15 @@ export function judgesPlanPrintHtml(elements, teams, { lang = "fr", title = "", 
   .jp-line { width: 4.4mm; border-top: .8mm solid; }
   .jp-foot { color: #6c7f8d; font-size: 6.6pt; margin: 0; }
   .jp-left { display: grid; gap: 2.5mm; align-content: start; }
-  .jp-others { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 0 3mm; font-size: 6.8pt; }
+  .jp-others { display: grid; grid-template-columns: ${wide ? "1fr 1fr" : "1fr 1fr 1fr"}; gap: 0 3mm; font-size: 6.8pt; }
   .jp-dot { width: 3mm; height: 3mm; border-radius: 50%; }
 </style></head><body>
 <div class="jp-sheet">
   <header class="jp-head"><div><h1>${esc(heading)}</h1><p>CMCM Luxembourg Indoor Meeting · Coque · ${t("niveau 0 et infield", "level 0 and infield")}</p></div><small>${t("Imprimé le", "Printed on")} ${esc(printedOn)}</small></header>
   <main class="jp-main">
-    <div class="jp-left">
-      ${judgesPlanBoxHtml(elements, teams, lang, details, zones)}
-      ${zoneRows ? `<div class="jp-legend"><h2>${t("Zones d'accès", "Access zones")}</h2><div class="jp-others">${zoneRows}</div></div>` : ""}
-      ${others ? `<div class="jp-legend"><h2>${t("Repères", "Key")}</h2><div class="jp-others">${others}</div></div>` : ""}
-      ${facilities ? `<p class="jp-foot">${t("Aires", "Areas")} : ${esc(facilities)}</p>` : ""}
-    </div>
+    ${wide
+      ? `<div class="jp-left">${judgesPlanBoxHtml(elements, teams, lang, details, zones)}</div><div class="jp-left">${keyBlocks}</div>`
+      : `<div class="jp-left">${judgesPlanBoxHtml(elements, teams, lang, details, zones)}${keyBlocks}</div>`}
     <aside class="jp-legend">
       <h2>${t("Juges", "Judges")}</h2>
       ${teamBlocks || `<p class="jp-foot">${t("Aucun juge placé.", "No judge placed.")}</p>`}

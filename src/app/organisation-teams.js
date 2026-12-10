@@ -121,6 +121,26 @@ function listOrganisationBadgeHolders(teams = [], zoneOrder = []) {
   });
 }
 
+// Une personne est bénévole ou organisation, pas les deux : quelqu'un qui a un
+// badge organisation (équipe avec badge) ne sort pas dans Accréditations ›
+// Bénévoles & staff. Reconnu par son e-mail, sinon par prénom + nom.
+function buildOrganisationBadgeMatcher(teams = []) {
+  const emails = new Set();
+  const names = new Set();
+  listOrganisationBadgeHolders(teams).forEach((holder) => {
+    const email = cleanText(holder.email).toLowerCase();
+    if (email) emails.add(email);
+    const name = normalizeKey(`${holder.firstName} ${holder.lastName}`);
+    if (name.includes(" ")) names.add(name);
+  });
+  return (person = {}) => {
+    const email = cleanText(person.email).toLowerCase();
+    if (email && emails.has(email)) return true;
+    const name = normalizeKey(`${person.firstName} ${person.lastName}`);
+    return name.includes(" ") && names.has(name);
+  };
+}
+
 // Chefs d'équipes bénévoles venus de l'organisation, par rôle bénévole.
 function listOrganisationVolunteerLeads(teams = []) {
   const byRole = {};
@@ -363,6 +383,7 @@ function parsePastedMembers(text = "", existingMembers = []) {
 
 export {
   DEFAULT_TEAM_BADGE_CATEGORY,
+  buildOrganisationBadgeMatcher,
   NO_BADGE_CATEGORY,
   hasBadgeChangedSincePrint,
   listOrganisationBadgeHolders,

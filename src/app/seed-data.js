@@ -229,7 +229,9 @@ const JUDGE_ROSTER_DOC_PATH = ["appSettings", "judgeRoster"];
 const BUDGET_INVOICE_CONFIGURATION_DOC_PATH = ["appSettings", "budgetInvoiceConfiguration"];
 const VOLUNTEER_ALERT_LOG_DOC_PATH = ["appSettings", "volunteerAlertLog"];
 const CERTIFICATE_CONFIGURATION_DOC_PATH = ["appSettings", "certificateConfiguration"];
-const defaultTeamRoleOptions = ["Bénévole", "Chef d'équipe", "Remplaçant"];
+// Une équipe n'a que deux rôles : bénévole ou chef d'équipe (plus de sous-rôles
+// ni de remplaçant, décision du 10/12/2026).
+const defaultTeamRoleOptions = ["Bénévole", "Chef d'équipe"];
 const PARTICIPATION_CERTIFICATE_SIGNATORY = "Responsable bénévoles";
 const PARTICIPATION_CERTIFICATE_SIGNATORY_TITLE = "Head of CMCM Luxembourg Indoor Meeting";
 

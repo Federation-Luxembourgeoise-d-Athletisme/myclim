@@ -438,3 +438,11 @@
 
 /* Plan de l'entrée : texte d'un repère sur deux lignes (Entrée dans le champ) */
 .cpe-field textarea.ep-label-input { min-height: 0; height: auto; resize: vertical; }
+
+/* Impression A4 portrait / paysage (tous les plans) */
+.plan-print { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.plan-print .cpe-seg { grid-column: auto; display: inline-flex; }
+.plan-print .cpe-seg button { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; font-size: 12px; }
+.plan-print .cpe-seg button:disabled { opacity: .5; cursor: default; }
+.plan-print__sheet { width: 8px; height: 11px; border: 1.5px solid currentColor; border-radius: 1px; }
+.plan-print__sheet.is-wide { width: 11px; height: 8px; }

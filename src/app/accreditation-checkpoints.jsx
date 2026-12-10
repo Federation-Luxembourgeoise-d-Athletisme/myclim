@@ -4,6 +4,8 @@ import { BADGE_CATEGORIES } from "./accreditation-config";
 import { attachPlanIcons, CTRL_BADGE_NAMES, normalizePlanElements, PLAN_PRINT_CSS, planBoxHtml, planColorOf, planDesc } from "./coque-plan/coque-plan-data";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { PlanCanvas } from "./coque-plan/coque-plan-view";
+import { openPrintHtml, printPageCss, readPrintOrientation } from "./coque-plan/plan-print";
+import { PlanPrintControl } from "./coque-plan/plan-print-control";
 import { usePlanAutosave } from "./coque-plan/plan-autosave";
 import { PlanAutosaveStatus } from "./coque-plan/plan-autosave-status";
 import "./accreditation-checkpoints.css";
@@ -104,7 +106,8 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
   }
 
   // Fiche imprimée pour le bénévole posté au contrôle : la règle, le plan, rien d'autre.
-  function printSheets(list) {
+  function printSheets(list, orientation = "portrait") {
+    const wide = orientation === "landscape";
     const shownElements = attachPlanIcons(elements, plan.icons);
     const sheets = list.map((ctrl) => {
       const nums = ctrl.zoneNums || [];
@@ -138,18 +141,16 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
         </div>
       </section>`;
     }).join("");
-    const win = window.open("", "_blank");
-    if (!win) return;
-    win.document.write(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${tr("Fiches contrôle", "Checkpoint sheets")}</title><style>
-      @page { size: A4; margin: 12mm; }
+    openPrintHtml(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${tr("Fiches contrôle", "Checkpoint sheets")}</title><style>
+      ${printPageCss(orientation, "12mm")}
       body { font-family: Barlow, Arial, sans-serif; color: #0b1b2b; margin: 0; }
       .sheet { page-break-after: always; }
       .sheet:last-child { page-break-after: auto; }
       header { display: flex; gap: 5mm; align-items: center; border-bottom: .5mm solid #0b1b2b; padding-bottom: 3mm; margin-bottom: 6mm; }
       .letter { width: 18mm; height: 18mm; border-radius: 3mm; background: #0b1b2b; color: #fff; display: grid; place-items: center; font: 800 30pt/1 "Barlow Condensed", Arial, sans-serif; }
       h1 { margin: 0; font-size: 18pt; } header p { margin: 1mm 0 0; color: #4a5d6c; font-size: 10pt; }
-      .cols { display: grid; grid-template-columns: 95mm 1fr; gap: 7mm; }
-      .plan { height: 135mm; }
+      .cols { display: grid; grid-template-columns: ${wide ? "120mm 1fr" : "95mm 1fr"}; gap: 7mm; }
+      .plan { height: ${wide ? "140mm" : "135mm"}; }
       .box { border-radius: 2.5mm; padding: 4mm 5mm; margin-bottom: 5mm; }
       .box.yes { background: #eaf6f0; border-left: 1.5mm solid #0f8a5f; }
       .box.no { background: #fbeced; border-left: 1.5mm solid #c8102e; }
@@ -162,7 +163,6 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
       .note { font-size: 9.5pt; color: #4a5d6c; }
       ${PLAN_PRINT_CSS}
     </style></head><body>${sheets}<script>window.onload = () => setTimeout(() => window.print(), 300);</${"script"}></body></html>`);
-    win.document.close();
   }
 
   return (
@@ -226,7 +226,7 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
           {!checkpoints.length ? <p className="ctl-empty">{tr("Aucun point de contrôle sur le plan.", "No checkpoint on the map yet.")}</p> : null}
           <div className="ctl-foot">
             {canEdit ? <button type="button" className="cpe-btn" onClick={addCheckpoint}>+ {tr("Point de contrôle", "Checkpoint")}</button> : null}
-            <button type="button" className="cpe-btn" onClick={() => printSheets(checkpoints)} disabled={!checkpoints.length}>{tr("Imprimer toutes les fiches", "Print all sheets")}</button>
+            <PlanPrintControl label={tr("Imprimer toutes les fiches", "Print all sheets")} disabled={!checkpoints.length} onPrint={(orientation) => printSheets(checkpoints, orientation)} />
             {unguarded.length ? (
               <span className="ctl-warn">{tr("Gardée par aucun contrôle :", "Guarded by no checkpoint:")} {unguarded.map((zone) => `${zone.order} ${zone.name}`).join(", ")}</span>
             ) : null}
@@ -243,7 +243,7 @@ export function AccreditationCheckpoints({ zones, currentUserLabel = "", canEdit
               <div className="ctl-detail__head">
                 <span className="ctl-letter ctl-letter--lg">{selected.label}</span>
                 <h3>{tr("Point de contrôle", "Checkpoint")} {selected.label}</h3>
-                <button type="button" className="cpe-btn" onClick={() => printSheets([selected])}>{tr("Fiche", "Sheet")}</button>
+                <button type="button" className="cpe-btn" onClick={() => printSheets([selected], readPrintOrientation())}>{tr("Fiche", "Sheet")}</button>
               </div>
               <div className="ctl-rule is-yes">
                 <h4>{tr("On laisse passer", "Let through")}</h4>

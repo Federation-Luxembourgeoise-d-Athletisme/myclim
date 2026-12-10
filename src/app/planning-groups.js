@@ -68,10 +68,8 @@ function buildGroupCatalogue(teams = [], orgTeams = []) {
         .map((team) => ({
           id: volunteerGroupId(team.id),
           name: cleanText(team.roleName),
-          subs: [...new Set((team.subRoles || []).map(cleanText).filter(Boolean))].map((subRole) => ({
-            id: volunteerGroupId(team.id, subRole),
-            name: subRole,
-          })),
+          // Plus de sous-rôles dans les équipes bénévoles : pas de sous-groupes.
+          subs: [],
         })),
     },
     {

@@ -37,6 +37,9 @@ import { usePlanAutosave } from "./plan-autosave";
 import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { ICON_FILE_TYPES, processIconFile } from "./coque-plan-icon-upload";
 import { PlanCanvas, PlanLegend } from "./coque-plan-view";
+import { coquePlanPrintHtml } from "./coque-plan-print";
+import { openPrintHtml } from "./plan-print";
+import { PlanPrintControl } from "./plan-print-control";
 import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
 
 // Libellés FR / EN de l'éditeur
@@ -308,6 +311,7 @@ export function CoquePlanEditor({ currentUserLabel = "", accreditationZones = []
           <input type="checkbox" checked={published} onChange={(event) => { setPublished(event.target.checked); setDirty(true); setMessage(""); }} />
           {tr("Publié sur le site", "Published on the site")}
         </label>
+        <PlanPrintControl onPrint={(orientation) => openPrintHtml(coquePlanPrintHtml(shownElements, { mapKey, lang, orientation }))} />
         <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}

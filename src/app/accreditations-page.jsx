@@ -53,6 +53,8 @@ import { AccreditationDesk } from "./accreditation-desk";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { getZonePlacement, syncPlanZones } from "./coque-plan/plan-zone-sync";
 import { useTr } from "./use-tr";
+import { useOrganisationTeams } from "./organisation-hooks";
+import { buildOrganisationBadgeMatcher, hasBadgeChangedSincePrint, listOrganisationBadgeHolders } from "./organisation-teams";
 
 const DEFAULT_LIST_PAGE_SIZE = 10;
 const AUTO_CANCEL_MESSAGE = "Cette accréditation a été annulée car le bénévole n'est plus affecté.";
@@ -220,8 +222,13 @@ function AccreditationsPage(props) {
   // Influencer vs Athletes Race : personnes confirmées (badge nominatif).
   const [celebrityRunners, setCelebrityRunners] = useState([]);
   // Badges cochés pour l'impression (plus de file : on coche, on imprime).
-  const [printSelection, setPrintSelection] = useState(() => new Set());
-  const [peopleType, setPeopleType] = useState("volunteers");
+  // ?type=organisation&badge=org:… (bouton « Imprimer ce badge » d'Équipes
+  // organisation) : ouvre l'onglet avec la personne déjà cochée.
+  const [printSelection, setPrintSelection] = useState(() => {
+    const badge = new URLSearchParams(location.search).get("badge");
+    return new Set(badge ? [badge] : []);
+  });
+  const [peopleType, setPeopleType] = useState(() => new URLSearchParams(location.search).get("type") || "volunteers");
   const [isJudgeFormOpen, setIsJudgeFormOpen] = useState(false);
   const [editingJudgeZonesId, setEditingJudgeZonesId] = useState("");
   const [selectedNonNominativeTemplateId, setSelectedNonNominativeTemplateId] = useState(
@@ -293,6 +300,16 @@ function AccreditationsPage(props) {
     () => splitOffMeetingDayBadges(buildAccreditationUsers(users, teamAssignments), roles),
     [buildAccreditationUsers, roles, teamAssignments, users],
   );
+  const { teams: organisationTeams } = useOrganisationTeams(true);
+  const isOrganisationBadgeHolder = useMemo(() => buildOrganisationBadgeMatcher(organisationTeams), [organisationTeams]);
+  // Badges de l'organisation (réglés dans Équipes organisation), un par personne.
+  const organisationHolders = useMemo(
+    () =>
+      listOrganisationBadgeHolders(organisationTeams, sortedZones.map((zone) => zone.id)).sort((left, right) =>
+        `${left.lastName} ${left.firstName}`.localeCompare(`${right.lastName} ${right.firstName}`, "fr"),
+      ),
+    [organisationTeams, sortedZones],
+  );
   const [selectedVolunteerId, setSelectedVolunteerId] = useState("");
 
   function volunteerHasPrintableAssignment(volunteer) {
@@ -340,6 +357,12 @@ function AccreditationsPage(props) {
 
   function shouldDisplayVolunteerAccreditation(volunteer) {
     const override = getVolunteerOverride(volunteer.id);
+    // Membre d'une équipe organisation avec badge : son badge vient d'Équipes
+    // organisation (Margot, 10/12/2026). On ne le garde ici que s'il reste un
+    // badge bénévole déjà imprimé à récupérer / détruire.
+    if (isOrganisationBadgeHolder(volunteer)) {
+      return !override.destroyedAt && volunteerHasPrintedBadgeEvidence(volunteer.id);
+    }
     // Une personne réaffectée réapparaît toujours, même si son ancien badge a été détruit,
     // mais seulement une fois son affectation confirmée (Margot, 12/11/2026 : un badge
     // pour un poste pas encore confirmé n'a pas de sens).
@@ -1723,8 +1746,15 @@ function AccreditationsPage(props) {
     (volunteer) =>
       volunteerHasPrintableAssignment(volunteer) &&
       getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length === 0 &&
+      !isOrganisationBadgeHolder(volunteer) &&
       !displayableVolunteers.includes(volunteer),
   ).length;
+  // Affectés dans une équipe bénévole mais badge venant d'Équipes organisation.
+  const organisationHiddenCount = new Set(
+    volunteers
+      .filter((volunteer) => volunteerHasPrintableAssignment(volunteer) && isOrganisationBadgeHolder(volunteer) && !displayableVolunteers.includes(volunteer))
+      .map((volunteer) => volunteer.uid || volunteer.id),
+  ).size;
   const peopleBucketCounts = printableVolunteers.reduce(
     (counts, volunteer) => {
       const { step } = getVolunteerStep(volunteer);
@@ -1898,6 +1928,72 @@ function AccreditationsPage(props) {
         printHistory: [{ id: `celebrity-race-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
       }),
       tr(`${list.length} badge(s) Influencer vs Athletes imprimé(s).`, `${list.length} Influencer vs Athletes badge(s) printed.`),
+    );
+    openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
+    openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
+  }
+
+  // Étape d'un badge organisation : celle enregistrée, plus « À traiter ·
+  // modifié » quand son libellé ou ses zones ont changé depuis l'impression.
+  function getOrganisationStep(holder) {
+    const override = getVolunteerOverride(holder.key);
+    const base = getBadgeStep(override);
+    if ((base.step === "done" || base.step === "given") && override.printedSnapshot && hasBadgeChangedSincePrint(holder, override.printedSnapshot)) {
+      return { step: "attn", reason: "modified" };
+    }
+    return base;
+  }
+
+  function getOrganisationZoneLabels(holder) {
+    return sortedZones.filter((zone) => holder.zoneIds.includes(zone.id)).map((zone) => formatZoneLabel(zone));
+  }
+
+  async function printOrganisationBadges(holders) {
+    const list = holders.filter((holder) => canPrintStep(getOrganisationStep(holder)));
+    if (!list.length) return;
+    const printedAt = new Date().toISOString();
+    const resourceCards = await buildResourceCardsForVisual("volunteer");
+    const badgeItems = list.map((holder) => ({
+      volunteerId: holder.key,
+      name: `${holder.firstName} ${holder.lastName}`.trim(),
+      firstName: holder.firstName,
+      lastName: holder.lastName,
+      category: holder.category,
+      role: holder.label,
+      roleNames: holder.teamNames,
+      zoneIds: holder.zoneIds,
+      zoneLabels: getOrganisationZoneLabels(holder),
+      resourceCards,
+    }));
+    const historyEntries = badgeItems.map((item, index) => ({
+      id: `${item.volunteerId}-${Date.now()}-${index}`,
+      volunteerId: item.volunteerId,
+      name: item.name,
+      roleLabel: item.role,
+      roleNames: item.roleNames,
+      zoneLabels: item.zoneLabels,
+      printedAt,
+      generatedBy: getCurrentOperatorLabel(),
+      reviewStatus: "",
+      reviewComment: "",
+    }));
+    const nextOverrides = { ...volunteerOverrides };
+    badgeItems.forEach((item) => {
+      nextOverrides[item.volunteerId] = {
+        ...getVolunteerOverride(item.volunteerId),
+        printStatus: "Imprimé",
+        lastPrintedAt: printedAt,
+        handedOverAt: null,
+        warningMessage: "",
+        printedSnapshot: { roleLabel: item.role, roleNames: item.roleNames, zoneIds: item.zoneIds },
+      };
+    });
+    await persistAccreditationConfiguration(
+      buildCurrentConfiguration({
+        volunteerOverrides: nextOverrides,
+        printHistory: [{ id: `organisation-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
+      }),
+      tr(`${list.length} badge(s) organisation imprimé(s).`, `${list.length} organisation badge(s) printed.`),
     );
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
     openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
@@ -2108,6 +2204,16 @@ function AccreditationsPage(props) {
       location: getBadgeStorageLocation(runner.key),
       setLocation: (location) => updateBadgeStorageLocation(runner.key, location),
       handOver: () => markBadgeHandedOver({ id: runner.key }),
+    })),
+    ...organisationHolders.map((holder) => ({
+      key: holder.key,
+      name: `${holder.firstName} ${holder.lastName}`.trim(),
+      role: holder.label,
+      kind: "Organisation",
+      step: getBadgeStep(getVolunteerOverride(holder.key)).step,
+      location: getBadgeStorageLocation(holder.key),
+      setLocation: (location) => updateBadgeStorageLocation(holder.key, location),
+      handOver: () => markBadgeHandedOver({ id: holder.key }),
     })),
     ...celebrityRunners.map((contact) => ({
       key: contact.key,
@@ -3102,7 +3208,8 @@ function AccreditationsPage(props) {
         <section className="admin-stack">
           <div className="acc-type-switch" role="tablist" aria-label={tr("Type d’accréditation", "Badge type")}>
             {[
-              { id: "volunteers", label: tr("Bénévoles & staff", "Volunteers & staff"), count: printableVolunteers.length },
+              { id: "volunteers", label: tr("Bénévoles", "Volunteers"), count: printableVolunteers.length },
+              { id: "organisation", label: "Organisation", count: organisationHolders.length },
               { id: "judges", label: tr("Juges", "Judges"), count: activeJudges.length },
               { id: "press", label: tr("Presse", "Press"), count: acceptedPressRegistrations.length },
               { id: "national", label: tr("Courses nationales", "National races"), count: nationalAthletes.length },
@@ -3295,6 +3402,94 @@ function AccreditationsPage(props) {
               businessRunners.filter((runner) => canPrintStep(getBadgeStep(getVolunteerOverride(runner.key)))),
               (runner) => runner.key,
               printBusinessRaceBadges,
+            )}
+          </Panel>
+          ) : null}
+
+          {peopleType === "organisation" ? (
+          <Panel
+            title="Organisation"
+            subtitle={tr(
+              "Membres des équipes organisation qui ont un badge (staff FLA, LUNEX, comité…). Couleur, libellé et zones se règlent dans Équipes & affectations › Équipes organisation. Une personne dans plusieurs équipes a un seul badge.",
+              "Members of organisation teams that have a badge (FLA staff, LUNEX, board…). Colour, label and zones are set in Teams & assignments › Organisation teams. Someone in several teams gets one badge.",
+            )}
+          >
+            <div className="table-wrap">
+              <table className="data-table data-table--admin acc-people-table">
+                <thead>
+                  <tr>
+                    <th className="acc-cb" aria-label={tr("Cocher", "Select")} />
+                    <th>{tr("Personne", "Person")}</th>
+                    <th>{tr("Libellé badge", "Badge label")}</th>
+                    <th>{tr("Équipes", "Teams")}</th>
+                    <th>Zones</th>
+                    <th>{tr("Étape", "Step")}</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {organisationHolders.map((holder) => {
+                    const stepInfo = getOrganisationStep(holder);
+                    const zoneLabels = getOrganisationZoneLabels(holder);
+                    const name = `${holder.firstName} ${holder.lastName}`.trim();
+                    return (
+                      <tr key={holder.key}>
+                        <td className="acc-cb">
+                          {canPrintStep(stepInfo) ? (
+                            <input
+                              aria-label={tr(`Cocher ${name}`, `Select ${name}`)}
+                              checked={printSelection.has(holder.key)}
+                              type="checkbox"
+                              onChange={(event) => togglePrintSelection(holder.key, event.target.checked)}
+                            />
+                          ) : null}
+                        </td>
+                        <td>
+                          <span className="acc-people-name">{name}</span>
+                        </td>
+                        <td>{holder.label}</td>
+                        <td>{holder.teamNames.join(", ")}</td>
+                        <td>
+                          {zoneLabels.length ? (
+                            <span className="acc-people-zones">{zoneLabels.join(", ")}</span>
+                          ) : (
+                            <span className="acc-people-muted">{tr("aucune zone", "no zone")}</span>
+                          )}
+                        </td>
+                        <td>
+                          {stepInfo.step ? (
+                            <span
+                              className={STEP_PILL_CLASS[stepInfo.step]}
+                              title={stepInfo.reason ? tr(REASON_LABELS[stepInfo.reason].fr, REASON_LABELS[stepInfo.reason].en) : undefined}
+                            >
+                              {tr(STEP_LABELS[stepInfo.step].fr, STEP_LABELS[stepInfo.step].en)}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="acc-people-actions">
+                          {stepInfo.step === "done" ? (
+                            <button className="button button--secondary button--small" type="button" onClick={() => markBadgeHandedOver({ id: holder.key })}>
+                              {tr("Remis", "Handed over")}
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!organisationHolders.length ? (
+                    <tr>
+                      <td colSpan="7" className="acc-people-empty">
+                        {tr("Aucun membre d'équipe organisation avec badge.", "No organisation team member with a badge.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            {renderPrintBar(
+              organisationHolders.filter((holder) => canPrintStep(getOrganisationStep(holder))),
+              (holder) => holder.key,
+              printOrganisationBadges,
             )}
           </Panel>
           ) : null}
@@ -3520,6 +3715,19 @@ function AccreditationsPage(props) {
                   : tr(
                       `${unconfirmedVolunteersCount} bénévole affecté mais pas encore confirmé : badge masqué jusqu'à la confirmation du poste.`,
                       `${unconfirmedVolunteersCount} volunteer assigned but not confirmed yet: badge hidden until the position is confirmed.`,
+                    )}
+              </p>
+            ) : null}
+            {organisationHiddenCount ? (
+              <p className="panel-note acc-unconfirmed-note">
+                {organisationHiddenCount > 1
+                  ? tr(
+                      `${organisationHiddenCount} personnes de l'organisation aussi dans une équipe bénévole : leur badge s'imprime dans l'onglet Organisation.`,
+                      `${organisationHiddenCount} organisation members also in a volunteer team: their badge is printed from the Organisation tab.`,
+                    )
+                  : tr(
+                      "1 personne de l'organisation aussi dans une équipe bénévole : son badge s'imprime dans l'onglet Organisation.",
+                      "1 organisation member also in a volunteer team: their badge is printed from the Organisation tab.",
                     )}
               </p>
             ) : null}
