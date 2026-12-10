@@ -478,7 +478,7 @@ function Timeline({ tasks, day, programme, orgTeams, tr, onOpen }) {
         {conflictCount ? <span className="cfp-clash">⚠ {tr(`${conflictCount} personne(s) sur deux tâches à la fois`, `${conflictCount} person(s) on two tasks at once`)}</span> : null}
       </p>
       <div className="table-wrap cfp-tlwrap">
-        <table className="cfp-tl">
+        <table className="cfp-tl" style={{ width: 52 + timeline.people.length * 120 }}>
           <thead>
             <tr>
               <th />

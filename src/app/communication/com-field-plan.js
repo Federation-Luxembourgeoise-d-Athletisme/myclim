@@ -411,7 +411,7 @@ export function groupForPlanning(tasks = [], day, step = 15) {
   return [...blocks.values()].map((block) => {
     const people = [...new Set(block.tasks.flatMap((task) => task.people))];
     const roots = [...new Set(block.tasks.map((task) => task.title.split(/\s*:\s*/)[0]))];
-    const title = block.tasks.length === 1 ? block.tasks[0].title : roots.length === 1 ? roots[0] : block.tasks.map((task) => task.title.split(/\s*:\s*/)[0]).slice(0, 2).join(" / ");
+    const title = block.tasks.length === 1 ? block.tasks[0].title : roots.length === 1 ? roots[0] : `${roots[0]} +${roots.length - 1}`;
     return {
       ...block,
       title: block.tasks.length > 1 ? `${title} · ${block.tasks.length} tâches` : title,
