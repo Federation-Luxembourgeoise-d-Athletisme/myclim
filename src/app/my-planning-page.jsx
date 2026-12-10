@@ -8,6 +8,8 @@ import { assignmentIncludes, orgGroupId } from "./planning-groups";
 import { useMyOrganisationTeams } from "./organisation-hooks";
 import { useLanguage } from "./language-context";
 import { useTr } from "./use-tr";
+import { useFieldTasks } from "./communication/com-data.js";
+import { FIELD_ACTIVITY_COLORS, compareFieldTasks, taskEndMinutes, toTime } from "./communication/com-field-plan.js";
 
 const DAY_LABEL_EN = {
   "mon-before": "Monday",
@@ -44,13 +46,30 @@ export function MyPlanningPage() {
   const allDays = useAllDayProgrammes(year);
   const categories = usePlanningCategories(year);
   const [teamFilter, setTeamFilter] = useState("");
+  // Tâches du plan des 3 jours de l'équipe com où figure cette personne.
+  const { tasks: comTasks } = useFieldTasks({ year, email: currentUser?.email, mine: true });
 
   const shownTeams = useMemo(() => myTeams.filter((team) => !teamFilter || team.id === teamFilter), [myTeams, teamFilter]);
   const days = useMemo(
     () =>
       PLANNING_DAYS.map((day) => {
         const entry = allDays[day.key];
-        if (!entry?.exists || !entry.programme) return null;
+        const com = comTasks
+          .filter((task) => task.kind === "task" && task.day === day.key)
+          .sort(compareFieldTasks)
+          .map((task) => ({
+            id: `com-${task.id}`,
+            com: true,
+            title: task.title,
+            allDay: !task.start,
+            start: task.start,
+            end: task.start ? toTime(taskEndMinutes(task)) : "",
+            activity: task.activity,
+            place: task.place,
+            people: task.people.join(", "),
+            note: [task.format, task.equipment, task.publishAt && `↗ ${task.publishAt}`].filter(Boolean).join(" · "),
+          }));
+        if (!entry?.exists || !entry.programme) return com.length ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline: com } : null;
         // Activités assignées à ses équipes (directement ou par leur colonne) ;
         // un jour n'apparaît que si une de ses équipes y a quelque chose à elle.
         const timeline = getTimelineForGroups(entry.programme, shownTeams.map((team) => orgGroupId(team.id))).map((activity) => ({
@@ -59,9 +78,12 @@ export function MyPlanningPage() {
             .filter((team) => assignmentIncludes(getActivityGroups(activity, entry.programme.columns), orgGroupId(team.id)))
             .map((team) => team.name),
         }));
-        return timeline.some((activity) => !activity.general) ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline } : null;
+        const merged = com.length && !teamFilter
+          ? [...timeline, ...com].sort((a, b) => Number(!a.allDay) - Number(!b.allDay) || String(a.start).localeCompare(String(b.start)))
+          : timeline;
+        return merged.some((activity) => !activity.general) ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline: merged } : null;
       }).filter(Boolean),
-    [allDays, shownTeams, edition],
+    [allDays, shownTeams, edition, comTasks, teamFilter],
   );
 
   if (teamsLoading || yearLoading) return <p className="mdp-status">{tr("Chargement de votre planning…", "Loading your schedule…")}</p>;
@@ -122,7 +144,9 @@ export function MyPlanningPage() {
           <h3>{formatDay(day, date, language)}</h3>
           <div className="mdp-timeline">
             {timeline.map((activity) => {
-              const category = getCategory(activity.category, categories);
+              const category = activity.com
+                ? { background: "#e3f1f7", border: FIELD_ACTIVITY_COLORS[activity.activity] || "#0b7fb3" }
+                : getCategory(activity.category, categories);
               return (
                 <div key={activity.id} className="mdp-timeline__row">
                   <span className="mdp-timeline__time">{activity.allDay ? tr("Journée", "All day") : `${activity.start} – ${activity.end}`}</span>
@@ -133,6 +157,7 @@ export function MyPlanningPage() {
                     <strong>
                       {activity.title}
                       {activity.general ? <span className="mdp-muted">{tr(" · tout le monde", " · everyone")}</span> : null}
+                      {activity.com ? <span className="mdp-muted">{tr(" · Communication", " · Communication")}</span> : null}
                       {!activity.general && myTeams.length > 1 && !teamFilter ? (
                         <span className="mdp-muted"> · {activity.teams.join(", ")}</span>
                       ) : null}
