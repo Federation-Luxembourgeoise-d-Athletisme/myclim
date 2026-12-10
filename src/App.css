@@ -12799,3 +12799,24 @@ body.mdp-body--full { overflow: hidden; }
 @media (max-width: 640px) {
   .mdp-panel .mdp-panel__actions { position: sticky; bottom: calc(-14px - env(safe-area-inset-bottom)); z-index: 1; margin: 8px -14px 0; padding: 8px 14px calc(8px + env(safe-area-inset-bottom)); background: #fff; border-top: 1px solid #eef2f6; }
 }
+/* Mon planning : jour affiché, « Maintenant / Ensuite » le jour J (10/12/2026) */
+.myp-daychips { position: sticky; top: 0; z-index: 3; display: flex; overflow-x: auto; width: fit-content; max-width: 100%; }
+.myp-daychips button { white-space: nowrap; text-transform: capitalize; }
+.myp-now { display: grid; gap: 6px; padding: 10px 12px; background: #13213a; color: #fff; border-radius: 10px; }
+.myp-now p { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; margin: 0; }
+.myp-now strong { font-size: 15px; }
+.myp-now small { color: #c9d4e3; font-size: 12px; }
+.myp-now__tag { padding: 1px 7px; border-radius: 9px; background: #e5383b; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; }
+.myp-now__tag--next { background: #3c5a80; }
+.myp-row--past { opacity: 0.45; }
+.myp-row--now .mdp-timeline__time { color: #e5383b; }
+.myp-row--now .mdp-timeline__body { box-shadow: inset 0 0 0 2px #e5383b; }
+.mdp-timeline__time small { font-weight: 500; color: #8391a3; }
+@media (max-width: 640px) {
+  .myp-day { padding: 8px 10px; }
+  .mdp-timeline__row { grid-template-columns: 50px minmax(0, 1fr); }
+  .mdp-timeline__time { display: grid; align-content: start; font-size: 12.5px; padding-right: 6px; }
+  .mdp-timeline__time small { display: block; font-size: 11px; }
+  .mdp-timeline__body { padding: 6px 8px; }
+  .mdp-timeline__body strong { font-size: 14px; line-height: 1.3; }
+}

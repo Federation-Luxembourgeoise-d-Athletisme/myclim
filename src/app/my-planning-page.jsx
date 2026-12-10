@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/auth-context";
 import { useSiteEditionYear } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
@@ -28,6 +28,25 @@ const DAY_LABEL_EN = {
 // le Général ces jours-là. Lecture seule ; le Planning complet reste dans
 // Équipes & affectations.
 
+function sameDay(a, b) {
+  return Boolean(a && b) && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+function minutesOf(time) {
+  const match = String(time || "").match(/^(\d{1,2}):(\d{2})/);
+  return match ? Number(match[1]) * 60 + Number(match[2]) : null;
+}
+
+// Heure courante, rafraîchie chaque minute (repère « Maintenant » le jour J).
+function useNow() {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 60000);
+    return () => window.clearInterval(timer);
+  }, []);
+  return now;
+}
+
 function formatDay(day, date, language) {
   const label = language === "fr" ? (day.key === "sunday" ? "Dimanche · meeting" : day.label) : DAY_LABEL_EN[day.key] || day.label;
   const locale = language === "fr" ? "fr-FR" : "en-GB";
@@ -35,7 +54,7 @@ function formatDay(day, date, language) {
 }
 
 export function MyPlanningPage() {
-  const { currentUser } = useAuth();
+  const { currentUser, userProfile } = useAuth();
   const tr = useTr();
   const { language } = useLanguage();
   const { teams: myTeams, loading: teamsLoading } = useMyOrganisationTeams(currentUser?.email);
@@ -46,6 +65,9 @@ export function MyPlanningPage() {
   const allDays = useAllDayProgrammes(year);
   const categories = usePlanningCategories(year);
   const [teamFilter, setTeamFilter] = useState("");
+  const [dayChoice, setDayChoice] = useState(null);
+  const now = useNow();
+  const myName = `${userProfile?.firstName || ""} ${userProfile?.lastName || ""}`.trim().toLowerCase();
   // Tâches du plan des 3 jours de l'équipe com où figure cette personne.
   const { tasks: comTasks } = useFieldTasks({ year, email: currentUser?.email, mine: true });
 
@@ -66,7 +88,12 @@ export function MyPlanningPage() {
             end: task.start ? toTime(taskEndMinutes(task)) : "",
             activity: task.activity,
             place: task.place,
-            people: task.people.join(", "),
+            // Les autres personnes de la tâche (son propre nom ne sert à rien).
+            people: (() => {
+              const others = task.people.filter((name) => name.toLowerCase() !== myName);
+              if (others.length === task.people.length) return task.people.join(", ");
+              return others.length ? tr(`avec ${others.join(", ")}`, `with ${others.join(", ")}`) : "";
+            })(),
             note: [task.format, task.equipment, task.publishAt && `↗ ${task.publishAt}`].filter(Boolean).join(" · "),
           }));
         if (!entry?.exists || !entry.programme) return com.length ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline: com } : null;
@@ -83,8 +110,17 @@ export function MyPlanningPage() {
           : timeline;
         return merged.some((activity) => !activity.general) ? { day, date: getPlanningDayDate(edition?.date, day.key), timeline: merged } : null;
       }).filter(Boolean),
-    [allDays, shownTeams, edition, comTasks, teamFilter],
+    [allDays, shownTeams, edition, comTasks, teamFilter, myName, tr],
   );
+
+  const todayKey = days.find((item) => sameDay(item.date, now))?.day.key || "";
+  const shownDay = dayChoice ?? todayKey;
+  const visibleDays = shownDay ? days.filter((item) => item.day.key === shownDay) : days;
+  const nowMinutes = now.getHours() * 60 + now.getMinutes();
+  // Le jour J : ce qui se passe maintenant et la suite.
+  const todayTimeline = days.find((item) => item.day.key === todayKey)?.timeline || [];
+  const current = todayTimeline.filter((activity) => !activity.allDay && minutesOf(activity.start) <= nowMinutes && minutesOf(activity.end) > nowMinutes);
+  const next = todayTimeline.find((activity) => !activity.allDay && minutesOf(activity.start) > nowMinutes);
 
   if (teamsLoading || yearLoading) return <p className="mdp-status">{tr("Chargement de votre planning…", "Loading your schedule…")}</p>;
 
@@ -139,7 +175,49 @@ export function MyPlanningPage() {
         </p>
       ) : null}
 
-      {days.map(({ day, date, timeline }) => (
+      {days.length > 1 ? (
+        <div className="mdp-seg myp-daychips" aria-label={tr("Jour affiché", "Day shown")}>
+          <button className={!shownDay ? "is-on" : ""} type="button" onClick={() => setDayChoice("")}>
+            {tr("Tous", "All")}
+          </button>
+          {days.map(({ day, date }) => (
+            <button key={day.key} className={shownDay === day.key ? "is-on" : ""} type="button" onClick={() => setDayChoice(day.key)}>
+              {day.key === todayKey
+                ? tr("Aujourd'hui", "Today")
+                : date
+                  ? date.toLocaleDateString(language === "fr" ? "fr-FR" : "en-GB", { weekday: "short", day: "numeric" })
+                  : day.label}
+            </button>
+          ))}
+        </div>
+      ) : null}
+
+      {todayKey && (shownDay === todayKey || !shownDay) && (current.length || next) ? (
+        <div className="myp-now">
+          {current.map((activity) => (
+            <p key={activity.id}>
+              <span className="myp-now__tag">{tr("Maintenant", "Now")}</span>
+              <strong>{activity.title}</strong>
+              <small>
+                {tr("jusqu'à", "until")} {activity.end}
+                {activity.place ? ` · ${activity.place}` : ""}
+              </small>
+            </p>
+          ))}
+          {next ? (
+            <p>
+              <span className="myp-now__tag myp-now__tag--next">{tr("Ensuite", "Next")}</span>
+              <strong>{next.title}</strong>
+              <small>
+                {next.start}
+                {next.place ? ` · ${next.place}` : ""}
+              </small>
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+
+      {visibleDays.map(({ day, date, timeline }) => (
         <div key={day.key} className={`myp-day${day.key === "sunday" ? " myp-day--meeting" : ""}`}>
           <h3>{formatDay(day, date, language)}</h3>
           <div className="mdp-timeline">
@@ -148,8 +226,22 @@ export function MyPlanningPage() {
                 ? { background: "#e3f1f7", border: FIELD_ACTIVITY_COLORS[activity.activity] || "#0b7fb3" }
                 : getCategory(activity.category, categories);
               return (
-                <div key={activity.id} className="mdp-timeline__row">
-                  <span className="mdp-timeline__time">{activity.allDay ? tr("Journée", "All day") : `${activity.start} – ${activity.end}`}</span>
+                <div
+                  key={activity.id}
+                  className={`mdp-timeline__row${
+                    day.key === todayKey && !activity.allDay && minutesOf(activity.end) <= nowMinutes ? " myp-row--past" : ""
+                  }${current.includes(activity) ? " myp-row--now" : ""}`}
+                >
+                  <span className="mdp-timeline__time">
+                    {activity.allDay ? (
+                      tr("Journée", "All day")
+                    ) : (
+                      <>
+                        {activity.start}
+                        <small> – {activity.end}</small>
+                      </>
+                    )}
+                  </span>
                   <div
                     className={`mdp-timeline__body${activity.general ? " mdp-timeline__body--general" : ""}`}
                     style={{ background: category.background, borderLeftColor: category.border }}
