@@ -10,6 +10,7 @@ import { useSiteEditionYear } from "../edition";
 import { getActiveRoles } from "../navigation";
 import { useOrganisationTeams } from "../organisation-hooks";
 import { useAllDayProgrammes } from "../meeting-day-programme-hooks";
+import { useIsNarrow } from "../use-is-narrow";
 import { getActivityGroups } from "../meeting-day-programme";
 import { assignmentIncludesAny, orgGroupId } from "../planning-groups";
 import rawPlan from "../../data/communicationPlan2027.json";
@@ -98,6 +99,7 @@ export function ComFieldPlanPage() {
   const [search, setSearch] = useState("");
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
+  const narrow = useIsNarrow();
 
   const tasks = useMemo(() => all.filter((task) => task.kind === "task"), [all]);
   const ideas = useMemo(() => all.filter((task) => task.kind === "idea"), [all]);
@@ -105,6 +107,11 @@ export function ComFieldPlanPage() {
   const directory = useMemo(() => buildEmailDirectory(orgTeams), [orgTeams]);
   const allPeople = useMemo(() => [...new Set(tasks.flatMap((task) => task.people))].sort((a, b) => a.localeCompare(b)), [tasks]);
   const preview = useMemo(() => importFieldPlan(rawPlan, { editionYear: year }), [year]);
+  // « Mes tâches » : le nom du compte connecté, s'il figure dans le plan.
+  const myName = useMemo(() => {
+    const full = plainName(`${userProfile?.firstName || ""} ${userProfile?.lastName || ""}`);
+    return full ? allPeople.find((name) => plainName(name) === full) || "" : "";
+  }, [userProfile, allPeople]);
   const dayLabel = (key) => pick(FIELD_DAYS.find((item) => item.key === key)?.label, lang) || "—";
 
   // Lien depuis le grand planning : ?task=<id> ouvre la fiche.
@@ -277,6 +284,11 @@ export function ComFieldPlanPage() {
         </div>
         {view === "list" ? (
           <>
+            {myName ? (
+              <button className={`cfp-mine${person === myName ? " is-on" : ""}`} type="button" onClick={() => setPerson(person === myName ? "" : myName)}>
+                {tr("Mes tâches", "My tasks")}
+              </button>
+            ) : null}
             <select className="com-input cfp-filter" value={person} onChange={(event) => setPerson(event.target.value)}>
               <option value="">{tr("Personne", "Person")}</option>
               {allPeople.map((name) => (
@@ -307,6 +319,7 @@ export function ComFieldPlanPage() {
 
       {view === "list" ? (
         <TaskList
+          narrow={narrow}
           conflicts={conflicts}
           dayLabel={dayLabel}
           lang={lang}
@@ -382,10 +395,78 @@ function People({ people }) {
   );
 }
 
-function TaskList({ tasks, conflicts, dayLabel, lang, tr, onOpen, onStatus }) {
+function StatusSelect({ task, lang, tr, onStatus }) {
+  return (
+    <select
+      aria-label={tr("Statut", "Status")}
+      className={`cfp-status cfp-status--${task.status}`}
+      value={task.status}
+      onChange={(event) => onStatus(task, event.target.value)}
+    >
+      {FIELD_STATUSES.map((value) => (
+        <option key={value} value={value}>
+          {pick(FIELD_STATUS_LABELS[value], lang)}
+        </option>
+      ))}
+    </select>
+  );
+}
+
+function TaskList({ tasks, conflicts, dayLabel, lang, tr, narrow, onOpen, onStatus }) {
   const days = FIELD_DAYS.map((item) => ({ key: item.key, tasks: tasks.filter((task) => task.day === item.key) })).filter((group) => group.tasks.length);
   const loose = tasks.filter((task) => !task.day);
   if (!tasks.length) return <p className="com-muted">{tr("Aucune tâche avec ces filtres.", "No task matches these filters.")}</p>;
+  // Téléphone : une carte par tâche (heure à gauche, tout le reste lisible sans défiler de côté).
+  if (narrow) {
+    return (
+      <div className="cfp-cards">
+        {[...days, ...(loose.length ? [{ key: "", tasks: loose }] : [])].map((group) => (
+          <section key={group.key || "none"}>
+            <h3 className="cfp-cards__day">
+              {group.key ? dayLabel(group.key) : tr("Sans jour", "No day")}
+              <small>{group.tasks.length}</small>
+            </h3>
+            {group.tasks.map((task) => {
+              const clash = conflicts.get(task.id) || [];
+              return (
+                <article
+                  key={task.id}
+                  className={`cfp-card${task.status === "published" ? " is-done" : ""}`}
+                  style={{ "--cfp-c": FIELD_ACTIVITY_COLORS[task.activity] || "#888" }}
+                  onClick={() => onOpen(task)}
+                >
+                  <div className="cfp-card__time">
+                    <strong>{task.start || "—"}</strong>
+                    {task.end ? <span>{task.end}</span> : null}
+                    {task.publishAt ? <small>↗ {task.publishAt}</small> : null}
+                  </div>
+                  <div className="cfp-card__body">
+                    <div className="cfp-card__title">
+                      {task.title}
+                      {task.format ? <span className="cfp-format">{task.format}</span> : null}
+                    </div>
+                    <div className="cfp-card__meta">
+                      <ActivityTag activity={task.activity} />
+                      <People people={task.people} />
+                    </div>
+                    {task.place || task.equipment ? (
+                      <div className="cfp-small">{[task.place && `📍 ${task.place}`, task.equipment && `🎥 ${task.equipment}`].filter(Boolean).join("  ·  ")}</div>
+                    ) : null}
+                    {clash.length ? (
+                      <div className="cfp-clash">⚠ {clash.map((item) => `${item.people.map((name) => name.split(" ")[0]).join(", ")} : ${item.other.title}`).join(" · ")}</div>
+                    ) : null}
+                    <div onClick={(event) => event.stopPropagation()}>
+                      <StatusSelect lang={lang} task={task} tr={tr} onStatus={onStatus} />
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </section>
+        ))}
+      </div>
+    );
+  }
   return (
     <div className="table-wrap">
       <table className="data-table data-table--sheet cfp-table">
@@ -437,18 +518,7 @@ function TaskList({ tasks, conflicts, dayLabel, lang, tr, onOpen, onStatus }) {
                   <td className="cfp-small">{task.place || "—"}</td>
                   <td className="cfp-small">{task.equipment || "—"}</td>
                   <td onClick={(event) => event.stopPropagation()}>
-                    <select
-                      aria-label={tr("Statut", "Status")}
-                      className={`cfp-status cfp-status--${task.status}`}
-                      value={task.status}
-                      onChange={(event) => onStatus(task, event.target.value)}
-                    >
-                      {FIELD_STATUSES.map((value) => (
-                        <option key={value} value={value}>
-                          {pick(FIELD_STATUS_LABELS[value], lang)}
-                        </option>
-                      ))}
-                    </select>
+                    <StatusSelect lang={lang} task={task} tr={tr} onStatus={onStatus} />
                   </td>
                 </tr>
               );

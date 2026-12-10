@@ -1533,3 +1533,28 @@
 .cfp-two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 16px; align-items: start; }
 .cfp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
 @media (max-width: 900px) { .cfp-two { grid-template-columns: 1fr; } }
+.cfp-mine { border: 1px solid var(--com-line); border-radius: 8px; background: #fff; padding: 5px 10px; font: inherit; font-size: 0.82rem; font-weight: 600; cursor: pointer; }
+.cfp-mine.is-on { background: var(--com-ink); color: #fff; border-color: var(--com-ink); }
+.cfp-cards { display: grid; gap: 14px; }
+.cfp-cards section { display: grid; gap: 6px; }
+.cfp-cards__day { position: sticky; top: 0; z-index: 2; margin: 0; padding: 6px 2px; background: var(--com-bg, #f7f5f0); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.05em; }
+.cfp-cards__day small { margin-left: 6px; color: #6b7f87; font-weight: 500; }
+.cfp-card { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 9px 10px; background: #fff; border: 1px solid var(--com-line); border-left: 4px solid var(--cfp-c); border-radius: 8px; cursor: pointer; }
+.cfp-card.is-done { opacity: 0.6; }
+.cfp-card__time { display: grid; align-content: start; gap: 1px; font-variant-numeric: tabular-nums; }
+.cfp-card__time strong { font-size: 0.9rem; }
+.cfp-card__time span { font-size: 0.78rem; color: #6b7f87; }
+.cfp-card__time small { font-size: 0.72rem; color: #1d8a52; }
+.cfp-card__body { display: grid; gap: 5px; min-width: 0; }
+.cfp-card__title { font-weight: 600; font-size: 0.92rem; line-height: 1.3; }
+.cfp-card__meta { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
+.cfp-card .cfp-clash { margin-left: 0; white-space: normal; }
+.cfp-card .cfp-status { justify-self: start; padding: 5px 8px; font-size: 0.82rem; }
+@media (max-width: 640px) {
+  .cfp .com-page-header .com-muted { display: none; }
+  .cfp-toolbar { gap: 6px; }
+  .com-module .cfp-toolbar .cfp-search { flex: 1 1 140px; min-width: 0; }
+  .cfp-tlwrap { max-height: 75vh; }
+}
+.com-module .cfp-card .cfp-status { width: auto; }
+@media (max-width: 640px) { .cfp-form > .com-row:last-child { position: sticky; bottom: -16px; z-index: 1; margin: 0 -16px -16px; padding: 10px 16px; background: #fff; border-top: 1px solid var(--com-line); } }
