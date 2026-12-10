@@ -20,6 +20,7 @@ import {
   planLabel,
   planPictoBg,
   planShowsText,
+  planIconCapable,
   planScalable,
   areaEdgeAxis,
   planRotates,
@@ -718,7 +719,7 @@ function ElementDetail({ el, icons, onPatch, onToggleMap, onAddIcon, onPatchIcon
           ) : null}
         </>
       ) : null}
-      {el.kind === "mark" ? (
+      {planIconCapable(el) ? (
         <IconPicker el={el} icons={icons} onPatch={onPatch} onAddIcon={onAddIcon} onPatchIcon={onPatchIcon} onDeleteIcon={onDeleteIcon} />
       ) : null}
       {planShowsText(el) || (el.kind === "area" && !el.shape) ? <RotationField value={el.rot || 0} onChange={(rot) => onPatch({ rot })} /> : null}

@@ -32,8 +32,8 @@ export function PlanMarker({ el, color = planColorOf(el), lang = "fr", iconOnly 
       </span>
     );
   }
-  if (el.kind === "area" && el.shape) return <span className="cp-area-label" style={{ color }}>{label}</span>;
-  if (el.kind === "area") {
+  if (el.kind === "area" && el.shape && !planHasIcon(el)) return <span className="cp-area-label" style={{ color }}>{label}</span>;
+  if (el.kind === "area" && !el.shape) {
     return <span className="cp-area" style={{ background: `${color}1f`, borderColor: color, color }}>{label}</span>;
   }
   // Icône + texte : dans la légende, l'icône seule suffit (le texte est à côté)
@@ -109,7 +109,7 @@ export function PlanLegend({ elements, mapKey, compact = false, lang = "fr" }) {
           <span className="cp-legend__key">
             {el.kind === "line" ? (
               <span className="cp-legend__line" style={{ "--line": el.color }} data-style={el.style} />
-            ) : el.kind === "area" && el.shape ? (
+            ) : el.kind === "area" && el.shape && !planHasIcon(el) ? (
               <span className="cp-legend__swatch" style={{ background: el.bg === "piste" ? "#2f78c4" : `${el.color}55` }} />
             ) : (
               <PlanMarker el={el} lang={lang} iconOnly />
