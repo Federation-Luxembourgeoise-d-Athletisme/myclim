@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { BADGE_CATEGORIES } from "./accreditation-config";
 import { NO_BADGE, NO_BADGE_CATEGORY, categoryOf, toggle, zoneNumber } from "./organisation-badges";
 import { useTr } from "./use-tr";
@@ -130,6 +131,13 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
       <div className="orgb-panel__head">
         <h4>{name}</h4>
         {status ? <span className={status.className}>{status.label}</span> : null}
+        <Link
+          className="ath-btn ath-btn--primary"
+          title={tr("Ouvre Accréditations › Organisation avec ce badge coché", "Opens Accreditations › Organisation with this badge ticked")}
+          to={`/app/accreditations?type=organisation&badge=${encodeURIComponent(holder.key)}`}
+        >
+          {tr("Imprimer ce badge", "Print this badge")}
+        </Link>
         <span className="orgb-muted">
           {holder.teamNames.length > 1 ? tr(`Un seul badge pour ses équipes : ${holder.teamNames.join(", ")}`, `One badge for all their teams: ${holder.teamNames.join(", ")}`) : ""}
         </span>
