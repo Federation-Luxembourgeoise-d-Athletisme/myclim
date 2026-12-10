@@ -222,7 +222,9 @@ function getInvitationCurrentEditionValue(invitation, activeEditionId) {
       ? invitation.invitedByEdition
       : {};
 
-  const directValue = invitedByEdition?.[activeEditionId];
+  // Invitations créées avant le 10/12/2026 : le choix était enregistré sous une clé « invitedByEdition.2027 »
+  // écrite telle quelle (pas imbriquée), d'où un « non » affiché dans la liste.
+  const directValue = invitedByEdition?.[activeEditionId] ?? invitation?.[`invitedByEdition.${activeEditionId}`];
   if (String(directValue || "").trim()) {
     return String(directValue).trim().toLowerCase() === "non" ? "non" : "oui";
   }
@@ -618,7 +620,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       invitationMailLanguage: invitationForm.invitationMailLanguage || "fr",
       mailGreetingLabel: invitationForm.mailGreetingLabel,
       notes: invitationForm.notes,
-      [`invitedByEdition.${activeEditionId}`]: invitationForm.invitedThisEdition,
+      // addDoc ne comprend pas « a.b » comme un chemin (seul updateDoc le fait) : objet imbriqué
+      invitedByEdition: { [activeEditionId]: invitationForm.invitedThisEdition },
       updatedAt: serverTimestamp(),
     };
 
