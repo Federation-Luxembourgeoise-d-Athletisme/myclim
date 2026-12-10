@@ -1,5 +1,6 @@
-// Impression A4 (portrait) du plan de l'entrée : le plan en grand, la légende, le matériel à prévoir.
+// Impression A4 (portrait ou paysage) du plan de l'entrée : le plan en grand, la légende, le matériel à prévoir.
 import { PLAN_ICONS, planIconSvg } from "./coque-plan-data";
+import { openPrintHtml, printPageCss } from "./plan-print";
 import { entranceLegend, entranceSvg, entranceTotals, entranceTotalsText, UNITS_PER_M } from "./entrance-plan-data";
 
 const esc = (value) =>
@@ -17,19 +18,18 @@ function legendKey(item) {
   return `<span class="k k-dot" style="background:${item.color}"></span>`;
 }
 
-export function printEntrancePlan(items, { lang = "fr" } = {}) {
+export function printEntrancePlan(items, { lang = "fr", orientation = "portrait" } = {}) {
+  const wide = orientation === "landscape";
   const en = lang === "en";
   const t = (fr, enText) => (en ? enText : fr);
   const legend = entranceLegend(items, lang)
     .map(({ key, item, label, desc }) => `<div class="row" data-key="${esc(key)}">${legendKey(item)}<p><b>${esc(label)}</b>${label && desc ? " — " : ""}${esc(desc)}</p></div>`)
     .join("");
   const totals = entranceTotalsText(entranceTotals(items), lang);
-  const win = window.open("", "_blank");
-  if (!win) return;
-  win.document.write(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${t("Plan de l'entrée · Coque", "Entrance plan · Coque")}</title>
+  openPrintHtml(`<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${t("Plan de l'entrée · Coque", "Entrance plan · Coque")}</title>
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@500;700;800&family=Barlow+Condensed:wght@800&display=swap" />
     <style>
-      @page { size: A4 portrait; margin: 10mm; }
+      ${printPageCss(orientation, "10mm")}
       * { box-sizing: border-box; }
       body { margin: 0; font-family: Barlow, Arial, sans-serif; color: #0b1b2b; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       header { display: flex; justify-content: space-between; align-items: flex-end; border-bottom: .5mm solid #0b1b2b; padding-bottom: 2mm; margin-bottom: 3mm; }
@@ -37,7 +37,8 @@ export function printEntrancePlan(items, { lang = "fr" } = {}) {
       header p { margin: 1mm 0 0; font-size: 9pt; color: #4a5d6c; }
       header .tag { font: 800 9pt/1 "Barlow Condensed", Arial, sans-serif; letter-spacing: .12em; color: #c8102e; text-transform: uppercase; }
       .plan { border: .3mm solid #c9d3db; border-radius: 1.5mm; overflow: hidden; }
-      .plan svg { display: block; width: 100%; height: auto; max-height: 190mm; }
+      .plan svg { display: block; width: 100%; height: auto; max-height: ${wide ? "160mm" : "190mm"}; }
+      ${wide ? ".sheet { display: grid; grid-template-columns: 1fr 72mm; gap: 5mm; align-items: start; } .sheet .bottom { grid-template-columns: 1fr; margin-top: 0; } .sheet .legend { columns: 1; }" : ""}
       .bottom { display: grid; grid-template-columns: 1fr 52mm; gap: 5mm; margin-top: 3mm; }
       .legend { columns: 2; column-gap: 5mm; }
       .row { display: grid; grid-template-columns: 6mm 1fr; gap: 2mm; align-items: start; break-inside: avoid; margin-bottom: 1.4mm; }
@@ -58,6 +59,7 @@ export function printEntrancePlan(items, { lang = "fr" } = {}) {
       <div><div class="tag">CMCM Luxembourg Indoor Meeting</div><h1>${t("Plan de l'entrée", "Entrance plan")}</h1><p>${t("Coque · hall d'entrée, mise en place du jour J", "Coque · entrance hall, meeting-day set-up")}</p></div>
       <p>${t("Files d'attente, accueils, barrières et mobilier", "Queues, welcome desks, barriers and furniture")}</p>
     </header>
+    <div class="sheet">
     <div class="plan">${entranceSvg(items, { lang })}</div>
     <div class="bottom">
       <div class="legend">${legend}</div>
@@ -70,6 +72,6 @@ export function printEntrancePlan(items, { lang = "fr" } = {}) {
         )}</p>
       </div>
     </div>
+    </div>
     <script>window.onload = () => setTimeout(() => window.print(), 500);</${"script"}></body></html>`);
-  win.document.close();
 }

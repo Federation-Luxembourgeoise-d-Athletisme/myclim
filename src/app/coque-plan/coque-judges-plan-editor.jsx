@@ -8,6 +8,8 @@ import { usePlanAutosave } from "./plan-autosave";
 import { PlanAutosaveStatus } from "./plan-autosave-status";
 import { judgesPlanDefaults, saveJudgesPlan, useJudgesPlan } from "./coque-judges-plan-hooks";
 import { judgesPlanPrintHtml } from "./coque-judges-plan-print";
+import { openPrintHtml } from "./plan-print";
+import { PlanPrintControl } from "./plan-print-control";
 import { RotationField, ScaleField } from "./coque-plan-editor";
 import { PlanMarker } from "./coque-plan-view";
 import { insertAfter, moveInList, useListReorder } from "./coque-plan-reorder";
@@ -178,22 +180,8 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
     markDirty();
     setSelected(null);
   }
-  function print() {
-    const win = window.open("", "_blank", "width=900,height=1100");
-    if (win) {
-      win.document.write(judgesPlanPrintHtml(elements, teams, { lang, details, zones: accessZones }));
-      win.document.close();
-      return;
-    }
-    // Fenêtres bloquées : impression depuis un cadre invisible dans la page
-    document.getElementById("judges-plan-print-frame")?.remove();
-    const frame = document.createElement("iframe");
-    frame.id = "judges-plan-print-frame";
-    frame.title = "print";
-    frame.style.cssText = "position:fixed;right:0;bottom:0;width:0;height:0;border:0;visibility:hidden;";
-    frame.onload = () => setTimeout(() => frame.contentWindow?.print(), 250);
-    frame.srcdoc = judgesPlanPrintHtml(elements, teams, { lang, details, autoPrint: false, zones: accessZones });
-    document.body.appendChild(frame);
+  function print(orientation) {
+    openPrintHtml(judgesPlanPrintHtml(elements, teams, { lang, details, zones: accessZones, orientation }));
   }
 
   // Glisser-déposer (position en % du cadre) et extrémités des lignes (unités du plan)
@@ -311,7 +299,7 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
           <span>{tr("Salle, gradins et infield · positions des juges par équipe", "Hall, stands and infield · judge positions by team")}</span>
         </div>
         <div className="cpe-status">
-          <button type="button" className="cpe-btn" onClick={print}>{tr("Imprimer (A4)", "Print (A4)")}</button>
+          <PlanPrintControl onPrint={print} />
           <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
         </div>
       </div>
@@ -490,8 +478,8 @@ export function JudgesPlanEditor({ currentUserLabel = "" }) {
                   "Each judge is a dot in the team colour, with a letter or number (C = chief judge). The role goes in the legend.",
                 )}</p>
                 <p>{tr(
-                  "Les aires de concours sont à la même place que sur les plans de la Coque. « Imprimer (A4) » sort le plan et la légende sur une page, dans la langue de l'interface.",
-                  "The event areas are in the same place as on the Coque maps. \"Print (A4)\" puts the plan and the legend on one page, in the interface language.",
+                  "Les aires de concours sont à la même place que sur les plans de la Coque. « Imprimer A4 » (portrait ou paysage) sort le plan et la légende sur une page, dans la langue de l'interface.",
+                  "The event areas are in the same place as on the Coque maps. \"Print A4\" (portrait or landscape) puts the plan and the legend on one page, in the interface language.",
                 )}</p>
               </details>
             </>

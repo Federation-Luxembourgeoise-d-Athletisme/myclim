@@ -23,6 +23,7 @@ import {
 } from "./entrance-plan-data";
 import { saveEntrancePlan, useEntrancePlan } from "./entrance-plan-hooks";
 import { printEntrancePlan } from "./entrance-plan-print";
+import { PlanPrintControl } from "./plan-print-control";
 import "./coque-plan.css";
 
 const GROUPS = [
@@ -280,10 +281,7 @@ export function EntrancePlanEditor({ currentUserLabel = "" }) {
           <input type="checkbox" checked={grid} onChange={(event) => setGrid(event.target.checked)} />
           {tr("Grille 1 m", "1 m grid")}
         </label>
-        <div className="cpe-seg ep-print" role="group" aria-label={tr("Imprimer en A4", "Print in A4")}>
-          <button type="button" onClick={() => printEntrancePlan(items, { lang: "fr" })}>{tr("Imprimer A4 · FR", "Print A4 · FR")}</button>
-          <button type="button" onClick={() => printEntrancePlan(items, { lang: "en" })}>EN</button>
-        </div>
+        <PlanPrintControl langs={["fr", "en"]} onPrint={(orientation, lang) => printEntrancePlan(items, { lang, orientation })} />
         <PlanAutosaveStatus autosave={autosave} loading={plan.loading} saving={saving} dirty={dirty} message={message} savedNote={savedNote} />
       </div>
       {plan.error ? <p className="panel-note">{tr("Lecture du plan impossible", "Could not load the map")} : {plan.error}</p> : null}
