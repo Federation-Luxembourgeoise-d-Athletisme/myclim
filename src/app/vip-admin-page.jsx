@@ -15,7 +15,6 @@ import { AuthFormField, PhoneInput } from "./form-components";
 import { useLanguage } from "./language-context";
 import vipImport2027 from "./vip-import-2027.json";
 import {
-  VIP_INVITATION_CATEGORY_SUGGESTIONS,
   VIP_PICKUP_POINT_OPTIONS,
   VIP_TOUR_OPTIONS,
   VIP_TOUR_SHORT_LABEL_KEYS,
@@ -222,7 +221,9 @@ function getInvitationCurrentEditionValue(invitation, activeEditionId) {
       ? invitation.invitedByEdition
       : {};
 
-  const directValue = invitedByEdition?.[activeEditionId];
+  // Invitations créées avant le 10/12/2026 : le choix était enregistré sous une clé « invitedByEdition.2027 »
+  // écrite telle quelle (pas imbriquée), d'où un « non » affiché dans la liste.
+  const directValue = invitedByEdition?.[activeEditionId] ?? invitation?.[`invitedByEdition.${activeEditionId}`];
   if (String(directValue || "").trim()) {
     return String(directValue).trim().toLowerCase() === "non" ? "non" : "oui";
   }
@@ -618,7 +619,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
       invitationMailLanguage: invitationForm.invitationMailLanguage || "fr",
       mailGreetingLabel: invitationForm.mailGreetingLabel,
       notes: invitationForm.notes,
-      [`invitedByEdition.${activeEditionId}`]: invitationForm.invitedThisEdition,
+      // addDoc ne comprend pas « a.b » comme un chemin (seul updateDoc le fait) : objet imbriqué
+      invitedByEdition: { [activeEditionId]: invitationForm.invitedThisEdition },
       updatedAt: serverTimestamp(),
     };
 
@@ -1041,7 +1043,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         { header: "Organisation", key: "organization", width: 24 },
         { header: "Email", key: "email", width: 26 },
         { header: "Téléphone", key: "phone", width: 16 },
-        { header: "Catégorie", key: "category", width: 20 },
         { header: "Tour VIP", key: "vipTour", width: 30 },
         { header: "Point de RDV", key: "pickupPoint", width: 18 },
         { header: "Badge", key: "badgePrintStatus", width: 16 },
@@ -1159,7 +1160,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         { header: "Nom", key: "lastName", width: 16 },
         { header: "Email", key: "email", width: 28 },
         { header: "Organisation", key: "organization", width: 24 },
-        { header: "Catégorie", key: "category", width: 20 },
         { header: "Langue mail", key: "invitationMailLanguage", width: 12 },
         { header: "Mail envoyé", key: "mailSent", width: 14 },
         { header: "Invité cette édition", key: "invitedThisEdition", width: 16 },
@@ -1438,8 +1438,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
             </p>
             <p>
               {tr(
-                "Filtres : envoyée ou pas, organisation (ex. Lihps), catégorie, invité cette année, inscription, langue. Un clic sur un titre de colonne trie la liste ; un clic sur le nom (ou « Sans nom ») ouvre la fiche à modifier. Le menu « ⋯ » d'une ligne propose Modifier, Inscrire directement et Archiver.",
-                "Filters: sent or not, organisation (e.g. Lihps), category, invited this year, registration, language. Click a column title to sort; click a name (or \"No name\") to edit the record. The \"⋯\" menu of a row offers Edit, Register directly and Archive.",
+                "Filtres : envoyée ou pas, organisation (ex. Lihps), invité cette année, inscription, langue. Un clic sur un titre de colonne trie la liste ; un clic sur le nom (ou « Sans nom ») ouvre la fiche à modifier. Le menu « ⋯ » d'une ligne propose Modifier, Inscrire directement et Archiver.",
+                "Filters: sent or not, organisation (e.g. Lihps), invited this year, registration, language. Click a column title to sort; click a name (or \"No name\") to edit the record. The \"⋯\" menu of a row offers Edit, Register directly and Archive.",
               )}
             </p>
           </li>
@@ -1527,16 +1527,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               <AuthFormField label={t("vipFieldOrganization")}>
                 <input name="organization" value={invitationForm.organization} onChange={handleInvitationChange} />
               </AuthFormField>
-              <AuthFormField label={t("vipFieldCategory")} required>
-                <input
-                  list="vip-invitation-category-suggestions"
-                  name="category"
-                  title={t("vipFieldCategoryHint")}
-                  required
-                  value={invitationForm.category}
-                  onChange={handleInvitationChange}
-                />
-              </AuthFormField>
               <AuthFormField label={t("vipFieldMailLanguage")} required>
                 <select
                   name="invitationMailLanguage"
@@ -1573,11 +1563,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
               <AuthFormField className="vip-admin-form__wide" label={t("vipFieldNotes")}>
                 <input name="notes" value={invitationForm.notes} onChange={handleInvitationChange} />
               </AuthFormField>
-              <datalist id="vip-invitation-category-suggestions">
-                {VIP_INVITATION_CATEGORY_SUGGESTIONS.map((category) => (
-                  <option key={category} value={category} />
-                ))}
-              </datalist>
               <div className="panel-actions vip-admin-form__actions">
                 <button className="button button--primary" type="submit">
                   {t("vipAddToInvitationList")}
@@ -1644,18 +1629,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                 >
                   <option value="">{tr("Toutes", "All")}</option>
                   {invitationFilterOptions.organizations.map((option) => (
-                    <option key={option.key} value={option.key}>{`${option.label} (${option.count})`}</option>
-                  ))}
-                </select>
-              </label>
-              <label className={`vip-filter${invitationFilters.category ? " is-set" : ""}`}>
-                <span>{tr("Catégorie", "Category")}</span>
-                <select
-                  value={invitationFilters.category}
-                  onChange={(event) => setInvitationFilters((current) => ({ ...current, category: event.target.value }))}
-                >
-                  <option value="">{tr("Toutes", "All")}</option>
-                  {invitationFilterOptions.categories.map((option) => (
                     <option key={option.key} value={option.key}>{`${option.label} (${option.count})`}</option>
                   ))}
                 </select>
@@ -1806,7 +1779,6 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                               {invitation.organization ? (
                                 <span className="vip-table-org">{invitation.organization} · </span>
                               ) : null}
-                              {invitation.category ? `${invitation.category} · ` : ""}
                               {invitation.invitationMailLanguage === "en" ? "EN" : "FR"}
                             </span>
                           </div>
@@ -1930,14 +1902,6 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                                 name="organization"
                                 placeholder={t("vipFieldOrganization")}
                                 value={editingInvitationForm.organization}
-                                onChange={handleEditingInvitationChange}
-                              />
-                              <input
-                                list="vip-invitation-category-suggestions"
-                                name="category"
-                                required
-                                placeholder={t("vipFieldCategory")}
-                                value={editingInvitationForm.category}
                                 onChange={handleEditingInvitationChange}
                               />
                               <select
@@ -2209,7 +2173,7 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                             </span>
                             {sourceKind === "portal" ? <small className="vip-reg-sub">{tr("Portail partenaire", "Partner portal")}</small> : null}
                             {registration.matchedInvitation ? (
-                              <small className="vip-reg-match is-ok" title={registration.matchedInvitation.category || ""}>
+                              <small className="vip-reg-match is-ok">
                                 ✓ {tr("Invitation trouvée", "Invitation found")}
                               </small>
                             ) : sourceKind === "portal" ? null : (
