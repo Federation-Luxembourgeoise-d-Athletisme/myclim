@@ -109,6 +109,13 @@ export function ComFieldPlanPage() {
 
   // Lien depuis le grand planning : ?task=<id> ouvre la fiche.
   const linked = params.get("task");
+  const linkedDay = params.get("day");
+  useEffect(() => {
+    if (!linkedDay) return;
+    setDay(linkedDay);
+    setView("list");
+    setParams({}, { replace: true });
+  }, [linkedDay, setParams]);
   useEffect(() => {
     if (!linked) return;
     const task = all.find((item) => item.id === linked);

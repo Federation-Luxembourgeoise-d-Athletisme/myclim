@@ -9206,6 +9206,12 @@ tr.row--warning > td {
 .mdp-col { position: relative; border-right: 1px solid #eef2f6; }
 .mdp-col--general { background: #f6fbf8; }
 .mdp-col--track { background: #f8f9fb; }
+.mdp-col--com { background: #f5fafc; }
+.mdp-hcell--com { background: #e8f4fa; color: #0b5d80; }
+.mdp-hcell--com small { display: block; font-weight: 400; font-size: 10px; color: #4d7d91; }
+.mdp-block--com { background: #e3f1f7; }
+.mdp-row--com td { background: #f5fafc; }
+.mdp-cat--com { margin-left: 8px; }
 .mdp-slot { display: block; width: 100%; height: 20px; border: 0; border-bottom: 1px solid #f4f6f9; background: transparent; padding: 0; }
 .mdp-slot--hour { border-bottom-color: #e6ebf1; }
 .mdp-slot--add { cursor: copy; }
