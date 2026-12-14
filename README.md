@@ -83,7 +83,7 @@ Autres commandes :
 | `node scripts/seed-…-emulator.mjs` | remplit l'émulateur avec des données de test |
 | `npm run dev:mail` | serveur SMTP local pour voir les e-mails |
 | `npm run lint` | ESLint |
-| `node --test tests/*.test.js` | tests unitaires |
+| `npm test` | tests unitaires (`node:test`, avec `tests/setup/assets.mjs` pour les imports d'images) |
 | `npm run build` | build de production dans `dist/` |
 
 ### Variables d'environnement (front)

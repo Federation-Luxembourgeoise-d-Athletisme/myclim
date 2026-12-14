@@ -21,11 +21,16 @@ test('normalizePresenceRecord applies defaults and normalizes invalid status', (
   assert.deepEqual(normalizePresenceRecord({ status: 'INVALID' }), {
     status: 'absent',
     checkedInAt: null,
+    checkedInBy: '',
     accreditationDeliveredAt: null,
+    accreditationDeliveredBy: '',
     tshirtDeliveredAt: null,
+    tshirtDeliveredBy: '',
     lunchCollectedAt: null,
+    lunchCollectedBy: '',
     departureTime: '',
     departureRecordedAt: null,
+    departureRecordedBy: '',
     missionCompletedAt: null,
     missionCompletedBy: '',
   });
@@ -87,7 +92,8 @@ test('buildParticipationCertificateMarkup injects escaped values', () => {
     signatory: 'MyCLIM Org',
   });
 
-  assert.match(html, /Certificat de participation/);
+  // Le certificat est en anglais.
+  assert.match(html, /Certificate of Participation/);
   assert.match(html, /&lt;Ada &amp; Bob&gt;/);
   assert.match(html, /Accueil/);
   assert.match(html, /MyCLIM Org/);

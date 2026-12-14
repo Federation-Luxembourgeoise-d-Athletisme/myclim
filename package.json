@@ -8,6 +8,7 @@
     "dev:mail": "node scripts/dev-mail-server.mjs",
     "build": "vite build",
     "lint": "eslint .",
+    "test": "node --import ./tests/setup/assets.mjs --test tests/*.test.js",
     "preview": "vite preview",
     "netlify:dev": "npx --yes netlify-cli dev",
     "firebase:emulators": "npx --yes firebase-tools emulators:start --only functions",

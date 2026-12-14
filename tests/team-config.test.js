@@ -47,9 +47,10 @@ test('normalizeTeamConfigurationPayload returns consistent structure', () => {
   assert.equal(payload.supportTasks.length, 1);
 });
 
-test('getAvailableTeamRoles merges defaults, subroles and extra roles', () => {
+test('getAvailableTeamRoles merges defaults and extra roles; team sub-roles are ignored', () => {
+  // Plus de sous-rôles dans les équipes bénévoles : Bénévole, Chef d'équipe et les rôles en plus.
   const roles = getAvailableTeamRoles({ subRoles: ['Speaker'] }, ['Runner']);
-  assert.equal(roles.includes('Speaker'), true);
+  assert.equal(roles.includes('Speaker'), false);
   assert.equal(roles.includes('Runner'), true);
   assert.equal(roles.includes('Bénévole'), true);
 });
