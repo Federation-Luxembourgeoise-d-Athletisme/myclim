@@ -23,6 +23,7 @@ import { getDisplayName, normalizeRole } from "./utils";
 import { LanguageSwitch } from "./language";
 import { NotificationBell } from "./notifications/notifications-ui";
 import { InstallAppBanner } from "./install-app-banner";
+import { NewVersionBanner } from "./new-version-banner";
 import { useTr } from "./use-tr";
 import {
   ContactCard,
@@ -379,6 +380,7 @@ function AppShell(props) {
           </button>
           <span className="shell-mobile-bar__route">{currentRouteLabel}</span>
         </div>
+        <NewVersionBanner />
         {location.state?.accessDeniedMessage ? (
           <div className="notice-card notice-card--warn">
             <strong>{t("shellAccessDeniedTitle")}</strong>

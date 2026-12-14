@@ -1,5 +1,6 @@
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { addDoc, collection, collectionGroup, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { FieldPath, addDoc, collection, collectionGroup, doc, onSnapshot, query, runTransaction, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
+import { checkAppVersion, isAppOutdated } from "./app-version";
 import { useLocation, useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
 import {
@@ -208,6 +209,8 @@ function AccreditationsPage(props) {
   const [users, setUsers] = useState([]);
   const [usersLoading, setUsersLoading] = useState(true);
   const [accreditationStatus, setAccreditationStatus] = useState("");
+  // Dernier lot imprimé depuis cet écran : « sont-ils bien sortis ? »
+  const [printOutcome, setPrintOutcome] = useState(null);
   const [isSavingAccreditation, setIsSavingAccreditation] = useState(false);
   const [newZoneName, setNewZoneName] = useState("");
   const [newStorageLocationName, setNewStorageLocationName] = useState("");
@@ -544,8 +547,8 @@ function AccreditationsPage(props) {
       zones,
       roleZoneAssignments,
       roleBadgeCategories,
-      volunteerOverrides,
-      printHistory,
+      // volunteerOverrides et printHistory : seulement quand l'appel les donne
+      // (Margot, 14/12/2026 : un onglet ancien réécrivait tout l'historique).
       badgeStorageLocations,
       customStorageLocations,
       qrResources,
@@ -983,8 +986,38 @@ function AccreditationsPage(props) {
     const checked = printableItems.filter((item) => printSelection.has(keyOf(item)));
     const target = checked.length ? checked : printableItems;
     if (!target.length) return null;
+    // Contrôle avant impression (Margot, 14/12/2026) : badges sans nom, sans
+    // zone, sans libellé, ou personne en double dans le lot.
+    const nameOf = (item) =>
+      String(item.displayName || [item.firstName, item.lastName].filter(Boolean).join(" ") || item.name || "").trim();
+    const noName = target.filter((item) => !nameOf(item));
+    const noZone = target.filter((item) => Array.isArray(item.zoneIds) && !item.zoneIds.length && !String(keyOf(item)).startsWith("orgvip:"));
+    const noLabel = target.filter((item) => "label" in item && !String(item.label || "").trim());
+    const seenNames = new Map();
+    target.forEach((item) => {
+      const name = nameOf(item).toLowerCase();
+      if (name) seenNames.set(name, (seenNames.get(name) || 0) + 1);
+    });
+    const doubles = target.filter((item) => seenNames.get(nameOf(item).toLowerCase()) > 1);
+    const listNames = (items) => [...new Set(items.map((item) => nameOf(item) || "?"))].slice(0, 8).join(", ") + (items.length > 8 ? "…" : "");
+    const checks = [
+      noName.length ? tr(`${noName.length} sans nom`, `${noName.length} without a name`) : "",
+      noZone.length ? tr(`${noZone.length} sans zone (accès public seulement) : ${listNames(noZone)}`, `${noZone.length} with no zone (public access only): ${listNames(noZone)}`) : "",
+      noLabel.length ? tr(`${noLabel.length} sans libellé : ${listNames(noLabel)}`, `${noLabel.length} without a label: ${listNames(noLabel)}`) : "",
+      doubles.length ? tr(`en double dans le lot : ${listNames(doubles)}`, `twice in the batch: ${listNames(doubles)}`) : "",
+    ].filter(Boolean);
     return (
       <div className="acc-print-bar">
+        {checks.length ? (
+          <div className="acc-print-checks">
+            <strong>{tr("À vérifier avant d'imprimer :", "Check before printing:")}</strong>
+            <ul>
+              {checks.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
         <span>
           {checked.length
             ? tr(`${checked.length} badge(s) coché(s)`, `${checked.length} badge(s) selected`)
@@ -1153,12 +1186,7 @@ function AccreditationsPage(props) {
           handedOverAt: null,
         }),
       ),
-      persistAccreditationConfiguration(
-        buildCurrentConfiguration({
-          printHistory: [historyBatch, ...printHistory],
-        }),
-        tr("Historique d'impression presse enregistré.", "Press print history saved."),
-      ),
+      commitPrintBatch(null, historyBatch, tr("Historique d'impression presse enregistré.", "Press print history saved.")),
     ]);
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
@@ -1397,6 +1425,16 @@ function AccreditationsPage(props) {
 
   function reservePrintWindow() {
     if (typeof window === "undefined") return false;
+    checkAppVersion();
+    if (isAppOutdated()) {
+      window.alert(
+        tr(
+          "Une nouvelle version de MyCLIM est en ligne : rechargez la page avant d'imprimer (les règles des badges ont peut-être changé). Rien n'a été imprimé.",
+          "A new version of MyCLIM is online: reload the page before printing (badge rules may have changed). Nothing was printed.",
+        ),
+      );
+      return false;
+    }
     const printWindow = window.open("", "_blank", "width=1200,height=900");
     if (!printWindow) {
       window.alert(
@@ -1421,6 +1459,82 @@ function AccreditationsPage(props) {
     printWindow.document.open();
     printWindow.document.write(markup);
     printWindow.document.close();
+  }
+
+  function closeReservedPrintWindow() {
+    const reserved = reservedPrintWindowRef.current;
+    reservedPrintWindowRef.current = null;
+    if (reserved && !reserved.closed) reserved.close();
+  }
+
+  // Enregistre un lot imprimé en une transaction (Margot, 14/12/2026) :
+  // - seuls les badges du lot sont écrits (leurs champs modifiés, sur la
+  //   version du serveur), plus le lot en tête de l'historique : un autre
+  //   onglet ne peut plus écraser le reste ;
+  // - si un de ces badges a été imprimé ailleurs depuis que cet onglet l'a
+  //   affiché, rien n'est enregistré ni imprimé et la personne est prévenue.
+  // Ensuite la page demande si les badges sont bien sortis.
+  async function commitPrintBatch(nextOverrides, batch, successMessage) {
+    const sameValue = (left, right) => JSON.stringify(left ?? null) === JSON.stringify(right ?? null);
+    const changes = nextOverrides
+      ? Object.keys(nextOverrides)
+          .filter((key) => nextOverrides[key] !== volunteerOverrides[key])
+          .map((key) => {
+            const seen = volunteerOverrides[key] || {};
+            const next = nextOverrides[key] || {};
+            const fields = Object.fromEntries(Object.keys(next).filter((field) => !sameValue(next[field], seen[field])).map((field) => [field, next[field] ?? null]));
+            return { key, seen, fields };
+          })
+      : [];
+    const reference = doc(db, ...ACCREDITATION_CONFIGURATION_DOC_PATH);
+    setIsSavingAccreditation(true);
+    try {
+      const conflicts = await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+        const data = snapshot.exists() ? snapshot.data() : {};
+        const stored = data.volunteerOverrides || {};
+        const found = changes.filter(({ key, seen }) => {
+          const server = stored[key] || {};
+          return server.printStatus === "Imprimé" && server.lastPrintedAt && server.lastPrintedAt !== seen.lastPrintedAt;
+        });
+        if (found.length) return found.map(({ key }) => ({ key, server: stored[key] }));
+        const updates = changes.flatMap(({ key, fields }) => [new FieldPath("volunteerOverrides", key), { ...(stored[key] || {}), ...fields }]);
+        transaction.update(
+          reference,
+          new FieldPath("printHistory"),
+          [batch, ...(Array.isArray(data.printHistory) ? data.printHistory : [])],
+          new FieldPath("updatedAt"),
+          serverTimestamp(),
+          ...updates,
+        );
+        return [];
+      });
+      if (conflicts.length) {
+        closeReservedPrintWindow();
+        const names = conflicts.map(({ key, server }) => {
+          const item = batch.items.find((entry) => entry.volunteerId === key);
+          const when = server?.lastPrintedAt ? formatDateTimeForDisplay(server.lastPrintedAt) : "";
+          return `• ${item?.name || key}${when ? ` (${when})` : ""}`;
+        });
+        window.alert(
+          tr(
+            `Ces badges viennent d'être imprimés depuis un autre écran. Rien n'a été imprimé ; la liste se met à jour, vérifiez-la puis recommencez :\n${names.join("\n")}`,
+            `These badges were just printed from another screen. Nothing was printed; the list is refreshing, check it and try again:\n${names.join("\n")}`,
+          ),
+        );
+        return false;
+      }
+      setAccreditationStatus(successMessage);
+      setPrintOutcome({ batchId: batch.id, count: batch.items.length, printedAt: batch.printedAt });
+      return true;
+    } catch (error) {
+      console.error("Lot d'impression non enregistré.", error);
+      closeReservedPrintWindow();
+      setAccreditationStatus(tr("Le lot n'a pas pu être enregistré : rien n'a été imprimé. Réessayez.", "The batch could not be saved: nothing was printed. Try again."));
+      return false;
+    } finally {
+      setIsSavingAccreditation(false);
+    }
   }
 
   async function openSampleAccreditation() {
@@ -1568,13 +1682,7 @@ function AccreditationsPage(props) {
       nextVolunteerOverrides[item.volunteerId].warningMessage = "";
     });
 
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        volunteerOverrides: nextVolunteerOverrides,
-        printHistory: [historyBatch, ...printHistory],
-      }),
-      tr("Lot d'impression généré.", "Print batch generated."),
-    );
+    if (!(await commitPrintBatch(nextVolunteerOverrides, historyBatch, tr("Lot d'impression généré.", "Print batch generated.")))) return;
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
     openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
@@ -1623,15 +1731,10 @@ function AccreditationsPage(props) {
       items: historyEntries,
     };
 
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        printHistory: [historyBatch, ...printHistory],
-      }),
-      tr(
+    if (!(await commitPrintBatch(null, historyBatch, tr(
         `${quantity} badge(s) ${selectedNonNominativeTemplate.label.toLowerCase()} non nominatif(s) généré(s).`,
         `${quantity} nameless ${selectedNonNominativeTemplate.label.toLowerCase()} badge(s) generated.`,
-      ),
-    );
+      )))) return;
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
   }
@@ -1725,12 +1828,7 @@ function AccreditationsPage(props) {
 
     await Promise.all([
       persistJudgeRoster(nextJudges, tr("Lot d'impression juges généré.", "Judges print batch generated.")),
-      persistAccreditationConfiguration(
-        buildCurrentConfiguration({
-          printHistory: [historyBatch, ...printHistory],
-        }),
-        tr("Historique d'impression juges enregistré.", "Judges print history saved."),
-      ),
+      commitPrintBatch(null, historyBatch, tr("Historique d'impression juges enregistré.", "Judges print history saved.")),
     ]);
 
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
@@ -1982,13 +2080,7 @@ function AccreditationsPage(props) {
         printedSnapshot: { roleLabel: item.role, roleNames: item.roleNames, zoneIds: item.zoneIds },
       };
     });
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        volunteerOverrides: nextOverrides,
-        printHistory: [{ id: `celebrity-race-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
-      }),
-      tr(`${list.length} badge(s) Influencer vs Athletes imprimé(s).`, `${list.length} Influencer vs Athletes badge(s) printed.`),
-    );
+    if (!(await commitPrintBatch(nextOverrides, { id: `celebrity-race-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, tr(`${list.length} badge(s) Influencer vs Athletes imprimé(s).`, `${list.length} Influencer vs Athletes badge(s) printed.`)))) return;
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
     openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
@@ -2025,10 +2117,26 @@ function AccreditationsPage(props) {
         printedSnapshot: { roleLabel: holder.label, roleNames: holder.teamNames, zoneIds: [] },
       };
     });
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({ volunteerOverrides: nextOverrides }),
-      tr(`${list.length} badge(s) VIP (organisation) imprimé(s).`, `${list.length} VIP badge(s) (organisation) printed.`),
-    );
+    const historyEntries = list.map((holder, index) => ({
+      id: `${holder.key}-${Date.now()}-${index}`,
+      volunteerId: holder.key,
+      name: `${holder.firstName} ${holder.lastName}`.trim(),
+      roleLabel: `VIP · ${holder.label}`,
+      roleNames: holder.teamNames,
+      zoneLabels: [],
+      printedAt,
+      generatedBy: getCurrentOperatorLabel(),
+      reviewStatus: "",
+      reviewComment: "",
+    }));
+    if (
+      !(await commitPrintBatch(
+        nextOverrides,
+        { id: `organisation-vip-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries },
+        tr(`${list.length} badge(s) VIP (organisation) imprimé(s).`, `${list.length} VIP badge(s) (organisation) printed.`),
+      ))
+    )
+      return;
     openPrintWindow(
       buildVipBadgePrintMarkup(
         list.map((holder) => ({ registrationId: holder.key, company: holder.label, firstName: holder.firstName, lastName: holder.lastName })),
@@ -2042,32 +2150,56 @@ function AccreditationsPage(props) {
   // depuis. Juges et presse gardent leur statut dans leur fiche : remis à part.
   async function cancelPrintBatch(batch) {
     if (!batch || batch.cancelledAt) return;
-    const nextOverrides = { ...volunteerOverrides };
-    let count = 0;
-    batch.items.forEach((item) => {
-      const key = item.volunteerId;
-      if (!key || !volunteerOverrides[key]) return;
-      const override = getVolunteerOverride(key);
-      if (override.printStatus !== "Imprimé" || (override.lastPrintedAt && batch.printedAt && override.lastPrintedAt !== batch.printedAt)) return;
-      nextOverrides[key] = { ...override, printStatus: "Non-imprimé", lastPrintedAt: null, handedOverAt: null, printedSnapshot: null };
-      count += 1;
-    });
-    const judgeIds = new Set(activeJudges.map((judge) => judge.id));
-    const judgeItems = batch.items.filter((item) => judgeIds.has(item.volunteerId) && !volunteerOverrides[item.volunteerId]);
-    if (judgeItems.length) {
-      const reset = new Set(judgeItems.map((item) => item.volunteerId));
-      persistJudgeRoster(judges.map((judge) => (reset.has(judge.id) ? { ...judge, printStatus: "Non-imprimé", handedOverAt: null } : judge)), "");
-    }
-    count += judgeItems.length;
+    const reference = doc(db, ...ACCREDITATION_CONFIGURATION_DOC_PATH);
     const cancelledAt = new Date().toISOString();
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        volunteerOverrides: nextOverrides,
-        printHistory: printHistory.map((entry) => (entry.id === batch.id ? { ...entry, cancelledAt, cancelledBy: getCurrentOperatorLabel() } : entry)),
-      }),
-      tr(`${count} badge(s) repassé(s) « à imprimer ».`, `${count} badge(s) back to “to print”.`),
-    );
+    const keys = new Set(batch.items.map((item) => item.volunteerId).filter(Boolean));
+    let count = 0;
+    setIsSavingAccreditation(true);
+    try {
+      // Sur la version du serveur : seulement les badges encore imprimés par ce lot.
+      count = await runTransaction(db, async (transaction) => {
+        const snapshot = await transaction.get(reference);
+        const data = snapshot.exists() ? snapshot.data() : {};
+        const stored = data.volunteerOverrides || {};
+        const updates = [];
+        keys.forEach((key) => {
+          const server = stored[key];
+          if (!server || server.printStatus !== "Imprimé") return;
+          if (server.lastPrintedAt && batch.printedAt && server.lastPrintedAt !== batch.printedAt) return;
+          updates.push(new FieldPath("volunteerOverrides", key), { ...server, printStatus: "Non-imprimé", lastPrintedAt: null, handedOverAt: null, printedSnapshot: null });
+        });
+        const history = (Array.isArray(data.printHistory) ? data.printHistory : []).map((entry) =>
+          entry?.id === batch.id ? { ...entry, cancelledAt, cancelledBy: getCurrentOperatorLabel() } : entry,
+        );
+        transaction.update(reference, new FieldPath("printHistory"), history, new FieldPath("updatedAt"), serverTimestamp(), ...updates);
+        return updates.length / 2;
+      });
+      // Juges (roster) et presse (fiches d'inscription) : statut gardé ailleurs.
+      const judgeIds = new Set(activeJudges.map((judge) => judge.id));
+      const judgeItems = batch.items.filter((item) => judgeIds.has(item.volunteerId) && !volunteerOverrides[item.volunteerId]);
+      if (judgeItems.length) {
+        const reset = new Set(judgeItems.map((item) => item.volunteerId));
+        persistJudgeRoster(judges.map((judge) => (reset.has(judge.id) ? { ...judge, printStatus: "Non-imprimé", handedOverAt: null } : judge)), "");
+        count += judgeItems.length;
+      }
+      const pressItems = acceptedPressRegistrations.filter(
+        (registration) => keys.has(registration.id) && registration.printStatus === "Imprimé" && (!registration.lastPrintedAt || registration.lastPrintedAt === batch.printedAt),
+      );
+      await Promise.all(
+        pressItems.map((registration) =>
+          updateDoc(doc(db, "pressRegistrations", registration.id), { printStatus: "Non-imprimé", lastPrintedAt: null, handedOverAt: null }),
+        ),
+      );
+      count += pressItems.length;
+      setAccreditationStatus(tr(`${count} badge(s) repassé(s) « à imprimer ».`, `${count} badge(s) back to “to print”.`));
+    } catch (error) {
+      console.error("Annulation du lot impossible.", error);
+      setAccreditationStatus(tr("Le lot n'a pas pu être annulé. Réessayez.", "The batch could not be cancelled. Try again."));
+    } finally {
+      setIsSavingAccreditation(false);
+    }
   }
+
 
   function getOrganisationZoneLabels(holder) {
     return sortedZones.filter((zone) => holder.zoneIds.includes(zone.id)).map((zone) => formatZoneLabel(zone));
@@ -2114,13 +2246,7 @@ function AccreditationsPage(props) {
         printedSnapshot: { roleLabel: item.role, roleNames: item.roleNames, zoneIds: item.zoneIds },
       };
     });
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        volunteerOverrides: nextOverrides,
-        printHistory: [{ id: `organisation-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
-      }),
-      tr(`${list.length} badge(s) organisation imprimé(s).`, `${list.length} organisation badge(s) printed.`),
-    );
+    if (!(await commitPrintBatch(nextOverrides, { id: `organisation-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, tr(`${list.length} badge(s) organisation imprimé(s).`, `${list.length} organisation badge(s) printed.`)))) return;
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
     openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
@@ -2178,13 +2304,7 @@ function AccreditationsPage(props) {
         printedSnapshot: { roleLabel: item.role, roleNames: item.roleNames, zoneIds: item.zoneIds },
       };
     });
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        volunteerOverrides: nextOverrides,
-        printHistory: [{ id: `business-race-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
-      }),
-      tr(`${list.length} badge(s) Business Race imprimé(s).`, `${list.length} Business Race badge(s) printed.`),
-    );
+    if (!(await commitPrintBatch(nextOverrides, { id: `business-race-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, tr(`${list.length} badge(s) Business Race imprimé(s).`, `${list.length} Business Race badge(s) printed.`)))) return;
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
     openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
@@ -2250,13 +2370,7 @@ function AccreditationsPage(props) {
         printedSnapshot: { roleLabel: item.role, roleNames: item.roleNames, zoneIds: item.zoneIds },
       };
     });
-    await persistAccreditationConfiguration(
-      buildCurrentConfiguration({
-        volunteerOverrides: nextOverrides,
-        printHistory: [{ id: `national-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, ...printHistory],
-      }),
-      tr(`${list.length} badge(s) course nationale imprimé(s).`, `${list.length} national race badge(s) printed.`),
-    );
+    if (!(await commitPrintBatch(nextOverrides, { id: `national-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries }, tr(`${list.length} badge(s) course nationale imprimé(s).`, `${list.length} national race badge(s) printed.`)))) return;
     openPrintWindow(buildAccreditationBadgeMarkup(badgeItems, { planElements: coquePlanElements }));
     openPrintWindow(buildAccreditationPrintHistoryMarkup(historyEntries, formatDateTimeForDisplay, tr("fr", "en")));
   }
@@ -2555,6 +2669,30 @@ function AccreditationsPage(props) {
           {teamsLoading || accreditationLoading || usersLoading ? <p className="panel-note">{tr("Chargement en cours...", "Loading...")}</p> : null}
           {teamsError || accreditationError ? <p className="panel-note">{teamsError || accreditationError}</p> : null}
           {accreditationStatus ? <p className="panel-note">{accreditationStatus}</p> : null}
+          {printOutcome ? (
+            <div className="acc-print-outcome" role="alert">
+              <span>
+                {tr(
+                  `Les ${printOutcome.count} badge(s) du lot de ${formatDateTimeForDisplay(printOutcome.printedAt)} sont-ils bien sortis de l'imprimante ?`,
+                  `Did the ${printOutcome.count} badge(s) of the ${formatDateTimeForDisplay(printOutcome.printedAt)} batch come out of the printer?`,
+                )}
+              </span>
+              <button className="button button--primary button--small" type="button" onClick={() => setPrintOutcome(null)}>
+                {tr("Oui, tout est sorti", "Yes, all came out")}
+              </button>
+              <button
+                className="button button--secondary button--small"
+                type="button"
+                onClick={async () => {
+                  const batch = printHistory.find((entry) => entry.id === printOutcome.batchId);
+                  setPrintOutcome(null);
+                  await cancelPrintBatch(batch);
+                }}
+              >
+                {tr("Non : remettre à imprimer", "No: back to “to print”")}
+              </button>
+            </div>
+          ) : null}
           {isSavingAccreditation ? <p className="panel-note">{tr("Sauvegarde des accréditations...", "Saving...")}</p> : null}
         </div>
         {/* Guichet du jour J : page à part, ouverte seulement depuis ce bouton,
