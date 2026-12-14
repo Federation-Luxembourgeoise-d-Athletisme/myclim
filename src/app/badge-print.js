@@ -3,7 +3,7 @@ import sponsorCmcmUrl from "../assets/accreditation-sponsor-cmcm.png";
 import sponsorCoqueUrl from "../assets/accreditation-sponsor-coque.png";
 import sponsorEuropeanAthleticsUrl from "../assets/accreditation-sponsor-european-athletics.svg";
 import sponsorLuxembourgUrl from "../assets/accreditation-sponsor-luxembourg.png";
-import sponsorVilleLuxembourgUrl from "../assets/accreditation-sponsor-ville-luxembourg.png";
+import sponsorVilleLuxembourgUrl from "../assets/accreditation-sponsor-ville-luxembourg-noir.png";
 import flaLogoUrl from "../assets/fla-logo.png";
 import meetingLogoSvg from "../assets/meeting-logo-principal.svg?raw";
 import waIndoorTourUrl from "../assets/wa-indoor-tour-silver.png";
