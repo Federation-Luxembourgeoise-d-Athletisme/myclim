@@ -21,11 +21,13 @@ import {
   normalizeMember,
   parsePastedMembers,
   listOrganisationBadgeHolders,
+  listOrganisationVipHolders,
   organisationPersonKey,
+  VIP_BADGE_CATEGORY,
 } from "./organisation-teams";
 import { useAccreditationConfiguration, useTeamConfiguration } from "./config-hooks";
 import { sortAccreditationZones } from "./accreditation-helpers";
-import { MemberBadgePanel, TeamBadgeBar } from "./organisation-badges-ui";
+import { MemberBadgePanel, TeamBadgeBar, VipMemberPanel } from "./organisation-badges-ui";
 import { getHolderStatus, useVolunteerDuplicates, volunteerSummary } from "./organisation-badges";
 import { useTr } from "./use-tr";
 
@@ -143,6 +145,10 @@ export function OrganisationTeamsPage() {
   const [selectedMemberId, setSelectedMemberId] = useState("");
   const selectedMember = selected?.members.find((member) => member.id === selectedMemberId) || selected?.members[0] || null;
   const holderOf = (member) => holdersByKey.get(organisationPersonKey(member)) || null;
+  // Équipe au badge VIP : la colonne Badge montre le badge VIP (Accréditations › VIP).
+  const vipHoldersByKey = useMemo(() => new Map(listOrganisationVipHolders(teams).map((holder) => [holder.key, holder])), [teams]);
+  const isVipTeam = selected?.badgeCategory === VIP_BADGE_CATEGORY;
+  const vipHolderOf = (member) => vipHoldersByKey.get(organisationPersonKey(member).replace(/^org:/, "orgvip:")) || null;
   const teamDuplicates = (selected?.members || [])
     .map((member) => ({ member, user: duplicates.get(organisationPersonKey(member)) }))
     .filter((item) => item.user);
@@ -601,7 +607,7 @@ export function OrganisationTeamsPage() {
                   <td>
                     <input
                       className="orgt-input"
-                      placeholder={holderOf(member)?.defaultLabel || "—"}
+                      placeholder={isVipTeam ? selected.badgeLabel || selected.name : holderOf(member)?.defaultLabel || "—"}
                       title={tr("Libellé imprimé sous le nom ; vide = libellé de l'équipe", "Label printed under the name; empty = team label")}
                       value={member.role}
                       onChange={(event) => updateMember(member.id, { role: event.target.value })}
@@ -653,7 +659,15 @@ export function OrganisationTeamsPage() {
                   </td>
                   <td>
                     {(() => {
-                      const status = getHolderStatus(holderOf(member), volunteerOverrides);
+                      const status = getHolderStatus(isVipTeam ? vipHolderOf(member) : holderOf(member), volunteerOverrides);
+                      if (isVipTeam) {
+                        return (
+                          <span className="orgt-vip-status" title={tr("Badge VIP, imprimé dans Accréditations › VIP", "VIP badge, printed in Accreditations › VIP")}>
+                            <span className="orgb-pill orgb-pill--vip">VIP</span>
+                            {status ? <span className={status.className}>{tr(status.label, BADGE_STATUS_EN[status.label] || status.label)}</span> : null}
+                          </span>
+                        );
+                      }
                       return status ? <span className={status.className}>{tr(status.label, BADGE_STATUS_EN[status.label] || status.label)}</span> : <span className="orgt-muted">—</span>;
                     })()}
                   </td>
@@ -682,6 +696,15 @@ export function OrganisationTeamsPage() {
           </table>
           </div>
 
+          {isVipTeam ? (
+            <VipMemberPanel
+              member={selectedMember}
+              holder={selectedMember ? vipHolderOf(selectedMember) : null}
+              orgHolder={selectedMember ? holderOf(selectedMember) : null}
+              status={selectedMember ? getHolderStatus(vipHolderOf(selectedMember), volunteerOverrides) : null}
+              onChangeMember={(patch) => updateMember(selectedMember.id, patch)}
+            />
+          ) : (
           <MemberBadgePanel
             holder={selectedMember ? holderOf(selectedMember) : null}
             member={selectedMember}
@@ -691,6 +714,7 @@ export function OrganisationTeamsPage() {
             zones={badgeZones}
             onChangeMember={(patch) => updateMember(selectedMember.id, patch)}
           />
+          )}
 
           {inviteResult ? (
             <div className={`orgt-invite${inviteResult.error || !inviteResult.mailSent ? " orgt-invite--warn" : ""}`}>
