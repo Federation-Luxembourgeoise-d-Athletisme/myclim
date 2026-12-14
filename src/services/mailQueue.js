@@ -1443,224 +1443,319 @@ export function buildPressAnnouncementMail({ email, name, subject, body }) {
 
 // ─── Accréditation presse ────────────────────────────────────────────────────
 
+// Contact de l'équipe pour toutes les questions presse (même adresse que les
+// autres rôles, cf. events@fla.lu).
+const PRESS_CONTACT_EMAIL = "events@fla.lu";
+const PRESS_MEDIA_CODE_URL =
+  "https://ebu.ch/news/2026/06/new-ebu-guidelines-tackle-harmful-stereotypes-in-women-s-athletics-coverage";
+
+// Briefing presse obligatoire le jour du meeting (Plan Com 2027 : « Photographer
+// Briefing », dimanche 14:00–14:15). À ajuster ici si l'horaire change.
+const PRESS_BRIEFING_TIME = "14:00 – 14:15";
+
+const MAIL_P = "margin:0 0 18px 0;font-size:16px;line-height:1.7;";
+const MAIL_P_EN = "margin:0 0 12px 0;font-size:16px;line-height:1.7;";
+const MAIL_LABEL = "margin:0 0 6px 0;font-size:14px;";
+const MAIL_VALUE = "margin:0 0 16px 0;font-size:16px;";
+const MAIL_VALUE_LAST = "margin:0;font-size:16px;";
+
+function pressGreeting(firstName) {
+  const name = escapeMailHtml(String(firstName || "").trim());
+  return {
+    fr: name ? `Bonjour ${name},` : "Bonjour,",
+    en: name ? `Hello ${name},` : "Hello,",
+  };
+}
+
+function pressTypeLabels(requestType) {
+  const isPhotographer = requestType === "photographer";
+  return {
+    typeFr: isPhotographer ? "Photographe" : "Presse",
+    typeEn: isPhotographer ? "Photographer" : "Press",
+    zonesFr: isPhotographer ? "Mixed Zone et Infield" : "Mixed Zone",
+    zonesEn: isPhotographer ? "Mixed Zone and Infield" : "Mixed Zone",
+  };
+}
+
+function pressInfoBox(rows) {
+  const cells = rows
+    .map(([label, value], index) => `
+              <p style="${MAIL_LABEL}"><strong>${label}</strong></p>
+              <p style="${index === rows.length - 1 ? MAIL_VALUE_LAST : MAIL_VALUE}">${value}</p>`)
+    .join("");
+  return `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 28px 0;border-collapse:collapse;">
+          <tr>
+            <td style="padding:20px;background:#f6f9fc;border:1px solid #dbe4f0;border-radius:16px;">${cells}
+            </td>
+          </tr>
+        </table>`;
+}
+
+const PRESS_SIGNATURE_HTML = `
+        <p style="margin:0;font-size:15px;line-height:1.7;">
+          Cordialement / Kind regards,<br />
+          <strong>L'équipe CMCM Luxembourg Indoor Meeting</strong>
+        </p>`;
+
+const PRESS_SIGNATURE_TEXT = `Cordialement / Kind regards,
+L'équipe CMCM Luxembourg Indoor Meeting`;
+
 export function buildPressRegistrationConfirmationMail({ email, firstName, requestType }) {
-  const displayName = String(firstName || "").trim() || "bonjour";
-  const requestTypeLabelFr = requestType === "photographer" ? "Photographe" : "Presse";
-  const requestTypeLabelEn = requestType === "photographer" ? "Photographer" : "Press";
-  const zonesFr = requestType === "photographer" ? "Mixed Zone et Infield" : "Mixed Zone";
-  const zonesEn = requestType === "photographer" ? "Mixed Zone and Infield" : "Mixed Zone";
+  const hello = pressGreeting(firstName);
+  const helloText = {
+    fr: String(firstName || "").trim() ? `Bonjour ${String(firstName).trim()},` : "Bonjour,",
+    en: String(firstName || "").trim() ? `Hello ${String(firstName).trim()},` : "Hello,",
+  };
+  const { typeFr, typeEn, zonesFr, zonesEn } = pressTypeLabels(requestType);
+  const contactLink = `<a href="mailto:${PRESS_CONTACT_EMAIL}">${PRESS_CONTACT_EMAIL}</a>`;
 
   return {
     type: "press-registration-confirmation",
     to: email,
     subject: "Demande d'accréditation presse reçue / Press accreditation request received",
-    body: `Bonjour ${displayName},
+    body: `${helloText.fr}
 
-Votre demande d'accréditation presse (${requestTypeLabelFr}) a bien été reçue et est en cours d'examen.
+Votre demande d'accréditation presse a bien été reçue et est en cours d'examen.
 
-Type de demande : ${requestTypeLabelFr}
+Type de demande : ${typeFr}
 Zones d'accès (si acceptée) : ${zonesFr}
+Code de conduite médias : EBU Sport « Raising the Bar », accepté
 
-Vous recevrez une réponse dans les prochains jours.
-
-À bientôt,
-L'équipe CMCM Luxembourg Indoor Meeting
+Vous recevrez une réponse par e-mail dans les prochains jours. Pour toute question : ${PRESS_CONTACT_EMAIL}
 
 ---
 
-Hello ${displayName},
+${helloText.en}
 
-Your press accreditation request (${requestTypeLabelEn}) has been received and is under review.
+Your press accreditation request has been received and is under review.
 
-Request type: ${requestTypeLabelEn}
+Request type: ${typeEn}
 Access zones (if accepted): ${zonesEn}
+Media code of conduct: EBU Sport "Raising the Bar", accepted
 
-You will receive a response within the next few days.
+You will receive an answer by e-mail within the next few days. Any question: ${PRESS_CONTACT_EMAIL}
 
-See you soon,
-The CMCM Luxembourg Indoor Meeting team`,
+${PRESS_SIGNATURE_TEXT}`,
     html: buildBrandedEmailShell({
       title: "Demande d'accréditation presse",
       preheader: "Votre demande d'accréditation presse a bien été reçue / Your press accreditation request has been received.",
       content: `
-        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">Bonjour ${displayName},</p>
-        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
+        <p style="${MAIL_P}">${hello.fr}</p>
+        <p style="${MAIL_P}">
           Votre <strong>demande d'accréditation presse</strong> a bien été reçue et est en cours d'examen.
         </p>
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 28px 0;border-collapse:collapse;">
-          <tr>
-            <td style="padding:20px;background:#f6f9fc;border:1px solid #dbe4f0;border-radius:16px;">
-              <p style="margin:0 0 6px 0;font-size:14px;"><strong>Type de demande</strong></p>
-              <p style="margin:0 0 16px 0;font-size:16px;">${requestTypeLabelFr}</p>
-              <p style="margin:0 0 6px 0;font-size:14px;"><strong>Zones d'accès (si acceptée)</strong></p>
-              <p style="margin:0 0 16px 0;font-size:16px;">${zonesFr}</p>
-              <p style="margin:0 0 6px 0;font-size:14px;"><strong>Statut</strong></p>
-              <p style="margin:0;font-size:16px;">En cours d'examen</p>
-            </td>
-          </tr>
-        </table>
-        <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">
-          Vous recevrez une réponse dans les prochains jours.
+        ${pressInfoBox([
+          ["Type de demande", typeFr],
+          ["Zones d'accès (si acceptée)", zonesFr],
+          ["Code de conduite médias", "EBU Sport « Raising the Bar », accepté"],
+          ["Statut", "En cours d'examen"],
+        ])}
+        <p style="${MAIL_P}">
+          Vous recevrez une réponse par e-mail dans les prochains jours. Pour toute question : ${contactLink}.
         </p>
         ${englishBox(`
-          <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;">Hello ${displayName},</p>
-          <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;">
+          <p style="${MAIL_P_EN}">${hello.en}</p>
+          <p style="${MAIL_P_EN}">
             Your <strong>press accreditation request</strong> has been received and is under review.
           </p>
-          <p style="margin:0 0 6px 0;font-size:14px;"><strong>Request type</strong></p>
-          <p style="margin:0 0 12px 0;font-size:16px;">${requestTypeLabelEn}</p>
-          <p style="margin:0 0 6px 0;font-size:14px;"><strong>Access zones (if accepted)</strong></p>
-          <p style="margin:0 0 12px 0;font-size:16px;">${zonesEn}</p>
-          <p style="margin:0 0 6px 0;font-size:14px;"><strong>Status</strong></p>
-          <p style="margin:0;font-size:16px;">Under review</p>
+          <p style="${MAIL_LABEL}"><strong>Request type</strong></p>
+          <p style="${MAIL_VALUE}">${typeEn}</p>
+          <p style="${MAIL_LABEL}"><strong>Access zones (if accepted)</strong></p>
+          <p style="${MAIL_VALUE}">${zonesEn}</p>
+          <p style="${MAIL_LABEL}"><strong>Media code of conduct</strong></p>
+          <p style="${MAIL_VALUE}">EBU Sport "Raising the Bar", accepted</p>
+          <p style="${MAIL_LABEL}"><strong>Status</strong></p>
+          <p style="${MAIL_VALUE}">Under review</p>
+          <p style="margin:0;font-size:16px;line-height:1.7;">
+            You will receive an answer by e-mail within the next few days. Any question: ${contactLink}.
+          </p>
         `)}
-        <p style="margin:0;font-size:15px;line-height:1.7;">
-          À bientôt,<br />
-          <strong>L'équipe CMCM Luxembourg Indoor Meeting</strong>
-        </p>
+        ${PRESS_SIGNATURE_HTML}
       `,
     }),
   };
 }
 
-export function buildPressRegistrationDecisionMail({ email, firstName, requestType, decision, rejectionComment }) {
-  const displayName = String(firstName || "").trim() || "bonjour";
-  const requestTypeLabelFr = requestType === "photographer" ? "Photographe" : "Presse";
-  const requestTypeLabelEn = requestType === "photographer" ? "Photographer" : "Press";
-  const isAccepted = decision === "accepted";
-  const zonesFr = requestType === "photographer" ? "Mixed Zone et Infield" : "Mixed Zone";
-  const zonesEn = requestType === "photographer" ? "Mixed Zone and Infield" : "Mixed Zone";
+// Décision sur une demande presse. eventDate / venue viennent de l'édition
+// active (Statistiques › Éditions), comme pour les mails U14 : rien n'est
+// écrit en dur ici. Le badge se retire à l'accueil Staff de la Coque
+// (accueil bénévoles, juges et presse, cf. plan de la Coque).
+export function buildPressRegistrationDecisionMail({
+  email,
+  firstName,
+  requestType,
+  decision,
+  rejectionComment,
+  eventDate,
+  venue,
+  editionYear,
+}) {
+  const hello = pressGreeting(firstName);
+  const plainName = String(firstName || "").trim();
+  const helloText = { fr: plainName ? `Bonjour ${plainName},` : "Bonjour,", en: plainName ? `Hello ${plainName},` : "Hello," };
+  const { typeFr, typeEn, zonesFr, zonesEn } = pressTypeLabels(requestType);
+  const contactLink = `<a href="mailto:${PRESS_CONTACT_EMAIL}">${PRESS_CONTACT_EMAIL}</a>`;
+  const meetingName = editionYear ? `CMCM Luxembourg Indoor Meeting ${editionYear}` : "CMCM Luxembourg Indoor Meeting";
 
-  if (isAccepted) {
+  if (decision === "accepted") {
+    const dateFr = formatMailDate(eventDate, "fr-LU");
+    const dateEn = formatMailDate(eventDate, "en-GB");
+    const place = escapeMailHtml(venue || "Coque, Luxembourg");
+    const deskFr = "Accueil Staff (accueil bénévoles, juges et presse), où les badges sont retirés";
+    const deskEn = "Staff desk (volunteers, judges and press welcome), where badges are collected";
+    const codeLinkFr = `<a href="${PRESS_MEDIA_CODE_URL}">lignes directrices EBU Sport « Raising the Bar »</a>`;
+    const codeLinkEn = `<a href="${PRESS_MEDIA_CODE_URL}">EBU Sport "Raising the Bar" guidelines</a>`;
+
+    const rowsFr = [
+      ["Type d'accréditation", typeFr],
+      ["Zones d'accès", zonesFr],
+      ...(dateFr ? [["Date", dateFr]] : []),
+      ["Lieu", place],
+      ["Retrait du badge", deskFr],
+      ["Briefing presse obligatoire", `${PRESS_BRIEFING_TIME}, le jour du meeting`],
+    ];
+
     return {
       type: "press-registration-accepted",
       to: email,
-      subject: "Accréditation presse acceptée / Press accreditation accepted — CMCM Luxembourg Indoor Meeting",
-      body: `Bonjour ${displayName},
+      subject: `Accréditation presse acceptée / Press accreditation accepted — ${meetingName}`,
+      body: `${helloText.fr}
 
-Votre demande d'accréditation presse (${requestTypeLabelFr}) a été acceptée pour le CMCM Luxembourg Indoor Meeting.
+Votre demande d'accréditation presse a été acceptée pour le ${meetingName}.
 
+Type d'accréditation : ${typeFr}
 Zones d'accès : ${zonesFr}
+${dateFr ? `Date : ${dateFr}\n` : ""}Lieu : ${venue || "Coque, Luxembourg"}
+Retrait du badge : ${deskFr}
+Briefing presse obligatoire : ${PRESS_BRIEFING_TIME}, le jour du meeting
 
-Votre badge vous sera remis le jour du meeting. Merci de vous présenter à l'accueil presse dès votre arrivée.
-
-À bientôt,
-L'équipe CMCM Luxembourg Indoor Meeting
+La présence au briefing est obligatoire : merci d'arriver assez tôt pour retirer votre badge avant ${PRESS_BRIEFING_TIME.split(" ")[0]}. Votre badge est nominatif : merci de le retirer muni d'une pièce d'identité et de le porter de façon visible pendant tout le meeting.
+Rappel : vous vous êtes engagé(e) à respecter les lignes directrices EBU Sport « Raising the Bar » (${PRESS_MEDIA_CODE_URL}).
+Pour toute question : ${PRESS_CONTACT_EMAIL}
 
 ---
 
-Hello ${displayName},
+${helloText.en}
 
-Your press accreditation request (${requestTypeLabelEn}) has been accepted for the CMCM Luxembourg Indoor Meeting.
+Your press accreditation request has been accepted for the ${meetingName}.
 
+Accreditation type: ${typeEn}
 Access zones: ${zonesEn}
+${dateEn ? `Date: ${dateEn}\n` : ""}Venue: ${venue || "Coque, Luxembourg"}
+Badge collection: ${deskEn}
+Mandatory press briefing: ${PRESS_BRIEFING_TIME}, on meeting day
 
-Your badge will be handed to you on the day of the meeting. Please check in at the press desk upon arrival.
+Attending the briefing is mandatory: please arrive early enough to collect your badge before ${PRESS_BRIEFING_TIME.split(" ")[0]}. Your badge is personal: please collect it with an ID and wear it visibly throughout the meeting.
+Reminder: you agreed to follow the EBU Sport "Raising the Bar" guidelines (${PRESS_MEDIA_CODE_URL}).
+Any question: ${PRESS_CONTACT_EMAIL}
 
-See you soon,
-The CMCM Luxembourg Indoor Meeting team`,
+${PRESS_SIGNATURE_TEXT}`,
       html: buildBrandedEmailShell({
         title: "Accréditation presse acceptée",
         preheader: "Votre accréditation presse a été acceptée / Your press accreditation has been accepted.",
         content: `
-          <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">Bonjour ${displayName},</p>
-          <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-            Votre <strong>demande d'accréditation presse</strong> a été <strong>acceptée</strong> pour le
-            <strong>CMCM Luxembourg Indoor Meeting</strong>.
+        <p style="${MAIL_P}">${hello.fr}</p>
+        <p style="${MAIL_P}">
+          Votre <strong>demande d'accréditation presse</strong> a été <strong>acceptée</strong> pour le
+          <strong>${meetingName}</strong>.
+        </p>
+        ${pressInfoBox(rowsFr)}
+        <p style="${MAIL_P}">
+          La présence au <strong>briefing presse</strong> est obligatoire : merci d'arriver assez tôt pour retirer votre badge
+          avant ${PRESS_BRIEFING_TIME.split(" ")[0]}. Votre badge est nominatif : merci de le retirer muni d'une pièce d'identité
+          et de le porter de façon visible pendant tout le meeting.
+        </p>
+        <p style="${MAIL_P}">
+          Rappel : vous vous êtes engagé(e) à respecter les ${codeLinkFr} dans toutes les images, vidéos et contenus produits pendant le meeting.
+        </p>
+        <p style="${MAIL_P}">Pour toute question : ${contactLink}.</p>
+        ${englishBox(`
+          <p style="${MAIL_P_EN}">${hello.en}</p>
+          <p style="${MAIL_P_EN}">
+            Your <strong>press accreditation request</strong> has been <strong>accepted</strong> for the
+            <strong>${meetingName}</strong>.
           </p>
-          <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 28px 0;border-collapse:collapse;">
-            <tr>
-              <td style="padding:20px;background:#f0faf4;border:1px solid #b7e4c7;border-radius:16px;">
-                <p style="margin:0 0 6px 0;font-size:14px;"><strong>Type d'accréditation</strong></p>
-                <p style="margin:0 0 16px 0;font-size:16px;">${requestTypeLabelFr}</p>
-                <p style="margin:0 0 6px 0;font-size:14px;"><strong>Zones d'accès</strong></p>
-                <p style="margin:0;font-size:16px;">${zonesFr}</p>
-              </td>
-            </tr>
-          </table>
-          <p style="margin:0 0 28px 0;font-size:16px;line-height:1.7;">
-            Votre badge vous sera remis le jour du meeting. Merci de vous présenter à l'<strong>accueil presse</strong> dès votre arrivée.
+          <p style="${MAIL_LABEL}"><strong>Accreditation type</strong></p>
+          <p style="${MAIL_VALUE}">${typeEn}</p>
+          <p style="${MAIL_LABEL}"><strong>Access zones</strong></p>
+          <p style="${MAIL_VALUE}">${zonesEn}</p>
+          ${dateEn ? `<p style="${MAIL_LABEL}"><strong>Date</strong></p>
+          <p style="${MAIL_VALUE}">${dateEn}</p>` : ""}
+          <p style="${MAIL_LABEL}"><strong>Venue</strong></p>
+          <p style="${MAIL_VALUE}">${place}</p>
+          <p style="${MAIL_LABEL}"><strong>Badge collection</strong></p>
+          <p style="${MAIL_VALUE}">${deskEn}</p>
+          <p style="${MAIL_LABEL}"><strong>Mandatory press briefing</strong></p>
+          <p style="${MAIL_VALUE}">${PRESS_BRIEFING_TIME}, on meeting day</p>
+          <p style="${MAIL_P_EN}">
+            Attending the <strong>press briefing</strong> is mandatory: please arrive early enough to collect your badge before ${PRESS_BRIEFING_TIME.split(" ")[0]}.
+            Your badge is personal: please collect it with an ID and wear it visibly throughout the meeting.
           </p>
-          ${englishBox(`
-            <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;">Hello ${displayName},</p>
-            <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;">
-              Your <strong>press accreditation request</strong> has been <strong>accepted</strong> for the
-              <strong>CMCM Luxembourg Indoor Meeting</strong>.
-            </p>
-            <p style="margin:0 0 6px 0;font-size:14px;"><strong>Accreditation type</strong></p>
-            <p style="margin:0 0 12px 0;font-size:16px;">${requestTypeLabelEn}</p>
-            <p style="margin:0 0 6px 0;font-size:14px;"><strong>Access zones</strong></p>
-            <p style="margin:0 0 12px 0;font-size:16px;">${zonesEn}</p>
-            <p style="margin:0;font-size:16px;line-height:1.7;">
-              Your badge will be handed to you on the day of the meeting. Please check in at the <strong>press desk</strong> upon arrival.
-            </p>
-          `)}
-          <p style="margin:0;font-size:15px;line-height:1.7;">
-            À bientôt,<br />
-            <strong>L'équipe CMCM Luxembourg Indoor Meeting</strong>
+          <p style="${MAIL_P_EN}">
+            Reminder: you agreed to follow the ${codeLinkEn} in all images, videos and content produced during the meeting.
           </p>
-        `,
+          <p style="margin:0;font-size:16px;line-height:1.7;">Any question: ${contactLink}.</p>
+        `)}
+        ${PRESS_SIGNATURE_HTML}
+      `,
       }),
     };
   }
 
+  const reasonText = String(rejectionComment || "").trim();
+  const reasonHtml = escapeMailHtml(reasonText).replace(/\n/g, "<br />");
+
   return {
     type: "press-registration-rejected",
     to: email,
-    subject: "Demande d'accréditation presse — CMCM Luxembourg Indoor Meeting",
-    body: `Bonjour ${displayName},
+    subject: `Demande d'accréditation presse / Press accreditation request — ${meetingName}`,
+    body: `${helloText.fr}
 
-Nous avons bien étudié votre demande d'accréditation presse (${requestTypeLabelFr}).
+Merci pour votre intérêt pour le ${meetingName}. Nous avons bien étudié votre demande d'accréditation presse (${typeFr}).
 
-Après examen, nous ne sommes pas en mesure de donner suite à votre demande pour cette édition.${rejectionComment ? `\n\nMotif : ${rejectionComment}` : ""}
+Nous sommes au regret de ne pas pouvoir y donner suite pour cette édition.${reasonText ? `\n\nMotif : ${reasonText}` : ""}
 
-À bientôt,
-L'équipe CMCM Luxembourg Indoor Meeting
+Pour toute question : ${PRESS_CONTACT_EMAIL}
 
 ---
 
-Hello ${displayName},
+${helloText.en}
 
-We have reviewed your press accreditation request (${requestTypeLabelEn}).
+Thank you for your interest in the ${meetingName}. We have reviewed your press accreditation request (${typeEn}).
 
-After consideration, we are unable to grant your request for this edition.${rejectionComment ? `\n\nReason: ${rejectionComment}` : ""}
+We regret that we are unable to grant it for this edition.${reasonText ? `\n\nReason: ${reasonText}` : ""}
 
-See you soon,
-The CMCM Luxembourg Indoor Meeting team`,
+Any question: ${PRESS_CONTACT_EMAIL}
+
+${PRESS_SIGNATURE_TEXT}`,
     html: buildBrandedEmailShell({
       title: "Demande d'accréditation presse",
-      preheader: "Suite donnée à votre demande d'accréditation presse.",
+      preheader: "Suite donnée à votre demande d'accréditation presse / Answer to your press accreditation request.",
       content: `
-        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">Bonjour ${displayName},</p>
-        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Nous avons bien étudié votre <strong>demande d'accréditation presse</strong> (${requestTypeLabelFr}).
+        <p style="${MAIL_P}">${hello.fr}</p>
+        <p style="${MAIL_P}">
+          Merci pour votre intérêt pour le <strong>${meetingName}</strong>. Nous avons bien étudié votre
+          <strong>demande d'accréditation presse</strong> (${typeFr}).
         </p>
-        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
-          Après examen, nous ne sommes pas en mesure de donner suite à votre demande pour cette édition.
+        <p style="${MAIL_P}">
+          Nous sommes au regret de ne pas pouvoir y donner suite pour cette édition.
         </p>
-        ${rejectionComment ? `
-        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 28px 0;border-collapse:collapse;">
-          <tr>
-            <td style="padding:20px;background:#f6f9fc;border:1px solid #dbe4f0;border-radius:16px;">
-              <p style="margin:0 0 6px 0;font-size:14px;"><strong>Motif</strong></p>
-              <p style="margin:0;font-size:16px;">${rejectionComment}</p>
-            </td>
-          </tr>
-        </table>` : ""}
+        ${reasonText ? pressInfoBox([["Motif", reasonHtml]]) : ""}
+        <p style="${MAIL_P}">Pour toute question : ${contactLink}.</p>
         ${englishBox(`
-          <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;">Hello ${displayName},</p>
-          <p style="margin:0 0 12px 0;font-size:16px;line-height:1.7;">
-            We have reviewed your <strong>press accreditation request</strong> (${requestTypeLabelEn}).
+          <p style="${MAIL_P_EN}">${hello.en}</p>
+          <p style="${MAIL_P_EN}">
+            Thank you for your interest in the <strong>${meetingName}</strong>. We have reviewed your
+            <strong>press accreditation request</strong> (${typeEn}).
           </p>
-          <p style="margin:0;font-size:16px;line-height:1.7;">
-            After consideration, we are unable to grant your request for this edition.
+          <p style="${MAIL_P_EN}">
+            We regret that we are unable to grant it for this edition.
           </p>
-          ${rejectionComment ? `<p style="margin:12px 0 0 0;font-size:16px;"><strong>Reason:</strong> ${rejectionComment}</p>` : ""}
+          ${reasonText ? `<p style="${MAIL_P_EN}"><strong>Reason:</strong> ${reasonHtml}</p>` : ""}
+          <p style="margin:0;font-size:16px;line-height:1.7;">Any question: ${contactLink}.</p>
         `)}
-        <p style="margin:0;font-size:15px;line-height:1.7;">
-          À bientôt,<br />
-          <strong>L'équipe CMCM Luxembourg Indoor Meeting</strong>
-        </p>
+        ${PRESS_SIGNATURE_HTML}
       `,
     }),
   };

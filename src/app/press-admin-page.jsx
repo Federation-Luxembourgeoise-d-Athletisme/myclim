@@ -12,6 +12,8 @@ import {
 import { db } from "../services/firebase";
 import { ACCREDITATION_PRINT_STATUS_OPTIONS } from "./accreditation-config";
 import { useTr } from "./use-tr";
+import { useActiveEdition } from "./edition";
+import { useMeetingEditions } from "./meeting-history-hooks";
 
 // ─── Constantes ───────────────────────────────────────────────────────────────
 
@@ -193,6 +195,15 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
   const [showRejectForm, setShowRejectForm] = useState(false);
   const [actionStatus, setActionStatus] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
+  // Date, lieu et année du mail de décision : édition active, comme les mails U14.
+  const { activeEditionId } = useActiveEdition();
+  const { editions } = useMeetingEditions();
+  const activeEdition = editions.find((edition) => String(edition.year || edition.id) === String(activeEditionId)) || null;
+  const editionMailContext = {
+    eventDate: activeEdition?.date || null,
+    venue: activeEdition?.venue || "",
+    editionYear: activeEdition?.year || activeEditionId || "",
+  };
 
   useEffect(() => {
     const unsubscribe = onSnapshot(
@@ -257,6 +268,7 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
               email: registration.email,
               firstName: registration.firstName,
               requestType: registration.requestType,
+              ...editionMailContext,
               decision: "accepted",
             }),
           );
@@ -299,6 +311,7 @@ function RequestsTab({ Panel, loadMailQueueModule }) {
               email: registration.email,
               firstName: registration.firstName,
               requestType: registration.requestType,
+              ...editionMailContext,
               decision: "rejected",
               rejectionComment: rejectionComment.trim(),
             }),
