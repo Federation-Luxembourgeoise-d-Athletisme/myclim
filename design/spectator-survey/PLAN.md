@@ -26,7 +26,7 @@ Phrase d'accroche : *« Hi! We're doing a 1-minute anonymous survey for the meet
    - 2a. Si Car : how many people in the car? *(= Q2a)*
    - 2b. Si Bike : did you use the bike parking? *(= Q2b)*
 3. Before coming, did you see information on how to get here by public transport, on foot or by bike? *(= Q3, sans la sous-question)*
-4. Which of these have you noticed so far? Water refill · Reusable cups · Sorting bins · Plant-based / local food · Sustainability stand · None *(= Q5a, « so far » car la personne n'a peut-être pas encore tout vu)*
+4. Which of these have you noticed so far? Water refill · Reusable cups · Sorting bins · Plant-based / local food · None *(= Q5a, « so far » car la personne n'a peut-être pas encore tout vu)*
 5. Age group *(= Q14, l'enquêteur montre l'écran)*
 6. *Rempli par l'enquêteur, sans poser de question :* moment (avant les courses / pendant les courses / après), lieu (file d'entrée / hall / bar / tribune).
 7. Dernière phrase : *« Thanks! If you have 3 more minutes, scan this for the full survey »* + carte avec QR code vers `/survey`.
@@ -35,13 +35,13 @@ Pas de question sur le genre, l'accès, l'accueil ou les engagements durables à
 
 **Règles pour les enquêteurs** (à mettre dans le handbook LUNEX) :
 - **Quand** : file d'entrée et hall de 14h00 à 15h30 (avant les courses), bar, pauses entre les séries. Jamais pendant une course.
-- **Au hasard** : une personne sur 5 dans la file, ou la 3e personne qui passe devant le stand, pas les gens qui ont l'air sympas.
+- **Au hasard** : une personne sur 5 dans la file, ou la 3e personne qui passe devant l'enquêteur, pas les gens qui ont l'air sympas.
 - **Une personne par groupe**, un adulte.
 - **Objectif** : 150 à 200 réponses au total, soit environ 40 par enquêteur pour 4 à 5 enquêteurs.
 - On note la réponse telle qu'elle est donnée, sans la reformuler.
 
 ### Version complète en ligne
-Le questionnaire complet ci-dessous (section 1). Diffusion : affiches A5 sur des sièges, cartes QR données par les enquêteurs, écran géant, annonce du speaker en fin de meeting, lien dans `/links`, post réseaux le dimanche soir. Elle peut aussi tourner sur une tablette au stand durabilité / Mentimeter « constructive feedback ».
+Le questionnaire complet ci-dessous (section 1). Diffusion : affiches A5 sur des sièges, cartes QR données par les enquêteurs, écran géant, annonce du speaker en fin de meeting, lien dans `/links`, post réseaux le dimanche soir. L'écran TV renvoie aussi vers elle après chaque feedback.
 Comme on la remplit plutôt à la fin ou le soir, les questions « after today » y ont du sens.
 
 ## 0 bis. Écran TV « nuage de mots » (feedback en direct)
@@ -51,7 +51,7 @@ Une TV dans le hall affiche un QR code et un nuage de mots qui grandit en direct
 **Question** : *What's your recommendation or feedback on the meeting organisation?*
 Sous la zone de texte : *In a few words — your answer appears on the screen!* Un nuage de mots fonctionne mal avec des phrases longues : les mots vides (« the », « was », « very »…) sont retirés et on incite à répondre court (60 caractères au plus).
 
-C'est aussi le stand **« constructive feedback »** prévu dans le dossier ABW à la place du registre des plaintes. Il peut remplacer Mentimeter : pas d'abonnement, et les réponses restent dans MyCLIM pour le rapport.
+Il n'y a pas de stand durabilité : c'est cet écran qui joue le rôle du point **« constructive feedback »** prévu dans le dossier ABW à la place du registre des plaintes. Il peut remplacer Mentimeter : pas d'abonnement, et les réponses restent dans MyCLIM pour le rapport.
 
 **Ce qu'on construit :**
 1. **Page de réponse `/feedback`** (publique, téléphone) : la question, une zone de texte, « Send ». Ensuite : « Thanks! Look at the screen 👀 » et un lien vers le questionnaire complet `/survey`. On peut renvoyer une autre réponse (5 au plus par téléphone).
@@ -63,7 +63,7 @@ C'est aussi le stand **« constructive feedback »** prévu dans le dossier ABW 
 3. **Modération** : un écran public sans contrôle, c'est risqué (insultes, noms de personnes, blagues). Deux réglages au choix dans l'écran de modération :
    - **auto** (par défaut) : liste de mots interdits EN / FR / DE / LU, les réponses qui en contiennent ne s'affichent jamais ; le modérateur peut masquer une réponse ou un mot d'un tap ;
    - **validation** : rien ne s'affiche avant qu'un modérateur ait validé.
-   Écran **`/app/feedback-live`** (admin, gestionnaire et la personne du stand), sur téléphone : flux des réponses avec « Masquer », liste des mots masqués, bouton « Vider l'écran » pour repartir à zéro.
+   Écran **`/app/feedback-live`** (admin, gestionnaire et la personne qui modère), sur téléphone : flux des réponses avec « Masquer », liste des mots masqués, bouton « Vider l'écran » pour repartir à zéro.
 4. **Base** : collection `liveFeedback` : `edition`, `text`, `lang`, `createdAt`, `hidden`. Règle : création sans connexion, `text` de 1 à 60 caractères, `hidden == false`, `createdAt == request.time` ; lecture publique seulement des réponses non masquées (l'écran TV en a besoin) ; masquage et suppression par admin / gestionnaire.
 5. **Résultats** : les réponses s'ajoutent à la page de résultats du questionnaire (onglet « Feedback live ») avec l'export Excel.
 
@@ -91,7 +91,7 @@ Les questions conditionnelles (« If car… », « If yes… ») ne s'affichent 
    - 4a. *(ancienne Q6, seulement si Yes)* **Where did you hear about them?** *(plusieurs réponses)* Event website · Social media · E-mail or ticket · Posters / roll-ups · Announcements in the arena · Athlete ambassadors · CMCM stand · Other
      → « I haven't seen any » disparaît : c'est déjà la réponse No à la Q4. Correction aussi d'une virgule qui manquait entre « Announcements » et « Athlete ambassadors ».
 5. *(ancienne Q7, coupée en deux questions simples au lieu d'un tableau à 3 colonnes)*
-   - 5a. **Which of these did you notice today?** *(plusieurs réponses)* Water refill stations · Reusable cups and tableware · Waste sorting bins · Plant-based or local food · Sustainability stand · None of these
+   - 5a. **Which of these did you notice today?** *(plusieurs réponses)* Water refill stations · Reusable cups and tableware · Waste sorting bins · Plant-based or local food · None of these
    - 5b. *Pour ceux cochés en 5a seulement :* **Which of them did you use or visit?** *(plusieurs réponses, même liste filtrée)*
 6. **Did you see information about air quality at the event?** Yes · No
    - 6a. *Si Yes :* **How aware are you now of how travel choices affect air quality?** 1 (not at all) → 5 (very)
@@ -170,7 +170,6 @@ Encore ouvert :
 ### Écran TV : les possibilités
 **Où :**
 - **Hall d'entrée, près du bar** : là où les gens attendent et ont leur téléphone en main. Le plus de réponses. *Recommandé.*
-- **Au stand durabilité** : cohérent avec le dossier ABW, mais moins de passage.
 - **Sur le grand écran de l'arena**, en plus de la TV : quelques passages de 30 secondes entre les séries (QR + nuage). Très visible, à caler avec la régie vidéo.
 - Zone VIP : peu de monde, à éviter comme emplacement principal.
 
