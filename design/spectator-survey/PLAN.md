@@ -141,7 +141,7 @@ Modèle à suivre : le quiz public `/quiz`, qui enregistre déjà des réponses 
    - Lecture et suppression : admin / gestionnaire ; aucune modification.
    - Ajouter un test des deux règles dans `tests/`.
 5. **Ouverture et fermeture** : un interrupteur « Questionnaire ouvert » dans les réglages de l'édition. Fermé, la page publique affiche « The survey is closed » (le mode enquêteur reste utilisable pour les tests).
-6. **Page de résultats** `/app/…` (admin + gestionnaire), avec un filtre **Tous / Enquêteurs / En ligne** :
+6. **Page de résultats** dans la nouvelle entrée de menu **Durabilité** `/app/durabilite` (admin + gestionnaire ; onglets Questionnaire · Feedback live · Modération), avec un filtre **Tous / Enquêteurs / En ligne** :
    - en tête, les chiffres utiles au rapport ABW : nombre de réponses (par format), **% de mobilité douce** (marche + vélo + transports en commun) calculé **sur les réponses enquêteurs**, l'échantillon au hasard, personnes par voiture en moyenne, % qui connaissaient nos engagements, % qui ont vu l'info sur la qualité de l'air ;
    - un tableau compact de résultats par question, puis les textes libres ;
    - pendant le meeting : nombre de réponses par enquêteur et par heure, pour voir si l'objectif de 150 à 200 est en route ;
@@ -153,12 +153,35 @@ Modèle à suivre : le quiz public `/quiz`, qui enregistre déjà des réponses 
 
 Ordre conseillé si la journée est courte : questions + `/survey` → écran TV (le plus visible) → mode enquêteur → page de résultats (elle peut attendre après le meeting).
 
-## 3. À décider avant de commencer
-- **Langues** : anglais seul (comme le roadbook) ou EN / FR / DE ? Le public de la Coque est surtout luxembourgeois : je recommande EN + FR + DE.
-- **Adresse** : `/survey` ?
-- **Tranches d'âge** : celles de la section F conviennent-elles ?
-- **Période d'ouverture** : dimanche 17/01 dès l'ouverture des portes, jusqu'au 31/01 ?
-- **Résultats** : nouvel onglet dans Statistiques, ou entrée « Durabilité » dans le menu ?
-- **Enquêteurs** : quels étudiants LUNEX, combien (4 à 5 ?), sur quels créneaux ? Ils sont déjà pris le dimanche matin : à caler avec leurs postes.
-- **Écran TV** : où (hall, stand durabilité, zone VIP ?), quelle TV et quel ordinateur ou clé pour l'afficher, qui modère pendant le meeting ? Mode auto ou validation ? Remplace-t-on Mentimeter ?
+## 3. Décisions
+
+Décidé le 14/12 :
+- **Langues** : questions en **EN / FR / DE** (choix de langue en haut de `/survey` et `/feedback`, langue du téléphone par défaut). Les réponses gardent les mêmes codes quelle que soit la langue.
+- **Adresse** : `/survey` ✔
+- **Tranches d'âge** : celles de la section F ✔
+- **Résultats** : nouvelle entrée **« Durabilité »** dans le menu de l'app (admin + gestionnaire), qui regroupe les résultats du questionnaire, le feedback live et la modération.
+- **Modération de l'écran TV** : **mode auto** (liste de mots interdits + masquage d'un tap).
+
+Encore ouvert :
+- **Période d'ouverture** : par défaut dimanche 17/01 dès l'ouverture des portes jusqu'au 31/01 (l'interrupteur permet de changer).
+- **Enquêteurs** : à voir plus tard avec les deux responsables sustainability.
+- **Écran TV** : emplacement, matériel, Mentimeter (possibilités ci-dessous).
+
+### Écran TV : les possibilités
+**Où :**
+- **Hall d'entrée, près du bar** : là où les gens attendent et ont leur téléphone en main. Le plus de réponses. *Recommandé.*
+- **Au stand durabilité** : cohérent avec le dossier ABW, mais moins de passage.
+- **Sur le grand écran de l'arena**, en plus de la TV : quelques passages de 30 secondes entre les séries (QR + nuage). Très visible, à caler avec la régie vidéo.
+- Zone VIP : peu de monde, à éviter comme emplacement principal.
+
+**Matériel :**
+- **TV de la Coque** s'il y en a dans le hall : à demander à la Coque.
+- **TV louée ou prêtée + ordinateur portable en HDMI**, navigateur en plein écran : le plus simple et le plus fiable.
+- **TV connectée** avec son navigateur, ou une clé (Fire TV, Chromecast) : marche souvent, mais à tester avant, certaines plantent sur les animations.
+- Dans tous les cas : réseau filaire ou wifi Coque testé la semaine avant, et la TV allumée en continu (veille désactivée).
+
+**Mentimeter :**
+- **Remplacer** : rien à payer, l'affiche et le QR sont aux couleurs du meeting, les réponses restent dans MyCLIM pour le rapport ABW.
+- **Garder Mentimeter en secours** : on prépare la même question dans Mentimeter, au cas où notre écran ne marcherait pas le jour J.
+
 - **Langue des interviews** : l'enquêteur parle la langue de la personne ; l'écran enquêteur peut rester en anglais (ou en français) puisque c'est lui qui le lit.
