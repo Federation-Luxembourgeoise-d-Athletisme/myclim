@@ -1449,9 +1449,10 @@ const PRESS_CONTACT_EMAIL = "events@fla.lu";
 const PRESS_MEDIA_CODE_URL =
   "https://ebu.ch/news/2026/06/new-ebu-guidelines-tackle-harmful-stereotypes-in-women-s-athletics-coverage";
 
-// Briefing presse obligatoire le jour du meeting (Plan Com 2027 : « Photographer
-// Briefing », dimanche 14:00–14:15). À ajuster ici si l'horaire change.
-const PRESS_BRIEFING_TIME = "14:00 – 14:15";
+// Briefing photographes obligatoire le jour du meeting (Plan Com 2027 :
+// « Photographer Briefing », dimanche 14:00–14:15). Seulement dans le mail des
+// photographes acceptés, pas des journalistes. À ajuster ici si l'horaire change.
+const PHOTOGRAPHER_BRIEFING_TIME = "14:00 – 14:15";
 
 const MAIL_P = "margin:0 0 18px 0;font-size:16px;line-height:1.7;";
 const MAIL_P_EN = "margin:0 0 12px 0;font-size:16px;line-height:1.7;";
@@ -1606,6 +1607,14 @@ export function buildPressRegistrationDecisionMail({
     const deskEn = "Staff desk (volunteers, judges and press welcome), where badges are collected";
     const codeLinkFr = `<a href="${PRESS_MEDIA_CODE_URL}">lignes directrices EBU Sport « Raising the Bar »</a>`;
     const codeLinkEn = `<a href="${PRESS_MEDIA_CODE_URL}">EBU Sport "Raising the Bar" guidelines</a>`;
+    const hasBriefing = requestType === "photographer";
+    const briefingStart = PHOTOGRAPHER_BRIEFING_TIME.split(" ")[0];
+    const badgeFr = hasBriefing
+      ? `La présence au briefing photographes est obligatoire : merci d'arriver assez tôt pour retirer votre badge avant ${briefingStart}. Votre badge est nominatif : merci de le retirer muni d'une pièce d'identité et de le porter de façon visible pendant tout le meeting.`
+      : "Votre badge est nominatif : merci de le retirer à votre arrivée, muni d'une pièce d'identité, et de le porter de façon visible pendant tout le meeting.";
+    const badgeEn = hasBriefing
+      ? `Attending the photographers' briefing is mandatory: please arrive early enough to collect your badge before ${briefingStart}. Your badge is personal: please collect it with an ID and wear it visibly throughout the meeting.`
+      : "Your badge is personal: please collect it on arrival with an ID and wear it visibly throughout the meeting.";
 
     const rowsFr = [
       ["Type d'accréditation", typeFr],
@@ -1613,7 +1622,7 @@ export function buildPressRegistrationDecisionMail({
       ...(dateFr ? [["Date", dateFr]] : []),
       ["Lieu", place],
       ["Retrait du badge", deskFr],
-      ["Briefing presse obligatoire", `${PRESS_BRIEFING_TIME}, le jour du meeting`],
+      ...(hasBriefing ? [["Briefing photographes obligatoire", `${PHOTOGRAPHER_BRIEFING_TIME}, le jour du meeting`]] : []),
     ];
 
     return {
@@ -1628,9 +1637,8 @@ Type d'accréditation : ${typeFr}
 Zones d'accès : ${zonesFr}
 ${dateFr ? `Date : ${dateFr}\n` : ""}Lieu : ${venue || "Coque, Luxembourg"}
 Retrait du badge : ${deskFr}
-Briefing presse obligatoire : ${PRESS_BRIEFING_TIME}, le jour du meeting
-
-La présence au briefing est obligatoire : merci d'arriver assez tôt pour retirer votre badge avant ${PRESS_BRIEFING_TIME.split(" ")[0]}. Votre badge est nominatif : merci de le retirer muni d'une pièce d'identité et de le porter de façon visible pendant tout le meeting.
+${hasBriefing ? `Briefing photographes obligatoire : ${PHOTOGRAPHER_BRIEFING_TIME}, le jour du meeting\n` : ""}
+${badgeFr}
 Rappel : vous vous êtes engagé(e) à respecter les lignes directrices EBU Sport « Raising the Bar » (${PRESS_MEDIA_CODE_URL}).
 Pour toute question : ${PRESS_CONTACT_EMAIL}
 
@@ -1644,9 +1652,8 @@ Accreditation type: ${typeEn}
 Access zones: ${zonesEn}
 ${dateEn ? `Date: ${dateEn}\n` : ""}Venue: ${venue || "Coque, Luxembourg"}
 Badge collection: ${deskEn}
-Mandatory press briefing: ${PRESS_BRIEFING_TIME}, on meeting day
-
-Attending the briefing is mandatory: please arrive early enough to collect your badge before ${PRESS_BRIEFING_TIME.split(" ")[0]}. Your badge is personal: please collect it with an ID and wear it visibly throughout the meeting.
+${hasBriefing ? `Mandatory photographers' briefing: ${PHOTOGRAPHER_BRIEFING_TIME}, on meeting day\n` : ""}
+${badgeEn}
 Reminder: you agreed to follow the EBU Sport "Raising the Bar" guidelines (${PRESS_MEDIA_CODE_URL}).
 Any question: ${PRESS_CONTACT_EMAIL}
 
@@ -1661,11 +1668,7 @@ ${PRESS_SIGNATURE_TEXT}`,
           <strong>${meetingName}</strong>.
         </p>
         ${pressInfoBox(rowsFr)}
-        <p style="${MAIL_P}">
-          La présence au <strong>briefing presse</strong> est obligatoire : merci d'arriver assez tôt pour retirer votre badge
-          avant ${PRESS_BRIEFING_TIME.split(" ")[0]}. Votre badge est nominatif : merci de le retirer muni d'une pièce d'identité
-          et de le porter de façon visible pendant tout le meeting.
-        </p>
+        <p style="${MAIL_P}">${badgeFr}</p>
         <p style="${MAIL_P}">
           Rappel : vous vous êtes engagé(e) à respecter les ${codeLinkFr} dans toutes les images, vidéos et contenus produits pendant le meeting.
         </p>
@@ -1686,12 +1689,9 @@ ${PRESS_SIGNATURE_TEXT}`,
           <p style="${MAIL_VALUE}">${place}</p>
           <p style="${MAIL_LABEL}"><strong>Badge collection</strong></p>
           <p style="${MAIL_VALUE}">${deskEn}</p>
-          <p style="${MAIL_LABEL}"><strong>Mandatory press briefing</strong></p>
-          <p style="${MAIL_VALUE}">${PRESS_BRIEFING_TIME}, on meeting day</p>
-          <p style="${MAIL_P_EN}">
-            Attending the <strong>press briefing</strong> is mandatory: please arrive early enough to collect your badge before ${PRESS_BRIEFING_TIME.split(" ")[0]}.
-            Your badge is personal: please collect it with an ID and wear it visibly throughout the meeting.
-          </p>
+          ${hasBriefing ? `<p style="${MAIL_LABEL}"><strong>Mandatory photographers' briefing</strong></p>
+          <p style="${MAIL_VALUE}">${PHOTOGRAPHER_BRIEFING_TIME}, on meeting day</p>` : ""}
+          <p style="${MAIL_P_EN}">${badgeEn}</p>
           <p style="${MAIL_P_EN}">
             Reminder: you agreed to follow the ${codeLinkEn} in all images, videos and content produced during the meeting.
           </p>
