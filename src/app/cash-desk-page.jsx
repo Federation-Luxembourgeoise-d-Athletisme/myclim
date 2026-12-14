@@ -10,6 +10,7 @@ import { getActiveRoles } from "./navigation";
 import { useTr } from "./use-tr";
 import { useLanguage } from "./language-context";
 import { mapSnapshot, useDoorData } from "./cash-desk-data";
+import { normalizeDeskName, setDeskBadgeHandedOver, useDeskBadges } from "./desk-badges";
 import {
   DOOR_ENTRY_KINDS,
   evaluateCheckIn,
@@ -24,6 +25,8 @@ const OPERATOR_STORAGE_KEY = "myclim-cash-operator";
 const POST_STORAGE_KEY = "myclim-cash-post";
 const MAX_VISIBLE_RESULTS = 30;
 const RECENT_COUNT = 8;
+// Types de badge (desk-badges, en français) pour l'écran en anglais.
+const BADGE_KIND_EN = { "Bénévole": "Volunteer", "Juge": "Judge", "Presse": "Press", "Course nationale": "National race" };
 
 function readStored(key) {
   try {
@@ -322,6 +325,96 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
 
   useEffect(() => setHighlight(0), [search]);
 
+  // Badges des boîtes rattachées à ce poste (ex. boîte « VIP » → Entrée VIP) :
+  // un invité qui a aussi un badge le voit dans sa fiche ; les autres badges
+  // sortent dans la même recherche (desk-badges.js).
+  const { badges } = useDeskBadges({ editionId: activeEditionId, postId: post.id, enabled: !editionLoading });
+  const [showBadges, setShowBadges] = useState(false);
+  const badgeByName = useMemo(() => {
+    const map = new Map();
+    badges.forEach((badge) => {
+      const key = normalizeDeskName(badge.name);
+      if (key && !map.has(key)) map.set(key, badge);
+    });
+    return map;
+  }, [badges]);
+  const badgeOf = (entry) => (entry.fullName ? badgeByName.get(normalizeDeskName(entry.fullName)) || null : null);
+  const linkedBadgeIds = useMemo(
+    () => new Set(entries.map((entry) => (entry.fullName ? badgeByName.get(normalizeDeskName(entry.fullName))?.id : null)).filter(Boolean)),
+    [entries, badgeByName],
+  );
+  const pendingBadges = badges.filter((badge) => !badge.handedOverAt);
+  const searchTerms = normalizeDeskName(search).split(" ").filter(Boolean);
+  const badgeResults = searchTerms.length
+    ? badges
+        .filter((badge) => !linkedBadgeIds.has(badge.id))
+        .filter((badge) => {
+          const haystack = normalizeDeskName(`${badge.name} ${badge.role} ${badge.kind}`);
+          return searchTerms.every((term) => haystack.includes(term));
+        })
+        .sort((left, right) => String(left.name).localeCompare(String(right.name), "fr"))
+    : [];
+
+  async function toggleBadge(badge, handedOver) {
+    setBusyKey(badge.id);
+    try {
+      await setDeskBadgeHandedOver(badge, { handedOver, operator, postName: post.name });
+      setFeedback(
+        handedOver
+          ? { type: "info", message: tr(`Badge remis à ${badge.name}.`, `Badge handed over to ${badge.name}.`) }
+          : { type: "info", message: tr(`${badge.name} — remise du badge annulée`, `${badge.name} — badge hand-over undone`) },
+      );
+      if (handedOver && !badgeOf({ fullName: badge.name })) setSearch("");
+      searchRef.current?.focus();
+    } catch (badgeError) {
+      console.error("Badge hand-over failed", badgeError);
+      setFeedback({ type: "error", message: tr("Enregistrement impossible. Vérifie internet et réessaie.", "Could not save. Check the internet connection and try again.") });
+    } finally {
+      setBusyKey("");
+    }
+  }
+
+  function renderBadgeLine(badge) {
+    if (!badge) return null;
+    return (
+      <div className={`desk-badge${badge.handedOverAt ? " is-given" : ""}`}>
+        <span className="desk-badge__label">
+          {tr("Badge", "Badge")}
+          {badge.box ? ` · ${tr("boîte", "box")} ${badge.box}` : ""}
+          {badge.handedOverAt ? ` · ${tr("remis", "handed over")} ${formatTime(Date.parse(badge.handedOverAt))}${badge.handedOverBy ? ` (${badge.handedOverBy})` : ""}` : ""}
+        </span>
+        {badge.handedOverAt ? (
+          <button type="button" className="desk-link" disabled={busyKey === badge.id} onClick={() => toggleBadge(badge, false)}>
+            {tr("Annuler", "Undo")}
+          </button>
+        ) : (
+          <button type="button" className="desk-btn desk-btn--small" disabled={busyKey === badge.id} onClick={() => toggleBadge(badge, true)}>
+            {tr("Badge remis", "Badge given")}
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  function renderBadgeCard(badge) {
+    return (
+      <li key={badge.id} className={`desk-guest desk-guest--badge ${badge.handedOverAt ? "is-done" : ""}`}>
+        <div className="desk-guest__info">
+          <div className="desk-guest__name">
+            <strong>{badge.name}</strong>
+            <span className="cash-badge cash-badge--accreditation">{tr("Badge", "Badge")}</span>
+          </div>
+          <div className="desk-guest__meta">
+            {[tr(badge.kind, BADGE_KIND_EN[badge.kind] || badge.kind), badge.role].filter(Boolean).map((part) => (
+              <span key={part}>{part}</span>
+            ))}
+          </div>
+        </div>
+        {renderBadgeLine(badge)}
+      </li>
+    );
+  }
+
   const kindLabel = (kind) => (DOOR_ENTRY_KINDS[kind] || DOOR_ENTRY_KINDS.free)[language === "fr" ? "fr" : "en"];
   const nameOf = (entry) => entry.fullName || entry.organization;
 
@@ -359,8 +452,14 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
       });
 
       if (count > 0) {
-        setFeedback({ type: "ok", entry, count, message: `${nameOf(entry)} — ${count} ${count > 1 ? tr("entrées", "entries") : tr("entrée", "entry")}` });
-        setSearch("");
+        const pendingBadge = badgeOf(entry);
+        const badgeReminder =
+          pendingBadge && !pendingBadge.handedOverAt
+            ? tr(` · badge à remettre (boîte ${pendingBadge.box})`, ` · badge to hand over (box ${pendingBadge.box})`)
+            : "";
+        setFeedback({ type: "ok", entry, count, message: `${nameOf(entry)} — ${count} ${count > 1 ? tr("entrées", "entries") : tr("entrée", "entry")}${badgeReminder}` });
+        // Un badge encore à remettre : on garde la fiche à l'écran pour le bouton « Badge remis ».
+        if (!badgeReminder) setSearch("");
       } else {
         setFeedback({ type: "info", message: tr(`${nameOf(entry)} — entrée annulée`, `${nameOf(entry)} — entry undone`) });
       }
@@ -467,7 +566,7 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
 
         {search.trim() ? (
           <>
-            {!results.length ? (
+            {!results.length && !badgeResults.length ? (
               <p className="desk-hint">
                 {tr(`Personne ne correspond à « ${search} ». Essaie le nom de famille seul ou l'organisation.`, `Nobody matches “${search}”. Try the last name only or the organisation.`)}
               </p>
@@ -494,6 +593,7 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
                         {shown.companions.length ? <span>+ {shown.companions.join(", ")}</span> : null}
                       </div>
                       {shown.notes ? <p className="desk-guest__notes">{shown.notes}</p> : null}
+                      {renderBadgeLine(badgeOf(entry))}
                     </div>
                     <div className="desk-guest__status">
                       <span className="desk-places">
@@ -531,6 +631,12 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
             {results.length > MAX_VISIBLE_RESULTS ? (
               <p className="desk-hint">{tr(`${results.length - MAX_VISIBLE_RESULTS} autres résultats : précise la recherche.`, `${results.length - MAX_VISIBLE_RESULTS} more results: refine the search.`)}</p>
             ) : null}
+            {badgeResults.length ? (
+              <>
+                <h2 className="desk-section-title">{tr("Badges à remettre (pas sur les listes d'invités)", "Badges to hand over (not on the guest lists)")}</h2>
+                <ul className="desk-results">{badgeResults.slice(0, MAX_VISIBLE_RESULTS).map(renderBadgeCard)}</ul>
+              </>
+            ) : null}
           </>
         ) : (
           <section className="desk-recent">
@@ -539,6 +645,24 @@ function CashDeskWorkspace({ post, operator, onChangeSetup, onQuit, quitLabel })
                 ? tr(`${entries.length} invités sur les listes. Tape quelques lettres, puis Entrée pour valider.`, `${entries.length} guests on the lists. Type a few letters, then Enter to admit.`)
                 : tr("Chargement des listes…", "Loading the lists…")}
             </p>
+            {badges.length ? (
+              <div className="desk-badges-summary">
+                <span>
+                  <strong>{pendingBadges.length}</strong> {tr("badge(s) à remettre à ce poste", "badge(s) to hand over at this post")}
+                  {badges.length - pendingBadges.length ? ` · ${badges.length - pendingBadges.length} ${tr("remis", "handed over")}` : ""}
+                </span>
+                <button type="button" className="desk-link" onClick={() => setShowBadges((current) => !current)}>
+                  {showBadges ? tr("Masquer", "Hide") : tr("Voir la liste", "See the list")}
+                </button>
+              </div>
+            ) : null}
+            {showBadges && badges.length ? (
+              <ul className="desk-results">
+                {[...badges]
+                  .sort((left, right) => Boolean(left.handedOverAt) - Boolean(right.handedOverAt) || String(left.name).localeCompare(String(right.name), "fr"))
+                  .map(renderBadgeCard)}
+              </ul>
+            ) : null}
             {recent.length ? (
               <>
                 <h2>{tr("Dernières entrées à ce poste", "Latest entries at this post")}</h2>

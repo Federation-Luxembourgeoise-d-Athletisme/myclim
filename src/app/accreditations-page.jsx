@@ -51,6 +51,7 @@ import { EntrancePlanEditor } from "./coque-plan/entrance-plan-editor";
 import { JudgesPlanEditor } from "./coque-plan/coque-judges-plan-editor";
 import { AccreditationCheckpoints } from "./accreditation-checkpoints";
 import { AccreditationDesk } from "./accreditation-desk";
+import { applyDeskBadgeWrites, getPostForBox, planDeskBadgeSync, useDeskBadges } from "./desk-badges";
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { getZonePlacement, syncPlanZones } from "./coque-plan/plan-zone-sync";
 import { useTr } from "./use-tr";
@@ -175,6 +176,22 @@ function AccreditationsPage(props) {
   // Plan de la Coque (onglet Plans) imprimé au verso des badges
   const coquePlan = useCoquePlan();
   const { activeEditionId, loading: editionLoading } = useActiveEdition(canOperatePrinting);
+  const { badges: deskBadges, loaded: deskBadgesLoaded } = useDeskBadges({ editionId: activeEditionId, enabled: canOperatePrinting });
+  // Postes de caisse : une boîte peut y être rattachée (Réglages › Boîtes du guichet).
+  const [cashPosts, setCashPosts] = useState([]);
+  useEffect(() => {
+    if (!canOperatePrinting) return undefined;
+    return onSnapshot(
+      collection(db, "cashPosts"),
+      (snapshot) =>
+        setCashPosts(
+          snapshot.docs
+            .map((entry) => ({ id: entry.id, ...entry.data() }))
+            .sort((left, right) => (Number(left.sortOrder) || 0) - (Number(right.sortOrder) || 0) || String(left.name).localeCompare(String(right.name))),
+        ),
+      (error) => console.error("Cash posts load failed", error),
+    );
+  }, [canOperatePrinting]);
   // Liens repris pour les QR des badges : résultats (édition), photos (page liens).
   const { editions: meetingEditions } = useMeetingEditions();
   const currentEdition = meetingEditions.find((item) => String(item.year || item.id) === String(activeEditionId)) || null;
@@ -192,6 +209,7 @@ function AccreditationsPage(props) {
     printHistory: storedPrintHistory,
     badgeStorageLocations: storedBadgeStorageLocations,
     customStorageLocations: storedCustomStorageLocations,
+    storageLocationPosts,
     qrResources: storedQrResources,
     qrVisualAssignments: storedQrVisualAssignments,
     namelessBadgeTypes,
@@ -2393,13 +2411,14 @@ function AccreditationsPage(props) {
   }
 
   // Guichet du jour J : les badges imprimés, à ranger puis à remettre.
-  const deskRows = [
+  const allDeskRows = [
     ...printableVolunteers.map((volunteer) => ({
       key: `v:${volunteer.id}`,
       name: `${volunteer.firstName} ${volunteer.lastName}`.trim() || volunteer.email,
       role: getBadgeRoleLabel(volunteer, getVolunteerOverride(volunteer.id), normalizeComparableValue),
       kind: "Bénévole",
       step: getVolunteerStep(volunteer).step,
+      printedAt: getVolunteerOverride(volunteer.id).lastPrintedAt || "",
       location: getBadgeStorageLocation(volunteer.id),
       setLocation: (location) => updateBadgeStorageLocation(volunteer.id, location),
       handOver: () => markBadgeHandedOver(volunteer),
@@ -2410,6 +2429,7 @@ function AccreditationsPage(props) {
       role: judge.badgeLabel || "Judge",
       kind: "Juge",
       step: getBadgeStep(judge).step,
+      printedAt: judge.lastPrintedAt || "",
       location: getJudgeStorageLocation(judge.id),
       setLocation: (location) => updateJudgeBadgeStorageLocation(judge.id, location),
       handOver: () => updateJudge(judge.id, { handedOverAt: new Date().toISOString() }, tr("Badge juge remis.", "Judge badge handed over.")),
@@ -2420,6 +2440,7 @@ function AccreditationsPage(props) {
       role: [registration.requestType === "photographer" ? tr("Photographe", "Photographer") : "", registration.media].filter(Boolean).join(" · "),
       kind: "Presse",
       step: getBadgeStep(registration).step,
+      printedAt: registration.lastPrintedAt || "",
       location: getPressStorageLocation(registration.id),
       setLocation: (location) => updatePressBadgeStorageLocation(registration.id, location),
       handOver: () => markPressBadgeHandedOver(registration),
@@ -2432,6 +2453,7 @@ function AccreditationsPage(props) {
         role: getNationalRaceLabel(request),
         kind: "Course nationale",
         step: getBadgeStep(getVolunteerOverride(key)).step,
+        printedAt: getVolunteerOverride(key).lastPrintedAt || "",
         location: getBadgeStorageLocation(key),
         setLocation: (location) => updateBadgeStorageLocation(key, location),
         handOver: () => markBadgeHandedOver({ id: key }),
@@ -2443,6 +2465,7 @@ function AccreditationsPage(props) {
       role: getBusinessRunnerLabel(runner),
       kind: "Business Race",
       step: getBadgeStep(getVolunteerOverride(runner.key)).step,
+      printedAt: getVolunteerOverride(runner.key).lastPrintedAt || "",
       location: getBadgeStorageLocation(runner.key),
       setLocation: (location) => updateBadgeStorageLocation(runner.key, location),
       handOver: () => markBadgeHandedOver({ id: runner.key }),
@@ -2453,6 +2476,7 @@ function AccreditationsPage(props) {
       role: holder.label,
       kind: "Organisation",
       step: getBadgeStep(getVolunteerOverride(holder.key)).step,
+      printedAt: getVolunteerOverride(holder.key).lastPrintedAt || "",
       location: getBadgeStorageLocation(holder.key),
       setLocation: (location) => updateBadgeStorageLocation(holder.key, location),
       handOver: () => markBadgeHandedOver({ id: holder.key }),
@@ -2463,6 +2487,7 @@ function AccreditationsPage(props) {
       role: holder.label,
       kind: "VIP",
       step: getBadgeStep(getVolunteerOverride(holder.key)).step,
+      printedAt: getVolunteerOverride(holder.key).lastPrintedAt || "",
       location: getBadgeStorageLocation(holder.key),
       setLocation: (location) => updateBadgeStorageLocation(holder.key, location),
       handOver: () => markBadgeHandedOver({ id: holder.key }),
@@ -2473,11 +2498,37 @@ function AccreditationsPage(props) {
       role: getCelebrityRaceLabel(contact),
       kind: "Influencer vs Athletes",
       step: getBadgeStep(getVolunteerOverride(contact.key)).step,
+      printedAt: getVolunteerOverride(contact.key).lastPrintedAt || "",
       location: getBadgeStorageLocation(contact.key),
       setLocation: (location) => updateBadgeStorageLocation(contact.key, location),
       handOver: () => markBadgeHandedOver({ id: contact.key }),
     })),
-  ].filter((row) => row.step === "done" || row.step === "given");
+  ];
+  const deskRows = allDeskRows.filter((row) => row.step === "done" || row.step === "given");
+  const postForBox = (box) => getPostForBox(box, storageLocationPosts, cashPosts);
+
+  // Badges des boîtes rattachées à un poste de caisse : publiés pour ce poste
+  // (desk-badges.js), et remises faites à la caisse reprises ici. Une étape à
+  // la fois (écritures puis une remise) ; le rendu suivant reprend la suite.
+  const deskSyncBusyRef = useRef(false);
+  const deskSyncReady =
+    canOperatePrinting && Boolean(activeEditionId) && !editionLoading && !accreditationLoading && !judgesLoading && !pressLoading && deskBadgesLoaded && cashPosts.length > 0;
+  useEffect(() => {
+    if (!deskSyncReady || deskSyncBusyRef.current) return;
+    const { writes, handOvers } = planDeskBadgeSync({ rows: allDeskRows, existing: deskBadges, editionId: activeEditionId, postForBox });
+    if (!writes.length && !handOvers.length) return;
+    deskSyncBusyRef.current = true;
+    (async () => {
+      try {
+        if (writes.length) await applyDeskBadgeWrites(writes);
+        else if (handOvers.length) await handOvers[0].row.handOver();
+      } catch (error) {
+        console.error("Desk badges sync failed", error);
+      } finally {
+        deskSyncBusyRef.current = false;
+      }
+    })();
+  });
 
   function openAccreditationTab(tabId) {
     if (!availableAccreditationTabs.includes(tabId)) return;
@@ -3190,8 +3241,8 @@ function AccreditationsPage(props) {
           <Panel
             title={tr("Boîtes du guichet", "Desk boxes")}
             subtitle={tr(
-              "Les boîtes où sont rangés les badges imprimés, choisies au guichet le jour J.",
-              "The boxes where printed badges are stored, picked at the desk on meeting day.",
+              "Les boîtes où sont rangés les badges imprimés, choisies au guichet le jour J. Une boîte rattachée à un poste de caisse (ex. VIP → Entrée VIP) : ses badges sortent aussi à ce poste, dans la même recherche que les invités, et s'y remettent.",
+              "The boxes where printed badges are stored, picked at the desk on meeting day. A box linked to a cash post (e.g. VIP → VIP entrance): its badges also show at that post, in the same search as the guests, and are handed over there.",
             )}
           >
             <div className="accreditation-zone-list">
@@ -3201,6 +3252,25 @@ function AccreditationsPage(props) {
               {customStorageLocations.map((loc) => (
                 <div key={loc} className="tracking-location-row">
                   <span>{loc}</span>
+                  <label className="acc-box-post">
+                    <span>{tr("Remis au poste", "Handed over at")}</span>
+                    <select
+                      value={getPostForBox(loc, storageLocationPosts, cashPosts)}
+                      onChange={(event) =>
+                        persistAccreditationConfiguration(
+                          { storageLocationPosts: { ...storageLocationPosts, [loc]: event.target.value } },
+                          tr("Poste de la boîte enregistré.", "Box post saved."),
+                        )
+                      }
+                    >
+                      <option value="">{tr("Guichet accréditations seulement", "Accreditation desk only")}</option>
+                      {cashPosts.map((post) => (
+                        <option key={post.id} value={post.id}>
+                          {tr("Caisse", "Cash desk")} · {post.name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
                   <button
                     className="button button--ghost-danger button--small"
                     type="button"

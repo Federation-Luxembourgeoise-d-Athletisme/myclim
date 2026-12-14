@@ -1154,3 +1154,69 @@
     min-height: 46px;
   }
 }
+
+/* Badges d'accréditation remis à ce poste (boîte rattachée, desk-badges.js). */
+.cash-badge--accreditation {
+  background: #e8eef9;
+  color: #1a4aa1;
+}
+
+.desk-guest--badge {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.desk-badge {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  margin-top: 6px;
+  padding: 6px 8px;
+  border: 1px dashed #b9c8de;
+  border-radius: 8px;
+  background: #f6f9fd;
+  font-size: 13px;
+  color: var(--cash-ink);
+}
+
+.desk-guest--badge .desk-badge {
+  margin-top: 0;
+}
+
+.desk-badge.is-given {
+  border-style: solid;
+  border-color: #cfe5d6;
+  background: #f1f8f3;
+  color: #2f6b45;
+}
+
+.desk-badge__label {
+  font-weight: 600;
+}
+
+.desk-btn--small {
+  min-height: 30px;
+  padding: 0 10px;
+  font-size: 13px;
+}
+
+.desk-section-title {
+  margin: 14px 0 6px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #5b6b7b;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.desk-badges-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin: 6px 0 8px;
+  padding: 8px 12px;
+  border: 1px solid #b9c8de;
+  border-radius: 10px;
+  background: #f6f9fd;
+}

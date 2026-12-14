@@ -888,6 +888,17 @@ service cloud.firestore {
       allow delete: if isAdminOrManager();
     }
 
+    // Badges d'une boîte rattachée à un poste de caisse (desk-badges.js) :
+    // publiés par le module Accréditations, lus par les postes, qui n'y
+    // écrivent que la remise (qui, quand, à quel poste).
+    match /deskBadges/{badgeId} {
+      allow read: if isAdminOrManager() || isValidCashSession();
+      allow create, delete: if isAdminOrManager();
+      allow update: if isAdminOrManager() ||
+        (isValidCashSession() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["handedOverAt", "handedOverBy", "handedOverPostName", "updatedAt"]));
+    }
+
     // ── Module Communication (porté de myFLA) ────────────────────────────────
     // Calendrier éditorial, publications, rubriques, événements, tâches,
     // infos privées des partenaires et contreparties : réservé à

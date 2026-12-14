@@ -12908,3 +12908,7 @@ body.mdp-body--full { overflow: hidden; }
   margin: 2px 0 0;
   padding-left: 18px;
 }
+
+/* Réglages › Boîtes du guichet : poste de caisse où la boîte est remise. */
+.accreditation-page .acc-box-post { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--acc-muted); }
+.accreditation-page .acc-box-post select { height: 30px; padding: 0 8px; border: 1px solid #cfd9e3; border-radius: 7px; background: #fff; font-size: 12.5px; }
