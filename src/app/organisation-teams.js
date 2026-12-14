@@ -58,6 +58,10 @@ function cleanList(values) {
 // sortent pas dans Accréditations).
 const DEFAULT_TEAM_BADGE_CATEGORY = "organisation";
 const NO_BADGE_CATEGORY = "none";
+// Badge VIP (Margot, 14/12/2026) : le comité directeur a le badge VIP, même sans
+// inscription dans le module VIP. Ces équipes ne donnent pas de badge
+// organisation ; leurs membres sortent dans Accréditations › VIP.
+const VIP_BADGE_CATEGORY = "vip";
 
 // Une personne peut être dans plusieurs équipes (une ligne par équipe) : un
 // seul badge, retrouvé par son e-mail, sinon par prénom + nom.
@@ -78,7 +82,7 @@ function teamBadgeLabel(team = {}) {
 function listOrganisationBadgeHolders(teams = [], zoneOrder = []) {
   const byKey = new Map();
   teams.forEach((team) => {
-    if (!team.badgeCategory || team.badgeCategory === NO_BADGE_CATEGORY) return;
+    if (!team.badgeCategory || team.badgeCategory === NO_BADGE_CATEGORY || team.badgeCategory === VIP_BADGE_CATEGORY) return;
     (team.members || []).forEach((member) => {
       const key = organisationPersonKey(member);
       if (!key.replace("org:", "")) return;
@@ -119,6 +123,29 @@ function listOrganisationBadgeHolders(teams = [], zoneOrder = []) {
       volunteerLeadRoleIds: [...new Set(members.flatMap((member) => member.volunteerLeadRoleIds || []))],
     };
   });
+}
+
+// Membres des équipes au badge VIP, une fois chacun. Clé distincte du badge
+// organisation (« orgvip: ») : un membre du bureau a les deux badges.
+// Libellé (sous le nom, à la place de l'entreprise) : le sien, sinon celui de l'équipe.
+function listOrganisationVipHolders(teams = []) {
+  const byKey = new Map();
+  teams.forEach((team) => {
+    if (team.badgeCategory !== VIP_BADGE_CATEGORY) return;
+    (team.members || []).forEach((member) => {
+      const personKey = organisationPersonKey(member);
+      if (!personKey.replace("org:", "")) return;
+      const key = personKey.replace(/^org:/, "orgvip:");
+      const entry = byKey.get(key) || { key, firstName: cleanText(member.firstName), lastName: cleanText(member.lastName), email: "", labels: [], teamNames: [] };
+      if (!entry.email && member.email) entry.email = cleanText(member.email);
+      entry.labels.push(cleanText(member.role) || teamBadgeLabel(team));
+      if (!entry.teamNames.includes(team.name)) entry.teamNames.push(team.name);
+      byKey.set(key, entry);
+    });
+  });
+  return [...byKey.values()]
+    .map(({ labels, ...entry }) => ({ ...entry, label: labels[0] || "", zoneIds: [] }))
+    .sort((left, right) => `${left.lastName} ${left.firstName}`.localeCompare(`${right.lastName} ${right.firstName}`, "fr"));
 }
 
 // Une personne est bénévole ou organisation, pas les deux : quelqu'un qui a un
@@ -385,6 +412,8 @@ export {
   DEFAULT_TEAM_BADGE_CATEGORY,
   buildOrganisationBadgeMatcher,
   NO_BADGE_CATEGORY,
+  VIP_BADGE_CATEGORY,
+  listOrganisationVipHolders,
   hasBadgeChangedSincePrint,
   listOrganisationBadgeHolders,
   listOrganisationVolunteerLeads,

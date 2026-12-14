@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { BADGE_CATEGORIES } from "./accreditation-config";
-import { NO_BADGE, NO_BADGE_CATEGORY, categoryOf, toggle, zoneNumber } from "./organisation-badges";
+import { NO_BADGE, NO_BADGE_CATEGORY, VIP_BADGE, VIP_BADGE_CATEGORY, categoryOf, toggle, zoneNumber } from "./organisation-badges";
 import { useTr } from "./use-tr";
 
 // Badges de l'organisation, réglés depuis Équipes organisation (maquette
@@ -11,7 +11,8 @@ import { useTr } from "./use-tr";
 function TeamBadgeBar({ team, zones, onChange }) {
   const tr = useTr();
   const category = categoryOf(team.badgeCategory);
-  const hasBadge = team.badgeCategory !== NO_BADGE_CATEGORY;
+  const isVip = team.badgeCategory === VIP_BADGE_CATEGORY;
+  const hasBadge = team.badgeCategory !== NO_BADGE_CATEGORY && !isVip;
   const zoneNames = zones.filter((zone) => team.badgeZoneIds.includes(zone.id)).map((zone) => zone.name);
   return (
     <div className="orgb-bar">
@@ -24,6 +25,7 @@ function TeamBadgeBar({ team, zones, onChange }) {
               {item.label}
             </option>
           ))}
+          <option value={VIP_BADGE_CATEGORY}>{VIP_BADGE.label}</option>
           <option value={NO_BADGE_CATEGORY}>{NO_BADGE.label}</option>
         </select>
       </span>
@@ -56,6 +58,13 @@ function TeamBadgeBar({ team, zones, onChange }) {
           </span>
           <span className="orgb-muted">{zoneNames.length ? zoneNames.join(", ") : tr("aucune zone (accès public)", "no zone (public access)")}</span>
         </>
+      ) : isVip ? (
+        <span className="orgb-muted">
+          {tr(
+            "Badge VIP pour chaque membre, sans inscription VIP : il s'imprime dans Accréditations › VIP. Sous le nom : la colonne « Libellé badge », sinon le nom de l'équipe.",
+            "VIP badge for every member, no VIP registration needed: printed in Accreditations › VIP. Under the name: the “Badge label” column, otherwise the team name.",
+          )}
+        </span>
       ) : (
         <span className="orgb-muted">{tr("Les membres de cette équipe n'ont pas de badge.", "Members of this team have no badge.")}</span>
       )}
@@ -120,7 +129,9 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
       <section className="orgb-panel">
         <h4>{name}</h4>
         <p className="orgb-muted">
-          {team.badgeCategory === NO_BADGE_CATEGORY ? tr("Son équipe est réglée sur « Pas de badge ».", "Their team is set to “No badge”.") : tr("Ajoutez un prénom et un nom pour préparer son badge.", "Add a first and last name to prepare their badge.")}
+          {team.badgeCategory === VIP_BADGE_CATEGORY
+            ? tr("Badge VIP : il s'imprime dans Accréditations › VIP (et son badge organisation, s'il en a un, vient d'une autre équipe).", "VIP badge: printed in Accreditations › VIP (any organisation badge comes from another team).")
+            : team.badgeCategory === NO_BADGE_CATEGORY ? tr("Son équipe est réglée sur « Pas de badge ».", "Their team is set to “No badge”.") : tr("Ajoutez un prénom et un nom pour préparer son badge.", "Add a first and last name to prepare their badge.")}
         </p>
       </section>
     );

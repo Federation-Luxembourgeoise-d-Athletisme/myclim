@@ -112,3 +112,23 @@ test('organisation badge holders are recognised by e-mail or name, not when the 
   assert.equal(isHolder({ email: 'paul@x.lu', firstName: 'Paul', lastName: 'Kirsch' }), false);
   assert.equal(isHolder({ email: '', firstName: 'Anne', lastName: '' }), false);
 });
+
+test('VIP badge teams: VIP list apart from organisation badges', async () => {
+  const { listOrganisationBadgeHolders, listOrganisationVipHolders } = await import('../src/app/organisation-teams.js');
+  const teams = [
+    { id: 'cd', name: 'Comité Directeur FLA', badgeCategory: 'vip', badgeZoneIds: [], members: [
+      { firstName: 'Anouk', lastName: 'Thill', role: 'Présidente FLA' },
+      { firstName: 'Claude', lastName: 'Hemmer', role: '' },
+    ] },
+    { id: 'bu', name: 'Bureau FLA', badgeCategory: 'organisation', badgeZoneIds: ['z2', 'z5', 'z6'], members: [
+      { firstName: 'Anouk', lastName: 'Thill', role: 'Présidente FLA' },
+    ] },
+  ];
+  const vip = listOrganisationVipHolders(teams);
+  assert.deepEqual(vip.map((holder) => [holder.lastName, holder.label]), [['Hemmer', 'Comité Directeur FLA'], ['Thill', 'Présidente FLA']]);
+  assert.ok(vip.every((holder) => holder.key.startsWith('orgvip:')));
+  const org = listOrganisationBadgeHolders(teams, ['z1', 'z2', 'z5', 'z6']);
+  assert.equal(org.length, 1);
+  assert.deepEqual(org[0].zoneIds, ['z2', 'z5', 'z6']);
+  assert.deepEqual(org[0].teamNames, ['Bureau FLA']);
+});
