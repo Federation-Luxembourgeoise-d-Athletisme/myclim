@@ -1453,6 +1453,8 @@ const PRESS_MEDIA_CODE_URL =
 // « Photographer Briefing », dimanche 14:00–14:15). Seulement dans le mail des
 // photographes acceptés, pas des journalistes. À ajuster ici si l'horaire change.
 const PHOTOGRAPHER_BRIEFING_TIME = "14:00 – 14:15";
+const PHOTOGRAPHER_BRIEFING_PLACE_FR = "salle photographes";
+const PHOTOGRAPHER_BRIEFING_PLACE_EN = "photographers' room";
 
 const MAIL_P = "margin:0 0 18px 0;font-size:16px;line-height:1.7;";
 const MAIL_P_EN = "margin:0 0 12px 0;font-size:16px;line-height:1.7;";
@@ -1622,7 +1624,7 @@ export function buildPressRegistrationDecisionMail({
       ...(dateFr ? [["Date", dateFr]] : []),
       ["Lieu", place],
       ["Retrait du badge", deskFr],
-      ...(hasBriefing ? [["Briefing photographes obligatoire", `${PHOTOGRAPHER_BRIEFING_TIME}, le jour du meeting`]] : []),
+      ...(hasBriefing ? [["Briefing photographes obligatoire", `${PHOTOGRAPHER_BRIEFING_TIME}, le jour du meeting, ${PHOTOGRAPHER_BRIEFING_PLACE_FR}`]] : []),
     ];
 
     return {
@@ -1637,7 +1639,7 @@ Type d'accréditation : ${typeFr}
 Zones d'accès : ${zonesFr}
 ${dateFr ? `Date : ${dateFr}\n` : ""}Lieu : ${venue || "Coque, Luxembourg"}
 Retrait du badge : ${deskFr}
-${hasBriefing ? `Briefing photographes obligatoire : ${PHOTOGRAPHER_BRIEFING_TIME}, le jour du meeting\n` : ""}
+${hasBriefing ? `Briefing photographes obligatoire : ${PHOTOGRAPHER_BRIEFING_TIME}, le jour du meeting, ${PHOTOGRAPHER_BRIEFING_PLACE_FR}\n` : ""}
 ${badgeFr}
 Rappel : vous vous êtes engagé(e) à respecter les lignes directrices EBU Sport « Raising the Bar » (${PRESS_MEDIA_CODE_URL}).
 Pour toute question : ${PRESS_CONTACT_EMAIL}
@@ -1652,7 +1654,7 @@ Accreditation type: ${typeEn}
 Access zones: ${zonesEn}
 ${dateEn ? `Date: ${dateEn}\n` : ""}Venue: ${venue || "Coque, Luxembourg"}
 Badge collection: ${deskEn}
-${hasBriefing ? `Mandatory photographers' briefing: ${PHOTOGRAPHER_BRIEFING_TIME}, on meeting day\n` : ""}
+${hasBriefing ? `Mandatory photographers' briefing: ${PHOTOGRAPHER_BRIEFING_TIME}, on meeting day, ${PHOTOGRAPHER_BRIEFING_PLACE_EN}\n` : ""}
 ${badgeEn}
 Reminder: you agreed to follow the EBU Sport "Raising the Bar" guidelines (${PRESS_MEDIA_CODE_URL}).
 Any question: ${PRESS_CONTACT_EMAIL}
@@ -1690,7 +1692,7 @@ ${PRESS_SIGNATURE_TEXT}`,
           <p style="${MAIL_LABEL}"><strong>Badge collection</strong></p>
           <p style="${MAIL_VALUE}">${deskEn}</p>
           ${hasBriefing ? `<p style="${MAIL_LABEL}"><strong>Mandatory photographers' briefing</strong></p>
-          <p style="${MAIL_VALUE}">${PHOTOGRAPHER_BRIEFING_TIME}, on meeting day</p>` : ""}
+          <p style="${MAIL_VALUE}">${PHOTOGRAPHER_BRIEFING_TIME}, on meeting day, ${PHOTOGRAPHER_BRIEFING_PLACE_EN}</p>` : ""}
           <p style="${MAIL_P_EN}">${badgeEn}</p>
           <p style="${MAIL_P_EN}">
             Reminder: you agreed to follow the ${codeLinkEn} in all images, videos and content produced during the meeting.
