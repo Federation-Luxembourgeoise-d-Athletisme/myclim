@@ -1002,9 +1002,24 @@ function AccreditationsPage(props) {
             ? tr(`Imprimer les ${checked.length} cochés (PDF)`, `Print the ${checked.length} selected (PDF)`)
             : tr(`Imprimer les ${target.length} (PDF)`, `Print all ${target.length} (PDF)`)}
         </button>
+        {checked.length < printableItems.length ? (
+          <button
+            className="button button--ghost button--small"
+            type="button"
+            onClick={() =>
+              setPrintSelection((current) => {
+                const next = new Set(current);
+                printableItems.forEach((item) => next.add(keyOf(item)));
+                return next;
+              })
+            }
+          >
+            {tr(`Tout cocher (${printableItems.length})`, `Tick all (${printableItems.length})`)}
+          </button>
+        ) : null}
         {checked.length ? (
           <button className="button button--ghost button--small" type="button" onClick={() => setPrintSelection(new Set())}>
-            {tr("Décocher", "Clear selection")}
+            {tr("Tout décocher", "Untick all")}
           </button>
         ) : (
           <span className="acc-print-bar__hint">{tr("ou cochez pour n'en imprimer qu'une partie", "or tick some to print only those")}</span>
