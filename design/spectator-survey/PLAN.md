@@ -1,10 +1,50 @@
 # Questionnaire spectateurs — plan (préparé le 14/12/2026, à construire le 15/12)
 
 Source : `Downloads\Spectator Survey.docx` (17 questions à plat).
-Objectif : page publique, sur mobile, ouverte par QR code à la Coque le dimanche 17 janvier 2027.
+Objectif : interroger les spectateurs à la Coque le dimanche 17 janvier 2027.
 Les réponses servent de mesure de départ pour le rapport ABW (mobilité douce, actions durables), à rendre au plus tard le 17/04/2027.
 
-## 1. Le questionnaire restructuré
+## 0. Deux formats, une seule base de réponses
+
+Le questionnaire complet est trop long pour être posé à voix haute en tribune (6 à 8 minutes), certaines questions sont gênantes devant un bénévole (accès, genre, discrimination), et d'autres orientent la réponse quand c'est l'organisation qui les pose. On fait donc deux formats.
+
+| | **Version courte avec enquêteur** | **Version complète en ligne** |
+|---|---|---|
+| Qui remplit | un étudiant LUNEX, sur son téléphone, en posant les questions | le spectateur seul, sur son téléphone |
+| Durée | ~90 secondes, 5 questions posées | ~3 minutes, questionnaire complet (section 1) |
+| Accès | écran « mode enquêteur » dans l'app (connexion requise) | page publique `/survey`, par QR code |
+| But | **chiffres fiables sur la mobilité** : échantillon au hasard, pas seulement les plus motivés | avis, confort, accueil, impact, idées : des questions qu'on répond mieux seul |
+| Enregistrement | même collection, `source: "interviewer"` + l'enquêteur | même collection, `source: "online"` |
+
+Les deux formats lisent les mêmes définitions de questions : la version courte prend un sous-ensemble (questions marquées `short`) avec les mêmes codes de réponse. Les résultats peuvent donc se lire ensemble ou séparément.
+
+### Version courte avec enquêteur (5 questions posées + 2 champs notés par l'enquêteur)
+Phrase d'accroche : *« Hi! We're doing a 1-minute anonymous survey for the meeting's sustainability, may I ask you 5 quick questions? »*
+
+1. Where did you travel from today? *(= Q1)*
+2. How did you mainly travel to the Coque? *(= Q2)*
+   - 2a. Si Car : how many people in the car? *(= Q2a)*
+   - 2b. Si Bike : did you use the bike parking? *(= Q2b)*
+3. Before coming, did you see information on how to get here by public transport, on foot or by bike? *(= Q3, sans la sous-question)*
+4. Which of these have you noticed so far? Water refill · Reusable cups · Sorting bins · Plant-based / local food · Sustainability stand · None *(= Q5a, « so far » car la personne n'a peut-être pas encore tout vu)*
+5. Age group *(= Q14, l'enquêteur montre l'écran)*
+6. *Rempli par l'enquêteur, sans poser de question :* moment (avant les courses / pendant les courses / après), lieu (file d'entrée / hall / bar / tribune).
+7. Dernière phrase : *« Thanks! If you have 3 more minutes, scan this for the full survey »* + carte avec QR code vers `/survey`.
+
+Pas de question sur le genre, l'accès, l'accueil ou les engagements durables à l'oral.
+
+**Règles pour les enquêteurs** (à mettre dans le handbook LUNEX) :
+- **Quand** : file d'entrée et hall de 14h00 à 15h30 (avant les courses), bar, pauses entre les séries. Jamais pendant une course.
+- **Au hasard** : une personne sur 5 dans la file, ou la 3e personne qui passe devant le stand, pas les gens qui ont l'air sympas.
+- **Une personne par groupe**, un adulte.
+- **Objectif** : 150 à 200 réponses au total, soit environ 40 par enquêteur pour 4 à 5 enquêteurs.
+- On note la réponse telle qu'elle est donnée, sans la reformuler.
+
+### Version complète en ligne
+Le questionnaire complet ci-dessous (section 1). Diffusion : affiches A5 sur des sièges, cartes QR données par les enquêteurs, écran géant, annonce du speaker en fin de meeting, lien dans `/links`, post réseaux le dimanche soir. Elle peut aussi tourner sur une tablette au stand durabilité / Mentimeter « constructive feedback ».
+Comme on la remplit plutôt à la fin ou le soir, les questions « after today » y ont du sens.
+
+## 1. Le questionnaire complet (version en ligne)
 
 Changements demandés :
 - les questions sont regroupées en **6 sections avec sous-titres**, un écran par section, barre de progression ;
@@ -63,20 +103,29 @@ Toutes les questions sont facultatives (on peut passer). Une section se valide e
 
 Modèle à suivre : le quiz public `/quiz`, qui enregistre déjà des réponses anonymes (`src/site/quiz-results.js`, règle `quizResults` dans `firestore.rules`).
 
-1. **Définir les questions dans un seul fichier**, `src/site/spectator-survey-questions.js` : sections, id stables, type (choix unique, choix multiples, échelle 1–5, texte), options, conditions d'affichage. On corrige un libellé sans toucher à l'écran, et les réponses gardent des codes stables (`car`, `bike`, …) pour les statistiques.
-2. **Page publique `/survey`** (`src/site/spectator-survey-page.jsx`) : page seule, sans le menu du site, comme `/roadbook`. Pensée pour le téléphone : un écran par section, barre de progression, gros boutons, Retour / Suivant, style compact.
+1. **Définir les questions dans un seul fichier**, `src/site/spectator-survey-questions.js` : sections, id stables, type (choix unique, choix multiples, échelle 1–5, texte), options, conditions d'affichage, et une marque `short` pour les questions de la version enquêteur (avec leur libellé court, ex. « so far »). On corrige un libellé sans toucher à l'écran, et les réponses gardent des codes stables (`car`, `bike`, …) pour les statistiques.
+2. **Mode enquêteur** `/app/enquete-spectateurs` (rôles : admin, gestionnaire, et les étudiants LUNEX qui feront l'enquête) :
+   - un seul écran, très gros boutons, une main suffit ; un tap = une réponse, pas de « Suivant » quand ce n'est pas utile ;
+   - moment et lieu préremplis avec le dernier choix de l'enquêteur (il ne les change que quand il se déplace) ;
+   - « Enregistrer et suivant » remet l'écran à zéro en une seconde ; compteur « 23 réponses aujourd'hui » pour l'enquêteur ;
+   - si le réseau de la Coque lâche, les réponses sont gardées sur le téléphone et envoyées dès que ça revient (cache hors ligne de Firestore).
+3. **Page publique `/survey`** (`src/site/spectator-survey-page.jsx`) : page seule, sans le menu du site, comme `/roadbook`. Pensée pour le téléphone : un écran par section, barre de progression, gros boutons, Retour / Suivant, style compact.
    - Un téléphone qui a déjà répondu voit « Merci, vous avez déjà répondu » (repère dans le navigateur, sans bloquer vraiment).
    - En dev sans émulateurs, rien n'est enregistré (comme le quiz).
-3. **Base de données** : collection `spectatorSurveys`, un document par réponse : `edition`, `answers`, `lang`, `createdAt`.
-   - Règle : création seule, champs limités (`hasOnly`), textes libres de 1 000 caractères au plus, `createdAt == request.time` ; lecture et suppression réservées à admin / gestionnaire ; aucune modification.
-   - Ajouter un test de la règle dans `tests/`.
-4. **Ouverture et fermeture** : un interrupteur « Questionnaire ouvert » dans les réglages de l'édition. Fermé, la page affiche « The survey is closed ».
-5. **Page de résultats** `/app/…` (admin + gestionnaire) :
-   - en tête, les chiffres utiles au rapport ABW : nombre de réponses, **% de mobilité douce** (marche + vélo + transports en commun), personnes par voiture en moyenne, % qui connaissaient nos engagements, % qui ont vu l'info sur la qualité de l'air ;
+4. **Base de données** : collection `spectatorSurveys`, un document par réponse : `edition`, `source` (`online` / `interviewer`), `answers`, `lang`, `createdAt`, et pour l'enquêteur seulement `interviewerUid`, `moment`, `place`.
+   - Règle `online` : création sans connexion, champs limités (`hasOnly`), textes libres de 1 000 caractères au plus, `createdAt == request.time`, pas de champ enquêteur.
+   - Règle `interviewer` : création seulement si connecté avec le bon rôle et `interviewerUid == request.auth.uid` (l'heure vient du téléphone si la réponse part en différé, on garde donc aussi `savedAt` côté client).
+   - Lecture et suppression : admin / gestionnaire ; aucune modification.
+   - Ajouter un test des deux règles dans `tests/`.
+5. **Ouverture et fermeture** : un interrupteur « Questionnaire ouvert » dans les réglages de l'édition. Fermé, la page publique affiche « The survey is closed » (le mode enquêteur reste utilisable pour les tests).
+6. **Page de résultats** `/app/…` (admin + gestionnaire), avec un filtre **Tous / Enquêteurs / En ligne** :
+   - en tête, les chiffres utiles au rapport ABW : nombre de réponses (par format), **% de mobilité douce** (marche + vélo + transports en commun) calculé **sur les réponses enquêteurs**, l'échantillon au hasard, personnes par voiture en moyenne, % qui connaissaient nos engagements, % qui ont vu l'info sur la qualité de l'air ;
    - un tableau compact de résultats par question, puis les textes libres ;
+   - pendant le meeting : nombre de réponses par enquêteur et par heure, pour voir si l'objectif de 150 à 200 est en route ;
    - **export Excel** pour le rapport post-événement.
-6. **Diffusion** : QR code à imprimer (affiche A4/A3 + visuel pour roll-up et écran), lien dans `/links`, annonce du speaker, post sur les réseaux le dimanche soir.
-7. Tester sur mobile, commit, puis déploiement quand tu le demandes.
+7. **Supports à imprimer** : carte QR (format carte de visite, à donner après l'interview), affiche A5 pour les sièges, affiche A3, visuel écran géant ; fiche « règles de l'enquêteur » d'une page pour le handbook LUNEX.
+8. **Diffusion** : lien dans `/links`, annonce du speaker en fin de meeting, post réseaux le dimanche soir.
+9. Tester sur mobile (les deux formats, y compris hors ligne pour l'enquêteur), commit, puis déploiement quand tu le demandes.
 
 ## 3. À décider avant de commencer
 - **Langues** : anglais seul (comme le roadbook) ou EN / FR / DE ? Le public de la Coque est surtout luxembourgeois : je recommande EN + FR + DE.
@@ -84,3 +133,5 @@ Modèle à suivre : le quiz public `/quiz`, qui enregistre déjà des réponses 
 - **Tranches d'âge** : celles de la section F conviennent-elles ?
 - **Période d'ouverture** : dimanche 17/01 dès l'ouverture des portes, jusqu'au 31/01 ?
 - **Résultats** : nouvel onglet dans Statistiques, ou entrée « Durabilité » dans le menu ?
+- **Enquêteurs** : quels étudiants LUNEX, combien (4 à 5 ?), sur quels créneaux ? Ils sont déjà pris le dimanche matin : à caler avec leurs postes.
+- **Langue des interviews** : l'enquêteur parle la langue de la personne ; l'écran enquêteur peut rester en anglais (ou en français) puisque c'est lui qui le lit.
