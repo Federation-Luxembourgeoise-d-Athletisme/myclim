@@ -54,7 +54,7 @@ import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { getZonePlacement, syncPlanZones } from "./coque-plan/plan-zone-sync";
 import { useTr } from "./use-tr";
 import { useOrganisationTeams } from "./organisation-hooks";
-import { buildOrganisationBadgeMatcher, hasBadgeChangedSincePrint, listOrganisationBadgeHolders } from "./organisation-teams";
+import { buildOrganisationBadgeMatcher, hasBadgeChangedSincePrint, listOrganisationBadgeHolders, listOrganisationVipHolders } from "./organisation-teams";
 
 const DEFAULT_LIST_PAGE_SIZE = 10;
 const AUTO_CANCEL_MESSAGE = "Cette accréditation a été annulée car le bénévole n'est plus affecté.";
@@ -310,6 +310,18 @@ function AccreditationsPage(props) {
       ),
     [organisationTeams, sortedZones],
   );
+  // Badges VIP venus des équipes organisation réglées sur « VIP » (comité
+  // directeur) : imprimés ici même sans inscription VIP. Quelqu'un qui s'est
+  // aussi inscrit dans le module VIP n'a qu'un badge, celui de son inscription.
+  const organisationVipHolders = useMemo(() => {
+    const emails = new Set(vipRegistrations.map((registration) => String(registration.email || "").trim().toLowerCase()).filter(Boolean));
+    const nameOf = (person) => normalizeComparableValue(`${person.firstName || ""} ${person.lastName || ""}`);
+    const names = new Set(vipRegistrations.map(nameOf).filter((name) => name.includes(" ")));
+    return listOrganisationVipHolders(organisationTeams).map((holder) => ({
+      ...holder,
+      viaRegistration: (holder.email && emails.has(holder.email.toLowerCase())) || names.has(nameOf(holder)),
+    }));
+  }, [organisationTeams, vipRegistrations]);
   const [selectedVolunteerId, setSelectedVolunteerId] = useState("");
 
   function volunteerHasPrintableAssignment(volunteer) {
@@ -1944,6 +1956,37 @@ function AccreditationsPage(props) {
     return base;
   }
 
+  function getOrganisationVipStep(holder) {
+    return getOrganisationStep(holder);
+  }
+
+  async function printOrganisationVipBadges(holders) {
+    const list = holders.filter((holder) => !holder.viaRegistration && canPrintStep(getOrganisationVipStep(holder)));
+    if (!list.length) return;
+    const printedAt = new Date().toISOString();
+    const nextOverrides = { ...volunteerOverrides };
+    list.forEach((holder) => {
+      nextOverrides[holder.key] = {
+        ...getVolunteerOverride(holder.key),
+        printStatus: "Imprimé",
+        lastPrintedAt: printedAt,
+        handedOverAt: null,
+        warningMessage: "",
+        printedSnapshot: { roleLabel: holder.label, roleNames: holder.teamNames, zoneIds: [] },
+      };
+    });
+    await persistAccreditationConfiguration(
+      buildCurrentConfiguration({ volunteerOverrides: nextOverrides }),
+      tr(`${list.length} badge(s) VIP (organisation) imprimé(s).`, `${list.length} VIP badge(s) (organisation) printed.`),
+    );
+    openPrintWindow(
+      buildVipBadgePrintMarkup(
+        list.map((holder) => ({ registrationId: holder.key, company: holder.label, firstName: holder.firstName, lastName: holder.lastName })),
+        { editionYear: /^\d{4}$/.test(activeEditionId) ? activeEditionId : "" },
+      ),
+    );
+  }
+
   function getOrganisationZoneLabels(holder) {
     return sortedZones.filter((zone) => holder.zoneIds.includes(zone.id)).map((zone) => formatZoneLabel(zone));
   }
@@ -2210,6 +2253,16 @@ function AccreditationsPage(props) {
       name: `${holder.firstName} ${holder.lastName}`.trim(),
       role: holder.label,
       kind: "Organisation",
+      step: getBadgeStep(getVolunteerOverride(holder.key)).step,
+      location: getBadgeStorageLocation(holder.key),
+      setLocation: (location) => updateBadgeStorageLocation(holder.key, location),
+      handOver: () => markBadgeHandedOver({ id: holder.key }),
+    })),
+    ...organisationVipHolders.filter((holder) => !holder.viaRegistration).map((holder) => ({
+      key: holder.key,
+      name: `${holder.firstName} ${holder.lastName}`.trim(),
+      role: holder.label,
+      kind: "VIP",
       step: getBadgeStep(getVolunteerOverride(holder.key)).step,
       location: getBadgeStorageLocation(holder.key),
       setLocation: (location) => updateBadgeStorageLocation(holder.key, location),
@@ -3215,7 +3268,7 @@ function AccreditationsPage(props) {
               { id: "national", label: tr("Courses nationales", "National races"), count: nationalAthletes.length },
               { id: "businessRace", label: "Business Race", count: businessRunners.length },
               { id: "celebrity", label: "Influencer vs Athletes", count: celebrityRunners.length },
-              { id: "vip", label: "VIP", count: queuedVipBadgeCount },
+              { id: "vip", label: "VIP", count: queuedVipBadgeCount + organisationVipHolders.filter((holder) => !holder.viaRegistration && canPrintStep(getOrganisationVipStep(holder))).length },
               { id: "nominless", label: tr("Sans nom (athlètes, coachs)", "Without name (athletes, coaches)"), count: null },
             ].map((type) => (
               <button
@@ -3645,6 +3698,84 @@ function AccreditationsPage(props) {
                 {tr("Générer le PDF", "Generate the PDF")} ({queuedVipBadgeCount} badge{queuedVipBadgeCount > 1 ? "s" : ""})
               </button>
             </div>
+
+            <h3 className="acc-subtitle">{tr("Équipes organisation au badge VIP", "Organisation teams with a VIP badge")}</h3>
+            <p className="acc-people-muted">
+              {tr(
+                "Membres des équipes réglées sur « VIP » dans Équipes organisation (comité directeur) : badge VIP même sans inscription. Sous le nom, leur libellé de badge.",
+                "Members of teams set to “VIP” in Organisation teams (board): VIP badge even without registering. Under the name, their badge label.",
+              )}
+            </p>
+            <div className="table-wrap">
+              <table className="data-table data-table--admin acc-people-table">
+                <thead>
+                  <tr>
+                    <th className="acc-cb" aria-label={tr("Cocher", "Select")} />
+                    <th>{tr("Personne", "Person")}</th>
+                    <th>{tr("Sous le nom", "Under the name")}</th>
+                    <th>{tr("Équipes", "Teams")}</th>
+                    <th>{tr("Étape", "Step")}</th>
+                    <th aria-label="Actions" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {organisationVipHolders.map((holder) => {
+                    const stepInfo = getOrganisationVipStep(holder);
+                    const name = `${holder.firstName} ${holder.lastName}`.trim();
+                    return (
+                      <tr key={holder.key}>
+                        <td className="acc-cb">
+                          {!holder.viaRegistration && canPrintStep(stepInfo) ? (
+                            <input
+                              aria-label={tr(`Cocher ${name}`, `Select ${name}`)}
+                              checked={printSelection.has(holder.key)}
+                              type="checkbox"
+                              onChange={(event) => togglePrintSelection(holder.key, event.target.checked)}
+                            />
+                          ) : null}
+                        </td>
+                        <td>
+                          <span className="acc-people-name">{name}</span>
+                        </td>
+                        <td>{holder.label}</td>
+                        <td>{holder.teamNames.join(", ")}</td>
+                        <td>
+                          {holder.viaRegistration ? (
+                            <span className="acc-people-muted">{tr("inscrit·e dans VIP : badge via la file ci-dessus", "registered in VIP: badge via the queue above")}</span>
+                          ) : stepInfo.step ? (
+                            <span
+                              className={STEP_PILL_CLASS[stepInfo.step]}
+                              title={stepInfo.reason ? tr(REASON_LABELS[stepInfo.reason].fr, REASON_LABELS[stepInfo.reason].en) : undefined}
+                            >
+                              {tr(STEP_LABELS[stepInfo.step].fr, STEP_LABELS[stepInfo.step].en)}
+                            </span>
+                          ) : null}
+                        </td>
+                        <td className="acc-people-actions">
+                          {!holder.viaRegistration && stepInfo.step === "done" ? (
+                            <button className="button button--secondary button--small" type="button" onClick={() => markBadgeHandedOver({ id: holder.key })}>
+                              {tr("Remis", "Handed over")}
+                            </button>
+                          ) : null}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                  {!organisationVipHolders.length ? (
+                    <tr>
+                      <td colSpan="6" className="acc-people-empty">
+                        {tr("Aucune équipe organisation réglée sur « VIP ».", "No organisation team set to “VIP”.")}
+                      </td>
+                    </tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+            {renderPrintBar(
+              organisationVipHolders.filter((holder) => !holder.viaRegistration && canPrintStep(getOrganisationVipStep(holder))),
+              (holder) => holder.key,
+              printOrganisationVipBadges,
+            )}
           </Panel>
 
           ) : null}

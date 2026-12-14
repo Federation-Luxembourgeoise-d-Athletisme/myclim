@@ -3,14 +3,17 @@ import { collection, doc, getDocs, query, updateDoc, where } from "firebase/fire
 import { db } from "../services/firebase";
 import { BADGE_CATEGORIES } from "./accreditation-config";
 import { getBadgeStep } from "./accreditation-steps";
-import { NO_BADGE_CATEGORY, hasBadgeChangedSincePrint, normalizeKey, organisationPersonKey } from "./organisation-teams";
+import { NO_BADGE_CATEGORY, VIP_BADGE_CATEGORY, hasBadgeChangedSincePrint, normalizeKey, organisationPersonKey } from "./organisation-teams";
 
 // Badges de l'organisation (Équipes organisation) : fonctions partagées par
 // les composants de organisation-badges-ui.jsx et la page des équipes.
 
 const NO_BADGE = { key: NO_BADGE_CATEGORY, label: "Pas de badge", color: "#c3ccd5" };
+// Badge VIP (visuel des invités VIP, imprimé dans Accréditations › VIP).
+const VIP_BADGE = { key: VIP_BADGE_CATEGORY, label: "VIP", color: "#b8912a" };
 
 function categoryOf(key) {
+  if (key === VIP_BADGE_CATEGORY) return VIP_BADGE;
   return key === NO_BADGE_CATEGORY ? NO_BADGE : BADGE_CATEGORIES.find((category) => category.key === key) || BADGE_CATEGORIES[0];
 }
 
@@ -96,4 +99,4 @@ function volunteerSummary(user, tr = (fr) => fr) {
 }
 
 
-export { NO_BADGE, NO_BADGE_CATEGORY, STATUS, categoryOf, getHolderStatus, toggle, useVolunteerDuplicates, volunteerSummary, zoneNumber };
+export { NO_BADGE, NO_BADGE_CATEGORY, VIP_BADGE, VIP_BADGE_CATEGORY, STATUS, categoryOf, getHolderStatus, toggle, useVolunteerDuplicates, volunteerSummary, zoneNumber };

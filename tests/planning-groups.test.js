@@ -48,11 +48,12 @@ test('a post sees what targets its whole team; a team sees what targets one of i
   assert.ok(!assignmentIncludes({ all: ['vol'], ids: [], except: ['v:entrance'] }, 'v:entrance/Desk'));
 });
 
-test('ticking every post of a team becomes the team; few teams stay a plain list', () => {
-  let selection = toggleGroupInSelection(new Set(), 'v:entrance/Desk', true, catalogue);
-  assert.deepEqual(assignmentFromSelection(selection, catalogue), { all: [], ids: ['v:entrance/Desk'], except: [] });
-  selection = toggleGroupInSelection(selection, 'v:entrance/Runner', true, catalogue);
-  assert.deepEqual([...selection], ['v:entrance']);
+test('volunteer teams have no posts any more: ticking teams stays a plain list', () => {
+  // Plus de sous-groupes dans le Planning, même si une équipe garde d'anciens sous-rôles.
+  assert.deepEqual(catalogue.byId.get('v:entrance').subs, []);
+  assert.equal(catalogue.byId.get('v:entrance/Desk'), undefined);
+  let selection = toggleGroupInSelection(new Set(), 'v:entrance', true, catalogue);
+  assert.deepEqual(assignmentFromSelection(selection, catalogue), { all: [], ids: ['v:entrance'], except: [] });
   selection = toggleGroupInSelection(selection, 'o:lunex', true, catalogue);
   assert.deepEqual(summarizeAssignment(assignmentFromSelection(selection, catalogue), catalogue).map((i) => i.text), ['Entrance', 'Étudiants LUNEX']);
 });
