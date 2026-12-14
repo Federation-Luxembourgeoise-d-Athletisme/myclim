@@ -6,7 +6,7 @@
   aspect-ratio: 1020 / 1620;
   user-select: none;
 }
-.coque-plan--crop { aspect-ratio: 1020 / 1440; }
+.coque-plan--crop { aspect-ratio: 1020 / 1620; }
 .coque-plan__layer,
 .coque-plan__layer > svg {
   position: absolute;

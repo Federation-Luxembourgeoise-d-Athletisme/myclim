@@ -8,8 +8,8 @@ import { PLAN_WALLS } from "./coque-plan-walls";
 
 export const PLAN_W = 1020;
 export const PLAN_H = 1620;
-// Verso des badges : cadré sur la salle
-export const PLAN_CROP = { y: 200, h: 1440 };
+// Verso des badges : le plan entier (amphithéâtre et pointe haute des arcades compris, plus rien de coupé)
+export const PLAN_CROP = { y: 0, h: PLAN_H };
 export const PLAN_ZONE_RED = "#c8102e";
 
 export const PLAN_MAPS = [
