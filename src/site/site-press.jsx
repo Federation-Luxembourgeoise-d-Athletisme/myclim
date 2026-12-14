@@ -80,7 +80,7 @@ export function SitePress() {
             All the resources and information you need to cover the CMCM Luxembourg Indoor Meeting — accreditation, press releases, media contacts and assets.
           </p>
           <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
-            <a href="/login" className="site-btn site-btn--primary">
+            <a href="/presse" className="site-btn site-btn--primary">
               Press registration
             </a>
             <a
@@ -192,7 +192,7 @@ export function SitePress() {
                   </div>
                 </div>
                 <div style={{ marginTop: 20, paddingTop: 20, borderTop: "1px solid var(--site-border)" }}>
-                  <a href="/login" className="site-btn site-btn--primary site-btn--sm" style={{ width: "100%", justifyContent: "center" }}>
+                  <a href="/presse" className="site-btn site-btn--primary site-btn--sm" style={{ width: "100%", justifyContent: "center" }}>
                     Apply for press accreditation →
                   </a>
                 </div>
