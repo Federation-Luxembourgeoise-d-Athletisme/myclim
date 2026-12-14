@@ -44,6 +44,29 @@ Pas de question sur le genre, l'accès, l'accueil ou les engagements durables à
 Le questionnaire complet ci-dessous (section 1). Diffusion : affiches A5 sur des sièges, cartes QR données par les enquêteurs, écran géant, annonce du speaker en fin de meeting, lien dans `/links`, post réseaux le dimanche soir. Elle peut aussi tourner sur une tablette au stand durabilité / Mentimeter « constructive feedback ».
 Comme on la remplit plutôt à la fin ou le soir, les questions « after today » y ont du sens.
 
+## 0 bis. Écran TV « nuage de mots » (feedback en direct)
+
+Une TV dans le hall affiche un QR code et un nuage de mots qui grandit en direct. On scanne, on répond à **une seule question**, et ses mots apparaissent à l'écran quelques secondes plus tard.
+
+**Question** : *What's your recommendation or feedback on the meeting organisation?*
+Sous la zone de texte : *In a few words — your answer appears on the screen!* Un nuage de mots fonctionne mal avec des phrases longues : les mots vides (« the », « was », « very »…) sont retirés et on incite à répondre court (60 caractères au plus).
+
+C'est aussi le stand **« constructive feedback »** prévu dans le dossier ABW à la place du registre des plaintes. Il peut remplacer Mentimeter : pas d'abonnement, et les réponses restent dans MyCLIM pour le rapport.
+
+**Ce qu'on construit :**
+1. **Page de réponse `/feedback`** (publique, téléphone) : la question, une zone de texte, « Send ». Ensuite : « Thanks! Look at the screen 👀 » et un lien vers le questionnaire complet `/survey`. On peut renvoyer une autre réponse (5 au plus par téléphone).
+2. **Écran TV `/feedback/tv`** (plein écran, 16:9, sans menu) :
+   - à gauche ou en bas, la question + un grand QR code vers `/feedback` ;
+   - le nuage de mots : plus un mot revient, plus il est gros ; chaque nouveau mot arrive avec une petite animation ;
+   - un bandeau qui fait défiler les dernières réponses entières (validées) ;
+   - couleurs et logo du meeting, lisible de loin ; mise à jour en direct (pas besoin de recharger), reprend tout seul après une coupure réseau.
+3. **Modération** : un écran public sans contrôle, c'est risqué (insultes, noms de personnes, blagues). Deux réglages au choix dans l'écran de modération :
+   - **auto** (par défaut) : liste de mots interdits EN / FR / DE / LU, les réponses qui en contiennent ne s'affichent jamais ; le modérateur peut masquer une réponse ou un mot d'un tap ;
+   - **validation** : rien ne s'affiche avant qu'un modérateur ait validé.
+   Écran **`/app/feedback-live`** (admin, gestionnaire et la personne du stand), sur téléphone : flux des réponses avec « Masquer », liste des mots masqués, bouton « Vider l'écran » pour repartir à zéro.
+4. **Base** : collection `liveFeedback` : `edition`, `text`, `lang`, `createdAt`, `hidden`. Règle : création sans connexion, `text` de 1 à 60 caractères, `hidden == false`, `createdAt == request.time` ; lecture publique seulement des réponses non masquées (l'écran TV en a besoin) ; masquage et suppression par admin / gestionnaire.
+5. **Résultats** : les réponses s'ajoutent à la page de résultats du questionnaire (onglet « Feedback live ») avec l'export Excel.
+
 ## 1. Le questionnaire complet (version en ligne)
 
 Changements demandés :
@@ -125,7 +148,10 @@ Modèle à suivre : le quiz public `/quiz`, qui enregistre déjà des réponses 
    - **export Excel** pour le rapport post-événement.
 7. **Supports à imprimer** : carte QR (format carte de visite, à donner après l'interview), affiche A5 pour les sièges, affiche A3, visuel écran géant ; fiche « règles de l'enquêteur » d'une page pour le handbook LUNEX.
 8. **Diffusion** : lien dans `/links`, annonce du speaker en fin de meeting, post réseaux le dimanche soir.
-9. Tester sur mobile (les deux formats, y compris hors ligne pour l'enquêteur), commit, puis déploiement quand tu le demandes.
+9. **Écran TV nuage de mots** (section 0 bis) : page `/feedback`, écran `/feedback/tv`, modération `/app/feedback-live`.
+10. Tester sur mobile (les deux formats, y compris hors ligne pour l'enquêteur) et l'écran TV sur un grand écran avec plusieurs téléphones en même temps, commit, puis déploiement quand tu le demandes.
+
+Ordre conseillé si la journée est courte : questions + `/survey` → écran TV (le plus visible) → mode enquêteur → page de résultats (elle peut attendre après le meeting).
 
 ## 3. À décider avant de commencer
 - **Langues** : anglais seul (comme le roadbook) ou EN / FR / DE ? Le public de la Coque est surtout luxembourgeois : je recommande EN + FR + DE.
@@ -134,4 +160,5 @@ Modèle à suivre : le quiz public `/quiz`, qui enregistre déjà des réponses 
 - **Période d'ouverture** : dimanche 17/01 dès l'ouverture des portes, jusqu'au 31/01 ?
 - **Résultats** : nouvel onglet dans Statistiques, ou entrée « Durabilité » dans le menu ?
 - **Enquêteurs** : quels étudiants LUNEX, combien (4 à 5 ?), sur quels créneaux ? Ils sont déjà pris le dimanche matin : à caler avec leurs postes.
+- **Écran TV** : où (hall, stand durabilité, zone VIP ?), quelle TV et quel ordinateur ou clé pour l'afficher, qui modère pendant le meeting ? Mode auto ou validation ? Remplace-t-on Mentimeter ?
 - **Langue des interviews** : l'enquêteur parle la langue de la personne ; l'écran enquêteur peut rester en anglais (ou en français) puisque c'est lui qui le lit.
