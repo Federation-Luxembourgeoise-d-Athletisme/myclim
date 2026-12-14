@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { addDoc, collection, collectionGroup, doc, onSnapshot, query, serverTimestamp, setDoc, updateDoc, where } from "firebase/firestore";
 import { useLocation, useNavigate } from "react-router-dom";
 import QRCode from "qrcode";
@@ -1089,6 +1089,7 @@ function AccreditationsPage(props) {
       (registration) => !registration.destroyedAt && canPrintStep(getBadgeStep(registration)),
     );
     if (!queuedPress.length) return;
+    if (!reservePrintWindow()) return;
 
     const printedAt = new Date().toISOString();
     const pressResourceCards = await buildResourceCardsForVisual("press");
@@ -1372,10 +1373,37 @@ function AccreditationsPage(props) {
 
 
 
+  // Safari (et Chrome) bloquent une fenêtre ouverte après un « await » : elle
+  // n'est plus liée au clic. Chaque impression réserve donc sa fenêtre tout de
+  // suite, avant d'enregistrer quoi que ce soit ; si le navigateur la bloque,
+  // on s'arrête sans marquer les badges « Imprimé » (Margot, 14/12/2026 : lot
+  // marqué imprimé sur un Mac sans que rien ne sorte).
+  const reservedPrintWindowRef = useRef(null);
+
+  function reservePrintWindow() {
+    if (typeof window === "undefined") return false;
+    const printWindow = window.open("", "_blank", "width=1200,height=900");
+    if (!printWindow) {
+      window.alert(
+        tr(
+          "Le navigateur a bloqué la fenêtre d'impression. Autorisez les fenêtres pop-up pour ce site (Safari : Réglages › Sites web › Fenêtres pop-up), puis recommencez. Aucun badge n'a été marqué « Imprimé ».",
+          "The browser blocked the print window. Allow pop-ups for this site (Safari: Settings › Websites › Pop-up Windows), then try again. No badge was marked “Printed”.",
+        ),
+      );
+      return false;
+    }
+    printWindow.document.write(`<p style="font:16px sans-serif;padding:24px">${tr("Préparation des badges…", "Preparing the badges…")}</p>`);
+    reservedPrintWindowRef.current = printWindow;
+    return true;
+  }
+
   function openPrintWindow(markup) {
     if (typeof window === "undefined") return;
-    const printWindow = window.open("", "_blank", "width=1200,height=900");
+    const reserved = reservedPrintWindowRef.current;
+    reservedPrintWindowRef.current = null;
+    const printWindow = reserved && !reserved.closed ? reserved : window.open("", "_blank", "width=1200,height=900");
     if (!printWindow) return;
+    printWindow.document.open();
     printWindow.document.write(markup);
     printWindow.document.close();
   }
@@ -1467,6 +1495,7 @@ function AccreditationsPage(props) {
         canPrintStep(getVolunteerStep(volunteer)),
     );
     if (!queuedVolunteers.length) return;
+    if (!reservePrintWindow()) return;
 
     const printedAt = new Date().toISOString();
     const volunteerResourceCards = await buildResourceCardsForVisual("volunteer");
@@ -1538,6 +1567,7 @@ function AccreditationsPage(props) {
 
   async function generateNonNominativeBadgePdf() {
     if (!selectedNonNominativeTemplate) return;
+    if (!reservePrintWindow()) return;
 
     const quantity = Math.max(1, Number.parseInt(nonNominativeQuantity, 10) || 1);
     const printedAt = new Date().toISOString();
@@ -1612,6 +1642,7 @@ function AccreditationsPage(props) {
 
   async function finalizeVipPrintQueue() {
     if (!queuedVip.length) return;
+    if (!reservePrintWindow()) return;
     openPrintWindow(
       buildVipBadgePrintMarkup(buildVipBadgeItems(queuedVip), {
         editionYear: /^d{4}$/.test(activeEditionId) ? activeEditionId : "",
@@ -1628,6 +1659,7 @@ function AccreditationsPage(props) {
       (judge) => !judge.destroyedAt && canPrintStep(getBadgeStep(judge)),
     );
     if (!queuedJudges.length) return;
+    if (!reservePrintWindow()) return;
 
     const printedAt = new Date().toISOString();
     const judgeResourceCards = await buildResourceCardsForVisual("judge");
@@ -1896,6 +1928,7 @@ function AccreditationsPage(props) {
   async function printCelebrityBadges(contacts) {
     const list = contacts.filter((contact) => canPrintStep(getBadgeStep(getVolunteerOverride(contact.key))));
     if (!list.length) return;
+    if (!reservePrintWindow()) return;
     const printedAt = new Date().toISOString();
     const resourceCards = await buildResourceCardsForVisual("athlete");
     const badgeItems = list.map((contact) => ({
@@ -1964,6 +1997,7 @@ function AccreditationsPage(props) {
   async function printOrganisationVipBadges(holders, { force = false } = {}) {
     const list = holders.filter((holder) => !holder.viaRegistration && (force || canPrintStep(getOrganisationVipStep(holder))));
     if (!list.length) return;
+    if (!reservePrintWindow()) return;
     const printedAt = new Date().toISOString();
     const nextOverrides = { ...volunteerOverrides };
     list.forEach((holder) => {
@@ -1988,6 +2022,38 @@ function AccreditationsPage(props) {
     );
   }
 
+  // Lot marqué imprimé alors que rien n'est sorti (fenêtre bloquée, imprimante
+  // en panne…) : ses badges redeviennent « à imprimer », sauf ceux réimprimés
+  // depuis. Juges et presse gardent leur statut dans leur fiche : remis à part.
+  async function cancelPrintBatch(batch) {
+    if (!batch || batch.cancelledAt) return;
+    const nextOverrides = { ...volunteerOverrides };
+    let count = 0;
+    batch.items.forEach((item) => {
+      const key = item.volunteerId;
+      if (!key || !volunteerOverrides[key]) return;
+      const override = getVolunteerOverride(key);
+      if (override.printStatus !== "Imprimé" || (override.lastPrintedAt && batch.printedAt && override.lastPrintedAt !== batch.printedAt)) return;
+      nextOverrides[key] = { ...override, printStatus: "Non-imprimé", lastPrintedAt: null, handedOverAt: null, printedSnapshot: null };
+      count += 1;
+    });
+    const judgeIds = new Set(activeJudges.map((judge) => judge.id));
+    const judgeItems = batch.items.filter((item) => judgeIds.has(item.volunteerId) && !volunteerOverrides[item.volunteerId]);
+    if (judgeItems.length) {
+      const reset = new Set(judgeItems.map((item) => item.volunteerId));
+      persistJudgeRoster(judges.map((judge) => (reset.has(judge.id) ? { ...judge, printStatus: "Non-imprimé", handedOverAt: null } : judge)), "");
+    }
+    count += judgeItems.length;
+    const cancelledAt = new Date().toISOString();
+    await persistAccreditationConfiguration(
+      buildCurrentConfiguration({
+        volunteerOverrides: nextOverrides,
+        printHistory: printHistory.map((entry) => (entry.id === batch.id ? { ...entry, cancelledAt, cancelledBy: getCurrentOperatorLabel() } : entry)),
+      }),
+      tr(`${count} badge(s) repassé(s) « à imprimer ».`, `${count} badge(s) back to “to print”.`),
+    );
+  }
+
   function getOrganisationZoneLabels(holder) {
     return sortedZones.filter((zone) => holder.zoneIds.includes(zone.id)).map((zone) => formatZoneLabel(zone));
   }
@@ -1995,6 +2061,7 @@ function AccreditationsPage(props) {
   async function printOrganisationBadges(holders, { force = false } = {}) {
     const list = holders.filter((holder) => force || canPrintStep(getOrganisationStep(holder)));
     if (!list.length) return;
+    if (!reservePrintWindow()) return;
     const printedAt = new Date().toISOString();
     const resourceCards = await buildResourceCardsForVisual("volunteer");
     const badgeItems = list.map((holder) => ({
@@ -2058,6 +2125,7 @@ function AccreditationsPage(props) {
   async function printBusinessRaceBadges(runners) {
     const list = runners.filter((runner) => canPrintStep(getBadgeStep(getVolunteerOverride(runner.key))));
     if (!list.length) return;
+    if (!reservePrintWindow()) return;
     const printedAt = new Date().toISOString();
     const resourceCards = await buildResourceCardsForVisual("athlete");
     const badgeItems = list.map((runner) => ({
@@ -2129,6 +2197,7 @@ function AccreditationsPage(props) {
   async function printNationalBadges(requests) {
     const list = requests.filter((request) => canPrintStep(getBadgeStep(getVolunteerOverride(nationalBadgeKey(request.id)))));
     if (!list.length) return;
+    if (!reservePrintWindow()) return;
     const printedAt = new Date().toISOString();
     const resourceCards = await buildResourceCardsForVisual("athlete");
     const badgeItems = list.map((request) => ({
@@ -4657,7 +4726,7 @@ function AccreditationsPage(props) {
                       type="button"
                       onClick={() => setSelectedPrintHistoryBatchId(batch.id)}
                     >
-                      <strong>{`Batch ${printHistory.length - index}`}</strong>
+                      <strong>{`Batch ${printHistory.length - index}`}{batch.cancelledAt ? ` · ${tr("annulé", "cancelled")}` : ""}</strong>
                       <span>{batch.items.length} badge(s)</span>
                       <span>{batch.printedAt ? formatDateTimeForDisplay(batch.printedAt) : "—"}</span>
                     </button>
@@ -4689,6 +4758,33 @@ function AccreditationsPage(props) {
                       <strong>{selectedPrintHistoryBatch.generatedBy || "—"}</strong>
                       <span>{tr("Généré par", "Generated by")}</span>
                     </div>
+                  </div>
+
+                  <div className="table-actions table-actions--inline">
+                    {selectedPrintHistoryBatch.cancelledAt ? (
+                      <span className="acc-people-muted">
+                        {tr(
+                          `Rien n'est sorti : badges repassés « à imprimer » le ${formatDateTimeForDisplay(selectedPrintHistoryBatch.cancelledAt)} par ${selectedPrintHistoryBatch.cancelledBy || "—"}.`,
+                          `Nothing came out: badges put back to “to print” on ${formatDateTimeForDisplay(selectedPrintHistoryBatch.cancelledAt)} by ${selectedPrintHistoryBatch.cancelledBy || "—"}.`,
+                        )}
+                      </span>
+                    ) : (
+                      <button
+                        className="button button--secondary button--small"
+                        title={tr(
+                          "Fenêtre d'impression bloquée, imprimante en panne… : les badges de ce lot redeviennent « à imprimer » (sauf ceux réimprimés depuis).",
+                          "Print window blocked, printer failure…: this batch's badges go back to “to print” (except those reprinted since).",
+                        )}
+                        type="button"
+                        onClick={() => {
+                          if (window.confirm(tr("Rien n'est sorti de ce lot ? Ses badges repassent « à imprimer ».", "Nothing came out of this batch? Its badges go back to “to print”."))) {
+                            cancelPrintBatch(selectedPrintHistoryBatch);
+                          }
+                        }}
+                      >
+                        {tr("Rien n'est sorti : remettre à imprimer", "Nothing came out: back to “to print”")}
+                      </button>
+                    )}
                   </div>
 
                   <div className="table-wrap">

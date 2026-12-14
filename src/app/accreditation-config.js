@@ -262,6 +262,9 @@ function normalizePrintHistoryBatch(batch = {}, index = 0) {
     id: String(batch?.id || `print-batch-${index + 1}`),
     printedAt: batch?.printedAt || firstItem?.printedAt || null,
     generatedBy: String(batch?.generatedBy || firstItem?.generatedBy || "").trim(),
+    // Lot « rien n'est sorti » : ses badges sont repassés à imprimer.
+    cancelledAt: batch?.cancelledAt || null,
+    cancelledBy: String(batch?.cancelledBy || "").trim(),
     items,
   };
 }
