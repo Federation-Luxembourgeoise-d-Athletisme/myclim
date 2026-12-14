@@ -218,4 +218,61 @@ function MemberBadgePanel({ team, member, holder, zones, status, volunteerRoles,
   );
 }
 
-export { BadgePreview, MemberBadgePanel, TeamBadgeBar };
+// Fiche d'un membre d'une équipe au badge VIP : aperçu du badge VIP (doré),
+// libellé sous le nom, et rappel de son badge organisation s'il en a un
+// (bureau : second badge via une autre équipe).
+function VipMemberPanel({ member, holder, orgHolder, status, onChangeMember }) {
+  const tr = useTr();
+  if (!member) return null;
+  const name = [member.firstName, member.lastName].filter(Boolean).join(" ") || "—";
+  return (
+    <section className="orgb-panel">
+      <div className="orgb-panel__head">
+        <h4>{name}</h4>
+        <span className="orgb-pill orgb-pill--vip">VIP</span>
+        {status ? <span className={status.className}>{status.label}</span> : null}
+        <Link className="ath-btn ath-btn--primary" to="/app/accreditations">
+          {tr("Imprimer dans Accréditations › VIP", "Print in Accreditations › VIP")}
+        </Link>
+      </div>
+      <div className="orgb-panel__grid">
+        <div className="orgb-preview">
+          <div className="orgb-mini">
+            <div className="orgb-mini__band" style={{ background: VIP_BADGE.color }}>VIP</div>
+            <div className="orgb-mini__body">
+              <div>
+                <div className="orgb-mini__role" style={{ color: VIP_BADGE.color }}>
+                  {holder?.label || ""}
+                </div>
+                <div className="orgb-mini__name">
+                  {String(member.lastName || "").toUpperCase()}
+                  <br />
+                  {member.firstName}
+                </div>
+              </div>
+              <span className="orgb-mini__event">CMCM Indoor Meeting · VIP</span>
+            </div>
+          </div>
+        </div>
+        <div className="orgb-panel__settings">
+          <label className="orgb-field">
+            <span>
+              {tr("Sous le nom", "Under the name")} <small>{tr("vide = nom de l'équipe", "empty = team name")}</small>
+            </span>
+            <input placeholder={holder?.label || ""} value={member.role} onChange={(event) => onChangeMember({ role: event.target.value })} />
+          </label>
+          <p className="orgb-muted">
+            {orgHolder
+              ? tr(
+                  `A aussi un badge organisation (${orgHolder.teamNames.join(", ")}) : ${orgHolder.label}.`,
+                  `Also has an organisation badge (${orgHolder.teamNames.join(", ")}): ${orgHolder.label}.`,
+                )
+              : tr("Badge VIP seulement : accès VIP d'office, pas de zone.", "VIP badge only: VIP access by default, no zone.")}
+          </p>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export { BadgePreview, MemberBadgePanel, TeamBadgeBar, VipMemberPanel };

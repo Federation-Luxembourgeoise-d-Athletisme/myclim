@@ -9531,6 +9531,8 @@ tr.row--warning > td {
 .orgb-alert > span { flex: 1 1 280px; }
 .orgb-pill { display: inline-block; padding: 0 8px; border: 1px solid #d7e0e8; border-radius: 999px; background: #fff; font-size: 11px; font-weight: 700; line-height: 19px; white-space: nowrap; color: #17324a; }
 .orgb-pill--done { border-color: transparent; background: #e5f5ec; color: #1f7a4d; }
+.orgb-pill--vip { border-color: transparent; background: #b8912a; color: #fff; }
+.orgt-vip-status { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
 .orgb-pill--warn { border-color: #f0c987; background: #fff4e0; color: #b26a00; }
 .orgb-panel { padding: 10px 12px; border-top: 1px solid #e8edf2; }
 .orgb-panel h4 { margin: 0; font-size: 14px; }
