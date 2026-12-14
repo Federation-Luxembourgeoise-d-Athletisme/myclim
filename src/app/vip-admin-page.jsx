@@ -10,6 +10,7 @@ import {
   updateDoc,
 } from "firebase/firestore";
 import { db } from "../services/firebase";
+import { useAuth } from "../context/auth-context";
 import { recordMatchesEdition, useActiveEdition } from "./edition";
 import { AuthFormField, PhoneInput } from "./form-components";
 import { useLanguage } from "./language-context";
@@ -163,11 +164,15 @@ function compareInvitations(left, right, sort) {
 }
 
 // Légende de la coche « invitation envoyée », avec la date quand on l'a.
-function formatSentTip(sentAt, tr) {
+// « par … » quand l'expéditeur est connu (enregistré depuis le 14/12/2026).
+function formatSentTip(sentAt, tr, sentBy = "") {
   const date = typeof sentAt?.toDate === "function" ? sentAt.toDate() : null;
-  if (!date) return tr("Invitation envoyée", "Invitation sent");
+  const by = String(sentBy || "").trim();
+  const byFr = by ? ` par ${by}` : "";
+  const byEn = by ? ` by ${by}` : "";
+  if (!date) return tr(`Invitation envoyée${byFr}`, `Invitation sent${byEn}`);
   const day = date.toLocaleDateString("fr-LU", { day: "numeric", month: "short", year: "numeric" });
-  return tr(`Invitation envoyée le ${day}`, `Invitation sent on ${day}`);
+  return tr(`Invitation envoyée le ${day}${byFr}`, `Invitation sent on ${day}${byEn}`);
 }
 
 // Liste des inscrits : tri et groupes par tour (09/12/2026).
@@ -267,6 +272,7 @@ function canOpenVipPartnerPortalLocally() {
 function VipAdminPage({ Panel, loadMailQueueModule }) {
   const { language, t } = useLanguage();
   const tr = useTr();
+  const { userProfile } = useAuth();
   const { activeEditionId, activeEditionLabel, loading: editionLoading } = useActiveEdition(true);
   const [activeVipTab, setActiveVipTab] = useState("invitations");
   // Formulaires d'ajout repliés derrière un bouton (page plus compacte).
@@ -854,6 +860,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         await updateDoc(doc(db, "vipInvitations", invitation.id), {
           invitationMailStatus: "sent",
           invitationSentAt: serverTimestamp(),
+          invitationSentBy: [userProfile?.firstName, userProfile?.lastName].filter(Boolean).join(" ").trim()
+            || String(userProfile?.displayName || userProfile?.email || "").trim(),
           updatedAt: serverTimestamp(),
         });
         sentCount += 1;
@@ -1760,7 +1768,7 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                             />
                           </label>
                           {invitation.invitationMailStatus === "sent" ? (
-                            <span className="vip-mail-flag vip-mail-flag--sent" data-tip={formatSentTip(invitation.invitationSentAt, tr)} aria-label={formatSentTip(invitation.invitationSentAt, tr)}>✓</span>
+                            <span className="vip-mail-flag vip-mail-flag--sent" data-tip={formatSentTip(invitation.invitationSentAt, tr, invitation.invitationSentBy)} aria-label={formatSentTip(invitation.invitationSentAt, tr, invitation.invitationSentBy)}>✓</span>
                           ) : (
                             <span className="vip-mail-flag" data-tip={tr("Invitation pas encore envoyée", "Invitation not sent yet")} aria-label={tr("Invitation pas encore envoyée", "Invitation not sent yet")}>✕</span>
                           )}
