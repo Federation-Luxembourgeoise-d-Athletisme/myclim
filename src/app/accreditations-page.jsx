@@ -1960,8 +1960,9 @@ function AccreditationsPage(props) {
     return getOrganisationStep(holder);
   }
 
-  async function printOrganisationVipBadges(holders) {
-    const list = holders.filter((holder) => !holder.viaRegistration && canPrintStep(getOrganisationVipStep(holder)));
+  // force : réimpression d'un badge déjà imprimé (perdu, abîmé, à refaire).
+  async function printOrganisationVipBadges(holders, { force = false } = {}) {
+    const list = holders.filter((holder) => !holder.viaRegistration && (force || canPrintStep(getOrganisationVipStep(holder))));
     if (!list.length) return;
     const printedAt = new Date().toISOString();
     const nextOverrides = { ...volunteerOverrides };
@@ -1991,8 +1992,8 @@ function AccreditationsPage(props) {
     return sortedZones.filter((zone) => holder.zoneIds.includes(zone.id)).map((zone) => formatZoneLabel(zone));
   }
 
-  async function printOrganisationBadges(holders) {
-    const list = holders.filter((holder) => canPrintStep(getOrganisationStep(holder)));
+  async function printOrganisationBadges(holders, { force = false } = {}) {
+    const list = holders.filter((holder) => force || canPrintStep(getOrganisationStep(holder)));
     if (!list.length) return;
     const printedAt = new Date().toISOString();
     const resourceCards = await buildResourceCardsForVisual("volunteer");
@@ -3525,6 +3526,16 @@ function AccreditationsPage(props) {
                               {tr("Remis", "Handed over")}
                             </button>
                           ) : null}
+                          {stepInfo.step === "done" || stepInfo.step === "given" ? (
+                            <button
+                              className="button button--ghost button--small"
+                              title={tr("Imprime à nouveau ce badge (perdu, abîmé…) : détruire l'ancien.", "Prints this badge again (lost, damaged…): destroy the old one.")}
+                              type="button"
+                              onClick={() => printOrganisationBadges([holder], { force: true })}
+                            >
+                              {tr("Réimprimer", "Reprint")}
+                            </button>
+                          ) : null}
                         </td>
                       </tr>
                     );
@@ -3755,6 +3766,16 @@ function AccreditationsPage(props) {
                           {!holder.viaRegistration && stepInfo.step === "done" ? (
                             <button className="button button--secondary button--small" type="button" onClick={() => markBadgeHandedOver({ id: holder.key })}>
                               {tr("Remis", "Handed over")}
+                            </button>
+                          ) : null}
+                          {!holder.viaRegistration && (stepInfo.step === "done" || stepInfo.step === "given") ? (
+                            <button
+                              className="button button--ghost button--small"
+                              title={tr("Imprime à nouveau ce badge (perdu, abîmé…) : détruire l'ancien.", "Prints this badge again (lost, damaged…): destroy the old one.")}
+                              type="button"
+                              onClick={() => printOrganisationVipBadges([holder], { force: true })}
+                            >
+                              {tr("Réimprimer", "Reprint")}
                             </button>
                           ) : null}
                         </td>
