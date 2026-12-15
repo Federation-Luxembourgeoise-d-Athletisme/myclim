@@ -38,7 +38,7 @@ const L = (en, fr) => ({ en, fr });
 
 // Le roadbook est en anglais (athlètes internationaux) : tous les textes fixes
 // de la page sont modifiables ici depuis le back office (novembre 2026).
-const ROADBOOK_SECTION_IDS = ["arrival", "schedule", "competition", "venue", "timetable", "calltimes", "links"];
+const ROADBOOK_SECTION_IDS = ["arrival", "schedule", "competition", "venue", "timetable", "calltimes", "health", "links"];
 
 const DEFAULT_SECTIONS = {
   arrival: { eyebrow: "Travel", title: "Arrival & departure", nav: "Arrival & departure", visible: true },
@@ -47,7 +47,23 @@ const DEFAULT_SECTIONS = {
   venue: { eyebrow: "Venue", title: "The Coque", nav: "The Coque", visible: true },
   timetable: { eyebrow: "Competition day", title: "Timetable", nav: "Timetable", visible: true },
   calltimes: { eyebrow: "Call room", title: "Call times", nav: "Call times", visible: true },
+  health: { eyebrow: "Health & wellbeing", title: "Health, safety & wellbeing", nav: "Health & wellbeing", visible: true },
   links: { eyebrow: "Follow the meeting", title: "Photos & links", nav: "Photos & links", visible: true },
+};
+
+// Ressources World Athletics (standard ABW 6.4.2 et 6.4.3) : liens vérifiés le
+// 15/12/2026 sur worldathletics.org.
+const DEFAULT_HEALTH = {
+  text:
+    "World Athletics publishes health and science resources for athletes: medical information for competitions, nutrition, extreme environments and the prevention of harassment and abuse.\n" +
+    "Safeguarding is everyone's responsibility. The free World Athletics Safeguarding Essentials course (about 90 minutes, with a certificate, available in English, French and five other languages) explains what safeguarding is and how to respond to a concern. Log in to the World Athletics e-learning platform and search for “Safeguarding Essentials”.\n" +
+    "If anything worries you during your stay, speak to the meeting organisers or call the emergency contact in this roadbook.",
+  guideUrl: "https://worldathletics.org/en/organisation/documents/health-science",
+  guideLabel: "World Athletics health & science",
+  guideAction: "Read the resources →",
+  safeguardingUrl: "https://elearning.worldathletics.org/access/login",
+  safeguardingLabel: "Safeguarding Essentials course",
+  safeguardingAction: "Take the free course →",
 };
 
 const DEFAULT_LABELS = {
@@ -231,6 +247,7 @@ const DEFAULT_ROADBOOK = {
     emagazineUrl: "",
     liveResultsUrl: "",
   },
+  health: { ...DEFAULT_HEALTH },
   emergency: {
     label: L("Emergency contact", "Contact d'urgence"),
     name: "",
@@ -318,6 +335,12 @@ function normalizeRoadbook(stored) {
       emagazineUrl: String(stored.links?.emagazineUrl || ""),
       liveResultsUrl: String(stored.links?.liveResultsUrl || ""),
     },
+    health: Object.fromEntries(
+      Object.entries(DEFAULT_HEALTH).map(([key, fallback]) => [
+        key,
+        typeof stored.health?.[key] === "string" ? stored.health[key] : fallback,
+      ]),
+    ),
     emergency: {
       label: normalizeLocalized(stored.emergency?.label, base.emergency.label),
       name: String(stored.emergency?.name || ""),

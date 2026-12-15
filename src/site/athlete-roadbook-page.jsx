@@ -121,7 +121,7 @@ const COPY = {
   },
 };
 
-const SECTION_IDS = ["arrival", "schedule", "competition", "venue", "timetable", "calltimes", "links"];
+const SECTION_IDS = ["arrival", "schedule", "competition", "venue", "timetable", "calltimes", "health", "links"];
 const HUB_SECTION_IDS = ["physio", "tickets"];
 
 function LineList({ text, className = "" }) {
@@ -506,6 +506,17 @@ function AthleteRoadbookPage() {
             ) : (
               <p className="rb-muted">{labels.callTimesEmpty}</p>
             )}
+          </section>
+        );
+      case "health":
+        return (
+          <section key={section.id} id="health" className="rb-section">
+            {head(section, index)}
+            <LineList text={roadbook.health.text} className="rb-lead" />
+            <div className="rb-links">
+              <QrLink url={roadbook.health.guideUrl} emoji="🩺" label={roadbook.health.guideLabel} action={roadbook.health.guideAction} />
+              <QrLink url={roadbook.health.safeguardingUrl} emoji="🛡️" label={roadbook.health.safeguardingLabel} action={roadbook.health.safeguardingAction} />
+            </div>
           </section>
         );
       case "links":
