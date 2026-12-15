@@ -136,6 +136,8 @@ const NotificationsPage = lazyNamed(() => import("./app/notifications/notificati
 const CommunicationModule = lazyNamed(() => import("./app/communication/communication-module"), "CommunicationModule");
 const AthleteRoadbookPage = lazyNamed(() => import("./site/athlete-roadbook-page"), "AthleteRoadbookPage");
 const SpectatorSurveyPage = lazyNamed(() => import("./site/spectator-survey-page"), "SpectatorSurveyPage");
+const LiveFeedbackPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackPage");
+const LiveFeedbackTvPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackTvPage");
 const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roadbook-admin-page"), "AthleteRoadbookAdminPage");
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
@@ -693,6 +695,9 @@ export default function App() {
           <Route path="/caisse" element={<CashDeskPage />} />
           {/* Questionnaire spectateurs (QR code) — design/spectator-survey/. */}
           <Route path="/survey" element={<SpectatorSurveyPage />} />
+          {/* Feedback live : réponse par QR (/feedback) et écran TV du hall (/feedback/tv). */}
+          <Route path="/feedback" element={<LiveFeedbackPage />} />
+          <Route path="/feedback/tv" element={<LiveFeedbackTvPage />} />
           <Route path="/links" element={<SiteLinks />} />
           <Route path="/e-magazine/frame" element={<SiteEmagazineFrame />} />
           <Route path="/login" element={<LoginPage />} />

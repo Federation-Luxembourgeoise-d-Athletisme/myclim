@@ -1,0 +1,138 @@
+/* Écran TV du feedback live (/feedback/tv), dans le hall près du bar.
+   Toile fixe 1280 × 720 mise à l'échelle de l'écran (16:9). */
+
+.lf-tv-page {
+  position: fixed;
+  inset: 0;
+  background: #0b0f17;
+  overflow: hidden;
+  cursor: none;
+  font-family: "Segoe UI", "Helvetica Neue", Arial, sans-serif;
+}
+
+.lf-tv {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 1280px;
+  height: 720px;
+  transform-origin: center;
+  display: grid;
+  grid-template-columns: 330px 1fr;
+  overflow: hidden;
+  color: #fff;
+  background: radial-gradient(circle at 70% 40%, #22324a 0, #0f1a2b 70%);
+}
+
+.lf-tv *,
+.lf-tv *::before,
+.lf-tv *::after { box-sizing: border-box; }
+
+.lf-tv__side {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  padding: 34px 30px;
+  background: #e8001c;
+  overflow: hidden;
+}
+
+.lf-tv__side::after {
+  content: "";
+  position: absolute;
+  right: -90px;
+  bottom: -90px;
+  width: 280px;
+  height: 280px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.lf-tv__logo { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 17px; line-height: 1.15; }
+.lf-tv__logo img { width: 58px; height: 58px; background: #fff; border-radius: 50%; padding: 5px; }
+.lf-tv__question { margin: 34px 0 0; font-size: 30px; font-weight: 800; line-height: 1.18; }
+.lf-tv__question2 { margin: 12px 0 0; font-size: 15px; line-height: 1.35; opacity: 0.85; }
+
+.lf-tv__qr {
+  position: relative;
+  z-index: 1;
+  width: 210px;
+  margin-top: auto;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+}
+.lf-tv__qr img { display: block; width: 100%; aspect-ratio: 1; }
+.lf-tv__qr p { margin: 8px 0 0; color: #111; text-align: center; font-weight: 800; font-size: 14px; }
+
+.lf-tv__main { position: relative; }
+.lf-tv__count { position: absolute; right: 26px; top: 22px; font-size: 14px; font-weight: 700; opacity: 0.7; }
+.lf-tv__count b { font-size: 22px; }
+
+.lf-tv__cloud { position: absolute; inset: 30px 30px 92px; }
+.lf-tv__empty { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; font-size: 44px; font-weight: 800; opacity: 0.6; }
+
+.lf-tv__word {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  white-space: nowrap;
+  font-weight: 800;
+  line-height: 1;
+  transition: left 0.8s ease, top 0.8s ease, font-size 0.8s ease;
+}
+.lf-tv__word.is-new { animation: lf-pop 0.9s ease; }
+
+@keyframes lf-pop {
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.3); }
+  60% { opacity: 1; transform: translate(-50%, -50%) scale(1.25); }
+  100% { transform: translate(-50%, -50%) scale(1); }
+}
+
+.lf-tv__ticker {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 64px;
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.lf-tv__live {
+  flex: none;
+  position: relative;
+  z-index: 1;
+  margin: 0 16px 0 22px;
+  padding: 6px 12px;
+  border-radius: 6px;
+  background: #fff;
+  color: #e8001c;
+  font-weight: 900;
+  font-size: 13px;
+  letter-spacing: 0.12em;
+}
+
+.lf-tv__track {
+  display: flex;
+  gap: 46px;
+  white-space: nowrap;
+  font-size: 19px;
+  font-weight: 600;
+  opacity: 0.92;
+  animation: lf-tick 40s linear infinite;
+}
+.lf-tv__track span::before { content: "“"; opacity: 0.5; }
+.lf-tv__track span::after { content: "”"; opacity: 0.5; }
+
+@keyframes lf-tick {
+  from { transform: translateX(0); }
+  to { transform: translateX(-50%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lf-tv__word { transition: none; }
+  .lf-tv__word.is-new { animation: none; }
+  .lf-tv__track { animation: none; }
+}

@@ -524,3 +524,23 @@ export function surveyKpis(responses = []) {
     air: share(airBase.filter((response) => response.answers.air === "y").length, airBase.length),
   };
 }
+
+// ── Feedback live (écran TV) ────────────────────────────────────────────────
+
+export const FEEDBACK_QUESTION = T(
+  "What's your recommendation or feedback on the meeting organisation?",
+  "Quelle est votre recommandation ou votre avis sur l'organisation du meeting ?",
+  "Welche Empfehlung oder welches Feedback haben Sie zur Organisation des Meetings?",
+);
+
+export const FEEDBACK_UI = {
+  hint: T("In a few words — your answer appears on the screen!", "En quelques mots — votre réponse s'affiche sur l'écran !", "In wenigen Worten — Ihre Antwort erscheint auf dem Bildschirm!"),
+  placeholder: T("e.g. Great atmosphere, more food choice", "ex. Super ambiance, plus de choix à manger", "z. B. Tolle Stimmung, mehr Essensauswahl"),
+  send: T("Send", "Envoyer", "Absenden"),
+  sending: T("Sending…", "Envoi…", "Wird gesendet…"),
+  done: T("Thanks! Look at the screen 👀", "Merci ! Regardez l'écran 👀", "Danke! Schauen Sie auf den Bildschirm 👀"),
+  more: T("3 more minutes? Take the full survey →", "3 minutes de plus ? Répondez au questionnaire complet →", "Noch 3 Minuten? Zur vollständigen Umfrage →"),
+  again: T("Send another answer", "Envoyer une autre réponse", "Weitere Antwort senden"),
+  limit: T("Thanks for all your answers!", "Merci pour toutes vos réponses !", "Danke für all Ihre Antworten!"),
+  title: T("Your feedback", "Votre avis", "Ihr Feedback"),
+};
