@@ -530,7 +530,7 @@ export function surveyKpis(responses = []) {
 
 export const FEEDBACK_QUESTION = T(
   "What's your recommendation or feedback on the meeting organisation?",
-  "Quelle est votre recommandation ou votre avis sur l'organisation du meeting ?",
+  "Quelle est votre recommandation ou votre avis sur l'organisation du meeting\u00a0?",
   "Welche Empfehlung oder welches Feedback haben Sie zur Organisation des Meetings?",
 );
 

@@ -50,8 +50,9 @@
 
 .lf-tv__logo { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 17px; line-height: 1.15; }
 .lf-tv__logo img { width: 58px; height: 58px; background: #fff; border-radius: 50%; padding: 5px; }
-.lf-tv__question { margin: 34px 0 0; font-size: 30px; font-weight: 800; line-height: 1.18; }
-.lf-tv__question2 { margin: 12px 0 0; font-size: 15px; line-height: 1.35; opacity: 0.85; }
+.lf-tv p { color: inherit; }
+.lf-tv__question { margin: 34px 0 0; color: #fff; font-family: inherit; font-size: 30px; font-weight: 800; line-height: 1.18; letter-spacing: normal; }
+.lf-tv__question2 { margin: 14px 0 0; color: #fff; font-size: 16px; font-weight: 600; line-height: 1.4; }
 
 .lf-tv__qr {
   position: relative;
