@@ -17,7 +17,7 @@
 .bm-item { min-width: 0; }
 .bm-item b { font-size: 15.5px; }
 .bm-item em { display: inline-block; margin-left: 8px; font-size: 12px; font-style: normal; font-weight: 700; color: #157f3b; }
-.bm-item .bm-local { padding: 1px 7px; color: #fff; background: #0a6fb5; border-radius: 4px; }
+.bm-item .bm-local { font-weight: 600; color: #5a6f7e; }
 .bm-legend { margin: 16px 4px 0; font-size: 13px; color: var(--lk-muted); }
 .bm-item small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--lk-muted); }
 .bm-price { flex: none; text-align: right; font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
