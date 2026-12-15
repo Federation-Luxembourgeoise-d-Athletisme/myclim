@@ -26,7 +26,7 @@ Phrase d'accroche : *« Hi! We're doing a 1-minute anonymous survey for the meet
    - 2a. Si Car : how many people in the car? *(= Q2a)*
    - 2b. Si Bike : did you use the bike parking? *(= Q2b)*
 3. Before coming, did you see information on how to get here by public transport, on foot or by bike? *(= Q3, sans la sous-question)*
-4. Which of these have you noticed so far? Water refill · Reusable cups · Sorting bins · Plant-based / local food · None *(= Q5a, « so far » car la personne n'a peut-être pas encore tout vu)*
+4. Which of these have you noticed so far? Reusable cups · Sorting bins · Plant-based / local food · None *(= Q5a, « so far » car la personne n'a peut-être pas encore tout vu)*
 5. Age group *(= Q14, l'enquêteur montre l'écran)*
 6. *Rempli par l'enquêteur, sans poser de question :* moment (avant les courses / pendant les courses / après), lieu (file d'entrée / hall / bar / tribune).
 7. Dernière phrase : *« Thanks! If you have 3 more minutes, scan this for the full survey »* + carte avec QR code vers `/survey`.
@@ -91,7 +91,7 @@ Les questions conditionnelles (« If car… », « If yes… ») ne s'affichent 
    - 4a. *(ancienne Q6, seulement si Yes)* **Where did you hear about them?** *(plusieurs réponses)* Event website · Social media · E-mail or ticket · Posters / roll-ups · Announcements in the arena · Athlete ambassadors · CMCM stand · Other
      → « I haven't seen any » disparaît : c'est déjà la réponse No à la Q4. Correction aussi d'une virgule qui manquait entre « Announcements » et « Athlete ambassadors ».
 5. *(ancienne Q7, coupée en deux questions simples au lieu d'un tableau à 3 colonnes)*
-   - 5a. **Which of these did you notice today?** *(plusieurs réponses)* Water refill stations · Reusable cups and tableware · Waste sorting bins · Plant-based or local food · None of these
+   - 5a. **Which of these did you notice today?** *(plusieurs réponses)* Reusable cups and tableware · Waste sorting bins · Plant-based or local food · None of these
    - 5b. *Pour ceux cochés en 5a seulement :* **Which of them did you use or visit?** *(plusieurs réponses, même liste filtrée)*
 6. **Did you see information about air quality at the event?** Yes · No
    - 6a. *Si Yes :* **How aware are you now of how travel choices affect air quality?** 1 (not at all) → 5 (very)
@@ -163,6 +163,7 @@ Décidé le 14/12 :
 - **Modération de l'écran TV** : **mode auto** (liste de mots interdits + masquage d'un tap).
 - **Emplacement de la TV** : **hall d'entrée, près du bar**.
 - **Mentimeter** : **remplacé** par notre écran.
+- **Fontaines à eau** : retirées du questionnaire, elles sont réservées aux bénévoles.
 
 Encore ouvert :
 - **Période d'ouverture** : par défaut dimanche 17/01 dès l'ouverture des portes jusqu'au 31/01 (l'interrupteur permet de changer).

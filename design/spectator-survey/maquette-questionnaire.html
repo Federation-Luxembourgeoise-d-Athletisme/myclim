@@ -309,7 +309,7 @@ const MODES = [
   ["plane", T("Plane, then local transport", "Avion, puis transport local", "Flugzeug, dann vor Ort")], ["other", T("Other", "Autre", "Andere")],
 ];
 const NOTICE = [
-  ["water", T("Water refill stations", "Fontaines à eau", "Wasserspender")], ["cups", T("Reusable cups and tableware", "Gobelets et vaisselle réutilisables", "Mehrwegbecher und -geschirr")],
+  ["cups", T("Reusable cups and tableware", "Gobelets et vaisselle réutilisables", "Mehrwegbecher und -geschirr")],
   ["bins", T("Waste sorting bins", "Poubelles de tri", "Mülltrennung")], ["food", T("Plant-based or local food", "Nourriture végétale ou locale", "Pflanzliches oder regionales Essen")],
 ];
 const SECTIONS = [
@@ -435,7 +435,7 @@ const IQ = [
   { id: "carPeople", sub: true, show: (a) => a.mode === "car", q: "How many in the car, including you?", cols: 5, opts: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5+"]] },
   { id: "bikePark", sub: true, show: (a) => a.mode === "bike", q: "Did you use the bike parking?", cols: 3, opts: [["y", "Yes"], ["n", "No"], ["dk", "Didn't know"]] },
   { id: "info", q: "Before coming, did you see info on getting here by bus, tram, on foot or by bike?", cols: 2, opts: [["y", "Yes"], ["n", "No"]] },
-  { id: "noticed", multi: true, q: "Which of these have you noticed so far?", cols: 2, opts: [["water", "Water refill"], ["cups", "Reusable cups"], ["bins", "Sorting bins"], ["food", "Plant-based / local food"], ["none", "None"]] },
+  { id: "noticed", multi: true, q: "Which of these have you noticed so far?", cols: 2, opts: [["cups", "Reusable cups"], ["bins", "Sorting bins"], ["food", "Plant-based / local food"], ["none", "None"]] },
   { id: "age", q: "Age group (show the screen)", cols: 4, opts: [["u16", "<16"], ["16", "16–24"], ["25", "25–34"], ["35", "35–49"], ["50", "50–64"], ["65", "65+"], ["pns", "—"]] },
 ];
 function renderInterviewer() {
@@ -617,7 +617,7 @@ const R = [
   { q: "Info transport vue avant de venir", rows: [["Oui", 48, 15], ["Non", 104, 19]] },
   { g: "Actions durables" },
   { q: "Connaissaient nos engagements", rows: [["Oui", 39, 13], ["Non", 113, 21]] },
-  { q: "Remarqué aujourd'hui", rows: [["Gobelets réutilisables", 97, 25], ["Poubelles de tri", 61, 19], ["Fontaines à eau", 44, 14], ["Nourriture végétale / locale", 18, 8], ["Rien de tout ça", 31, 3]] },
+  { q: "Remarqué aujourd'hui", rows: [["Gobelets réutilisables", 97, 25], ["Poubelles de tri", 61, 19], ["Nourriture végétale / locale", 18, 8], ["Rien de tout ça", 31, 3]] },
   { q: "Info qualité de l'air vue", rows: [["Oui", 0, 7], ["Non", 0, 27]] },
   { g: "Confort & accueil (en ligne seulement)" },
   { q: "Facilité pour s'orienter (1–5)", rows: [["5", 0, 12], ["4", 0, 13], ["3", 0, 6], ["2", 0, 2], ["1", 0, 1]] },
@@ -651,7 +651,7 @@ function renderAdmin() {
         <div class="box"><h5>Par enquêteur</h5><table class="res byint"><thead><tr><th>Enquêteur</th><th>Réponses</th><th>Lieux</th></tr></thead><tbody>${BY_INT.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="mini">${r[2]}</td></tr>`).join("")}</tbody></table>
           <p class="mini" style="margin:8px 0 0">Objectif 150–200 : <b style="color:var(--green)">atteint</b> à 16h40.</p></div>
         <div class="box"><h5>Idées pour un meeting plus durable (en ligne)</h5><ul class="fbl">
-          <li><span class="t">Gobelets consignés aussi au stand VIP</span></li><li><span class="t">Navette depuis la gare de Kirchberg</span></li><li><span class="t">Annoncer le tram dans le mail du billet</span></li><li><span class="t">Plus de fontaines à eau près des tribunes</span></li></ul></div>
+          <li><span class="t">Gobelets consignés aussi au stand VIP</span></li><li><span class="t">Navette depuis la gare de Kirchberg</span></li><li><span class="t">Annoncer le tram dans le mail du billet</span></li><li><span class="t">Plus de poubelles de tri près des tribunes</span></li></ul></div>
       </div></div>`;
   } else if (ad.tab === "live") {
     const counts = new Map();
