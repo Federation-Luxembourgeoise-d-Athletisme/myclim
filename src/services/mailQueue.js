@@ -30,7 +30,9 @@ function englishBox(content) {
     </table>`;
 }
 
-function buildBrandedEmailShell({ title, preheader, content }) {
+// hidePlatformFooter : pas de mention « MyCLIM volunteer platform » en pied de
+// mail pour les invités VIP (Margot, 15/12/2026).
+function buildBrandedEmailShell({ title, preheader, content, hidePlatformFooter = false }) {
   return `
     <!doctype html>
     <html lang="en">
@@ -60,8 +62,8 @@ function buildBrandedEmailShell({ title, preheader, content }) {
                 <tr>
                   <td style="padding:0 32px 32px 32px;">
                     <p style="margin:0;padding-top:20px;border-top:1px solid #dbe4f0;color:#5d6b82;font-size:13px;line-height:1.6;">
-                      CMCM Luxembourg Indoor Meeting<br />
-                      MyCLIM volunteer platform
+                      CMCM Luxembourg Indoor Meeting${hidePlatformFooter ? "" : `<br />
+                      MyCLIM volunteer platform`}
                     </p>
                   </td>
                 </tr>
@@ -1162,6 +1164,7 @@ Votre invitation est valable pour vous, un accompagnant et un enfant, à ajouter
 À bientôt,
 L'équipe CMCM Luxembourg Indoor Meeting`,
     html: buildBrandedEmailShell({
+      hidePlatformFooter: true,
       title: invitationLanguage === "en" ? "VIP Invitation" : "Invitation VIP",
       preheader:
         invitationLanguage === "en"
@@ -1297,6 +1300,7 @@ ${vipUrl}
 We look forward to welcoming you,
 The CMCM Luxembourg Indoor Meeting team`,
       html: buildBrandedEmailShell({
+        hidePlatformFooter: true,
         title: "VIP Registration Confirmed",
         preheader: "Your VIP registration has been recorded.",
         content: `
@@ -1350,6 +1354,7 @@ ${vipUrl}
 Wir freuen uns darauf, Sie begrüßen zu dürfen,
 Das Team des CMCM Luxembourg Indoor Meeting`,
       html: buildBrandedEmailShell({
+        hidePlatformFooter: true,
         title: "VIP-Anmeldung bestätigt",
         preheader: "Ihre VIP-Anmeldung wurde gespeichert.",
         content: `
@@ -1399,6 +1404,7 @@ Site internet : https://www.cmcm-luxembourg-indoor-meeting.lu
 Au plaisir de vous accueillir,
 L'équipe du CMCM Luxembourg Indoor Meeting`,
     html: buildBrandedEmailShell({
+      hidePlatformFooter: true,
       title: "Inscription VIP confirmée",
       preheader: "Votre inscription VIP a bien été enregistrée.",
       content: `
