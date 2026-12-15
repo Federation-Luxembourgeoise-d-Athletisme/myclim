@@ -135,6 +135,7 @@ const InvitePage = lazyNamed(() => import("./app/invite-page"), "InvitePage");
 const NotificationsPage = lazyNamed(() => import("./app/notifications/notifications-ui"), "NotificationsPage");
 const CommunicationModule = lazyNamed(() => import("./app/communication/communication-module"), "CommunicationModule");
 const AthleteRoadbookPage = lazyNamed(() => import("./site/athlete-roadbook-page"), "AthleteRoadbookPage");
+const SpectatorSurveyPage = lazyNamed(() => import("./site/spectator-survey-page"), "SpectatorSurveyPage");
 const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roadbook-admin-page"), "AthleteRoadbookAdminPage");
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
@@ -690,6 +691,8 @@ export default function App() {
           <Route path="/roadbook" element={<AthleteRoadbookPage />} />
           <Route path="/athletes/roadbook" element={<AthleteRoadbookPage />} />
           <Route path="/caisse" element={<CashDeskPage />} />
+          {/* Questionnaire spectateurs (QR code) — design/spectator-survey/. */}
+          <Route path="/survey" element={<SpectatorSurveyPage />} />
           <Route path="/links" element={<SiteLinks />} />
           <Route path="/e-magazine/frame" element={<SiteEmagazineFrame />} />
           <Route path="/login" element={<LoginPage />} />
