@@ -5,7 +5,9 @@ import ticketStubVip from "../assets/site-gallery/ticket-stub-vip.jpg";
 import { getCountdownParts, showPlanVisitOnHome } from "./ticketing-utils";
 
 const DEFAULT_PARKING = "Coque car park, or the underground car park Coque 2.";
-const DEFAULT_TRANSPORT = "Public transport is free everywhere in Luxembourg. Bus lines 2, 18 and 30 stop at the Coque.";
+const DEFAULT_TRANSPORT = "Public transport is free everywhere in Luxembourg. The tram stops at the Coque (stop Coque), and bus lines 2, 18 and 30 stop there too.";
+// Accès PMR d'après les plans « Accès PMR » de la Coque (05/12/2024).
+const DEFAULT_ACCESSIBILITY = "Step-free access from the main entrance. Lifts in the entrance hall take you to the gallery (level +1), where wheelchair-accessible toilets are next to the bar. Need help on the day? Ask at the info point at the main entrance, or write to events@fla.lu before the meeting.";
 
 export function BuyTicketsLink({ ticketing, className, children, infoLabel = "Ticket info" }) {
   if (!ticketing.canBuy) {
@@ -227,6 +229,7 @@ function VisitIcon({ type }) {
     clock: <><circle cx="12" cy="12" r="9" /><path d="M12 7v5l3 2" /></>,
     bus: <><rect x="4" y="3" width="16" height="14" rx="3" /><path d="M4 11h16M8 21l1-4M16 21l-1-4" /></>,
     parking: <><rect x="3" y="3" width="18" height="18" rx="4" /><path d="M9 17V7h4a3 3 0 0 1 0 6H9" /></>,
+    access: <><circle cx="12" cy="4" r="2" /><path d="M12 7v6h5l2 6M12 10H8M10 13a5 5 0 1 0 5 6" /></>,
   };
   return (
     <svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" strokeWidth="2"
@@ -249,6 +252,7 @@ export function PlanYourVisit({ ticketing, onlyNearEvent = false }) {
     },
     { icon: "bus", title: "Free public transport", text: DEFAULT_TRANSPORT },
     { icon: "parking", title: "Parking", text: parking },
+    { icon: "access", title: "Accessibility", text: DEFAULT_ACCESSIBILITY },
   ];
   return (
     <section className="site-section site-section--alt" id="visit">
