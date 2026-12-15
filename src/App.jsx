@@ -137,6 +137,7 @@ const CommunicationModule = lazyNamed(() => import("./app/communication/communic
 const AthleteRoadbookPage = lazyNamed(() => import("./site/athlete-roadbook-page"), "AthleteRoadbookPage");
 const SpectatorSurveyPage = lazyNamed(() => import("./site/spectator-survey-page"), "SpectatorSurveyPage");
 const LiveFeedbackPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackPage");
+const SustainabilityPage = lazyNamed(() => import("./app/sustainability-page"), "SustainabilityPage");
 const SurveyInterviewerPage = lazyNamed(() => import("./app/survey-interviewer-page"), "SurveyInterviewerPage");
 const LiveFeedbackTvPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackTvPage");
 const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roadbook-admin-page"), "AthleteRoadbookAdminPage");
@@ -761,6 +762,10 @@ export default function App() {
                 <Route path="vip" element={<VipPage />} />
                 <Route path="roadbook" element={<AthleteRoadbookAdminPage />} />
                 <Route path="caisse" element={<CashDeskAdminPage />} />
+                {/* Questionnaire spectateurs + feedback live (écran TV) : design/spectator-survey/. */}
+                <Route path="durabilite" element={<TabbedPage eyebrowKey="navSectionAccessDay" titleKey="navSustainability" title="Durabilité" tabs={[]} />}>
+                  <Route index element={<SustainabilityPage />} />
+                </Route>
                 <Route path="business-race" element={<BusinessRaceAdminPage />} />
                 <Route path="influencer-race" element={<CelebrityRacePage />} />
                 <Route path="calendrier/*" element={<CommunicationModule area="calendar" />} />
