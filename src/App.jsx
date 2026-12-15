@@ -137,6 +137,7 @@ const CommunicationModule = lazyNamed(() => import("./app/communication/communic
 const AthleteRoadbookPage = lazyNamed(() => import("./site/athlete-roadbook-page"), "AthleteRoadbookPage");
 const SpectatorSurveyPage = lazyNamed(() => import("./site/spectator-survey-page"), "SpectatorSurveyPage");
 const LiveFeedbackPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackPage");
+const SurveyInterviewerPage = lazyNamed(() => import("./app/survey-interviewer-page"), "SurveyInterviewerPage");
 const LiveFeedbackTvPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackTvPage");
 const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roadbook-admin-page"), "AthleteRoadbookAdminPage");
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
@@ -703,6 +704,10 @@ export default function App() {
           <Route path="/login" element={<LoginPage />} />
 
           <Route element={<RequireAuth />}>
+            {/* Mode enquêteur du questionnaire spectateurs : plein écran téléphone, hors du menu. */}
+            <Route element={<RequireRouteAccess allowedRoles={["admin", "gestionnaire"]} />}>
+              <Route path="/app/enquete" element={<SurveyInterviewerPage />} />
+            </Route>
             <Route path="/app" element={<AppShell />}>
               <Route index element={<DashboardHome />} />
               {Object.entries(LEGACY_APP_REDIRECTS).map(([from, to]) => (

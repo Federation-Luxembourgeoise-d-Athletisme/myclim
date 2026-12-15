@@ -443,7 +443,8 @@ export const INTERVIEWER_PLACES = [
 
 export const INTERVIEWER_SCRIPT = {
   intro: "Hi! We're doing a 1-minute anonymous survey for the meeting's sustainability. May I ask you 5 quick questions?",
-  outro: "Thanks! If you have 3 more minutes, here's the full survey. → give the QR card",
+  outro: "Thanks! If you have 3 more minutes, here's the full survey.",
+  outroAction: "Give the QR card",
 };
 
 export const SURVEY_UI = {
