@@ -3,15 +3,16 @@ import { useSiteEditionYear } from "../app/edition";
 import { useMeetingEditions } from "../app/meeting-history-hooks";
 import cmcmLogo from "../assets/cmcm-logo.png";
 import waSilverLogo from "../assets/wa-indoor-tour-silver.png";
+import { buildPublicMenu } from "./bar-menu-config";
+import { useLinksLanguage } from "./links-language";
 import { getNowOnTrack, isLiveDay, resolvePhotos } from "./links-page-config";
-import { useLinksPageSettings, useSponsors } from "./site-hooks";
+import { useBarMenu, useLinksPageSettings, useSponsors } from "./site-hooks";
 import { SponsorLogo } from "./sponsor-logo";
 import "./site-links.css";
 
 // Page « liens » grand public, derrière le QR code affiché à la Coque.
 // Maquette validée : design/links/maquette-links.html.
 
-const LANGUAGE_STORAGE_KEY = "myclim-links-language";
 const CLOCK_REFRESH_MS = 30 * 1000;
 
 const COPY = {
@@ -25,6 +26,8 @@ const COPY = {
     stream: "Regarder le direct",
     streamSub: "Le meeting en streaming",
     tickets: "Acheter des billets",
+    menu: "Menu de la buvette",
+    menuSub: "Snacks, boissons, prix et allergènes",
     secMeeting: "Le meeting",
     timetable: "Horaire",
     timetableSub: "Toutes les épreuves heure par heure",
@@ -53,6 +56,8 @@ const COPY = {
     stream: "Watch live",
     streamSub: "The meeting on livestream",
     tickets: "Buy tickets",
+    menu: "Food & drinks menu",
+    menuSub: "Snacks, drinks, prices and allergens",
     secMeeting: "The meeting",
     timetable: "Timetable",
     timetableSub: "Every event, hour by hour",
@@ -72,17 +77,6 @@ const COPY = {
     dateTbc: "Date to be confirmed",
   },
 };
-
-function readInitialLanguage() {
-  try {
-    const stored = window.localStorage.getItem(LANGUAGE_STORAGE_KEY);
-    if (stored === "fr" || stored === "en") return stored;
-  } catch {
-    // Stockage indisponible : on suit la langue du téléphone.
-  }
-  const browserLanguage = typeof navigator !== "undefined" ? String(navigator.language || "") : "";
-  return browserLanguage.toLowerCase().startsWith("fr") ? "fr" : "en";
-}
 
 function formatEditionDate(value, language) {
   if (!value) return "";
@@ -127,16 +121,22 @@ function LinkRow({ href, external = false, emoji, title, subtitle, tag }) {
   );
 }
 
-function HeroLink({ href, emoji, title, subtitle, dark = false }) {
-  return (
-    <ExternalLink className={`lk-hero-link ${dark ? "lk-hero-link--dark" : ""}`} href={href}>
+function HeroLink({ href, external = true, emoji, title, subtitle, variant = "" }) {
+  const className = `lk-hero-link ${variant ? `lk-hero-link--${variant}` : ""}`;
+  const content = (
+    <>
       <span className="lk-hero-link__icon" aria-hidden="true">{emoji}</span>
       <span>
         <b>{title}</b>
         {subtitle ? <small>{subtitle}</small> : null}
       </span>
       <span className="lk-hero-link__go" aria-hidden="true">›</span>
-    </ExternalLink>
+    </>
+  );
+  return external ? (
+    <ExternalLink className={className} href={href}>{content}</ExternalLink>
+  ) : (
+    <a className={className} href={href}>{content}</a>
   );
 }
 
@@ -144,8 +144,9 @@ export function SiteLinks() {
   const { editions } = useMeetingEditions();
   const { siteEditionYear } = useSiteEditionYear();
   const { settings } = useLinksPageSettings();
+  const { menu } = useBarMenu();
   const { sponsors } = useSponsors(true);
-  const [language, setLanguage] = useState(readInitialLanguage);
+  const [language, setLanguage] = useLinksLanguage();
   const [now, setNow] = useState(() => new Date());
   const copy = COPY[language];
   const pick = (localized) => localized?.[language] || localized?.fr || localized?.en || "";
@@ -155,15 +156,6 @@ export function SiteLinks() {
     return () => window.clearInterval(interval);
   }, []);
 
-  useEffect(() => {
-    document.documentElement.lang = language;
-    try {
-      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, language);
-    } catch {
-      // Pas de stockage : la langue reste choisie pour cette visite.
-    }
-  }, [language]);
-
   const edition =
     (siteEditionYear && editions.find((item) => Number(item.year || item.id) === Number(siteEditionYear))) || editions[0] || null;
   const blocks = settings.blocks;
@@ -172,6 +164,7 @@ export function SiteLinks() {
   const streamUrl = String(edition?.streamingUrl || "").trim();
   const timetableVisible = edition?.timetableStatus === "visible" && Array.isArray(edition?.timetable) && edition.timetable.length > 0;
   const emagazinePublished = Boolean(edition) && (edition.emagazineStatus || "published") === "published";
+  const showMenu = blocks.menu && buildPublicMenu(menu).length > 0;
   const photos = resolvePhotos(settings.photos);
   const nowOnTrack = useMemo(
     () => (liveDay && timetableVisible ? getNowOnTrack(edition.timetable, now) : null),
@@ -254,7 +247,10 @@ export function SiteLinks() {
               <HeroLink href={resultsUrl} emoji="⏱️" title={copy.results} subtitle={copy.resultsSub} />
             ) : null}
             {liveDay && blocks.stream && streamUrl ? (
-              <HeroLink href={streamUrl} emoji="📺" title={copy.stream} subtitle={copy.streamSub} dark />
+              <HeroLink href={streamUrl} emoji="📺" title={copy.stream} subtitle={copy.streamSub} variant="dark" />
+            ) : null}
+            {liveDay && showMenu ? (
+              <HeroLink href="/menu" external={false} emoji="🌭" title={copy.menu} subtitle={copy.menuSub} variant="light" />
             ) : null}
             {!liveDay && blocks.tickets && settings.tickets.url ? (
               <HeroLink href={settings.tickets.url} emoji="🎟️" title={copy.tickets} subtitle={pick(settings.tickets.note)} />
@@ -264,6 +260,7 @@ export function SiteLinks() {
           {(blocks.timetable && timetableVisible) ||
           (blocks.emagazine && emagazinePublished) ||
           (blocks.photos && photos) ||
+          (!liveDay && showMenu) ||
           (liveDay && blocks.tickets && settings.tickets.url) ? (
             <>
               <h2 className="lk-section-title">{copy.secMeeting}</h2>
@@ -286,6 +283,9 @@ export function SiteLinks() {
                         : copy.photosFree
                     }
                   />
+                ) : null}
+                {!liveDay && showMenu ? (
+                  <LinkRow href="/menu" emoji="🌭" title={copy.menu} subtitle={copy.menuSub} />
                 ) : null}
                 {liveDay && blocks.tickets && settings.tickets.url ? (
                   <LinkRow href={settings.tickets.url} external emoji="🎟️" title={copy.tickets} subtitle={pick(settings.tickets.dayNote)} />

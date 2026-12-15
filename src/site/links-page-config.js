@@ -22,6 +22,7 @@ const LINKS_PAGE_BLOCKS = [
   { key: "now", label: "Maintenant sur la piste (jour J, à partir de l'horaire)" },
   { key: "results", label: "Résultats en direct" },
   { key: "stream", label: "Regarder le direct" },
+  { key: "menu", label: "Menu de la buvette (en avant le jour J)" },
   { key: "tickets", label: "Billets" },
   { key: "timetable", label: "Horaire" },
   { key: "emagazine", label: "E-magazine" },

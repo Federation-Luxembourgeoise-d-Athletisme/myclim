@@ -246,6 +246,12 @@
   box-shadow: 0 10px 24px rgba(17, 24, 39, 0.2);
 }
 
+.lk-hero-link--light {
+  background: var(--lk-card);
+  color: var(--lk-ink);
+  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.1);
+}
+
 .lk-hero-link__icon {
   font-size: 28px;
   line-height: 1;

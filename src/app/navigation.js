@@ -42,6 +42,7 @@ const APP_ROUTES = {
   news: "/app/actualites",
   emagazine: "/app/e-magazine",
   links: "/app/page-liens",
+  barMenu: "/app/menu-buvette",
   quiz: "/app/quiz",
   users: "/app/utilisateurs",
   settings: "/app/reglages",
@@ -187,6 +188,7 @@ const LINKS = {
   news: () => makeLink(APP_ROUTES.news, "navWebsiteNews", "Actualités", "spark"),
   emagazine: () => makeLink(APP_ROUTES.emagazine, "navWebsiteEmagazine", "E-magazine", "folder"),
   links: () => makeLink(APP_ROUTES.links, "navWebsiteLinks", "Page liens (QR)", "grid"),
+  barMenu: () => makeLink(APP_ROUTES.barMenu, "navBarMenu", "Menu buvette", "grid"),
   quiz: () => makeLink(APP_ROUTES.quiz, "navWebsiteQuiz", "Quiz", "grid"),
   users: () => makeLink(APP_ROUTES.users, "navUsersRoles", "Utilisateurs & rôles", "shield"),
   settings: () => makeLink(APP_ROUTES.settings, "navSettings", "Réglages", "shield"),
@@ -272,7 +274,7 @@ function buildNavigationFromRoles(roles, options = {}) {
       section("athletes", ["entries", "transport", "roadbook", "visaLetters", "physio", "results"]),
       section("animation", ["animation"]),
       section("preprogram", ["u14", "nationalRaces", "businessRace", "celebrityRace"]),
-      section("accessDay", ["accreditations", "vip", "cashDesk", "sustainability", "attendance", "emergencyExports"]),
+      section("accessDay", ["accreditations", "vip", "cashDesk", "barMenu", "sustainability", "attendance", "emergencyExports"]),
       section("communication", ["calendar", "tasks", "partners", "press"]),
       section("website", ["news", "emagazine", "links", "quiz"]),
       section("administration", ["users", "settings"]),
@@ -296,7 +298,7 @@ function buildNavigationFromRoles(roles, options = {}) {
       ]),
       section("animation", ["animation"]),
       section("preprogram", ["u14", has("commission_athletes") && "nationalRaces", "businessRace", "celebrityRace"]),
-      section("accessDay", ["accreditations", "vip", "cashDesk", "sustainability", "attendance", "emergencyExports"]),
+      section("accessDay", ["accreditations", "vip", "cashDesk", "barMenu", "sustainability", "attendance", "emergencyExports"]),
       section("communication", ["calendar", "tasks", "partners", "press"]),
       section("website", has("gestionnaire_site") ? ["news", "emagazine", "links", "quiz"] : []),
     ].filter(Boolean);
@@ -320,7 +322,7 @@ function buildNavigationFromRoles(roles, options = {}) {
     section("animation", [canSeeAnimation && "animation"]),
     section("preprogram", [has("commission_athletes") && "nationalRaces"]),
     section("communication", has("gestionnaire_site") ? ["partners", "pressReleases"] : []),
-    section("website", has("gestionnaire_site") ? ["news", "emagazine", "links"] : []),
+    section("website", has("gestionnaire_site") ? ["news", "emagazine", "links", "barMenu"] : []),
   ].filter(Boolean);
 }
 
