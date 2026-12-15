@@ -1119,8 +1119,10 @@ We would be pleased to welcome you for this major athletics event.
 
 Doors open from 2:00 PM.
 Please use the main entrance of the Arena, then go to the VIP desk.
-Tours start at 2:15 PM and last around 40 minutes.
 The pre-programme starts around 3:00 PM and the international programme at 4:00 PM.
+
+VIP tours at 2:15 PM:
+At 2:15 PM, we offer you an exclusive guided tour of about 40 minutes, to choose from two options: "The Coque as you've never seen it", to discover the venue, or "Behind the scenes of the meeting", to see how the event works from the inside. You can choose your tour (or no tour) in the confirmation form.
 
 ${buildVipParkingText("en")}
 
@@ -1142,8 +1144,10 @@ Nous serions ravis de vous accueillir à cette occasion pour partager ensemble c
 
 Les portes ouvrent à partir de 14h00.
 Entrée par la porte principale de l'Arena, puis rendez-vous au bureau VIP.
-Les visites commencent à 14h15 et durent environ 40 min.
 Le pré-programme commencera vers 15h00 et le programme international à 16h00.
+
+Visites VIP à 14h15 :
+À 14h15, nous vous proposons une visite guidée exclusive d'environ 40 minutes, au choix : « La Coque comme vous ne l'avez jamais vue », pour découvrir le bâtiment, ou « Les coulisses du meeting », pour découvrir l'envers du décor de l'événement. Vous choisissez votre visite (ou aucune) dans le formulaire de confirmation.
 
 ${buildVipParkingText("fr")}
 
@@ -1162,7 +1166,9 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
         invitationLanguage === "en"
           ? "Confirm your attendance for the CMCM Luxembourg Indoor Meeting."
           : "Confirmez votre présence au CMCM Luxembourg Indoor Meeting.",
-      content:
+      // Texte justifié (Margot, 15/12/2026) : le div englobant s'applique
+      // aussi au bloc parking.
+      content: `<div style="text-align:justify;">${
         invitationLanguage === "en"
           ? `
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">${greetingWithComma}</p>
@@ -1176,8 +1182,13 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Doors open from <strong>2:00 PM</strong>.<br />
           Please use the <strong>main entrance of the Arena</strong>, then go to the <strong>VIP desk</strong>.<br />
-          Tours start at <strong>2:15 PM</strong> and last around <strong>40 minutes</strong>.<br />
           The pre-programme starts around <strong>3:00 PM</strong> and the international programme at <strong>4:00 PM</strong>.
+        </p>
+        <p style="margin:0 0 6px 0;font-size:16px;line-height:1.7;"><strong>VIP tours at 2:15 PM</strong></p>
+        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
+          At <strong>2:15 PM</strong>, we offer you an <strong>exclusive guided tour</strong> of about <strong>40 minutes</strong>, to choose from two options:
+          <strong>“The Coque as you've never seen it”</strong>, to discover the venue, or <strong>“Behind the scenes of the meeting”</strong>, to see how the event works from the inside.
+          You can choose your tour (or no tour) in the confirmation form.
         </p>
         ${buildVipParkingHtml("en")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
@@ -1211,8 +1222,13 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
           Les portes ouvrent à partir de <strong>14h00</strong>.<br />
           Entrée par la <strong>porte principale de l'Arena</strong>, puis rendez-vous au <strong>bureau VIP</strong>.<br />
-          Les visites commencent à <strong>14h15</strong> et durent environ <strong>40 min</strong>.<br />
           Le pré-programme commencera vers <strong>15h00</strong> et le programme international à <strong>16h00</strong>.
+        </p>
+        <p style="margin:0 0 6px 0;font-size:16px;line-height:1.7;"><strong>Visites VIP à 14h15</strong></p>
+        <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
+          À <strong>14h15</strong>, nous vous proposons une <strong>visite guidée exclusive</strong> d'environ <strong>40 minutes</strong>, au choix :
+          <strong>« La Coque comme vous ne l'avez jamais vue »</strong>, pour découvrir le bâtiment, ou <strong>« Les coulisses du meeting »</strong>, pour découvrir l'envers du décor de l'événement.
+          Vous choisissez votre visite (ou aucune) dans le formulaire de confirmation.
         </p>
         ${buildVipParkingHtml("fr")}
         <p style="margin:0 0 18px 0;font-size:16px;line-height:1.7;">
@@ -1233,7 +1249,8 @@ L'équipe CMCM Luxembourg Indoor Meeting`,
           À bientôt,<br />
           <strong>L'équipe CMCM Luxembourg Indoor Meeting</strong>
         </p>
-      `,
+      `
+      }</div>`,
     }),
   };
 }
