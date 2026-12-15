@@ -161,11 +161,13 @@ Décidé le 14/12 :
 - **Tranches d'âge** : celles de la section F ✔
 - **Résultats** : nouvelle entrée **« Durabilité »** dans le menu de l'app (admin + gestionnaire), qui regroupe les résultats du questionnaire, le feedback live et la modération.
 - **Modération de l'écran TV** : **mode auto** (liste de mots interdits + masquage d'un tap).
+- **Emplacement de la TV** : **hall d'entrée, près du bar**.
+- **Mentimeter** : **remplacé** par notre écran.
 
 Encore ouvert :
 - **Période d'ouverture** : par défaut dimanche 17/01 dès l'ouverture des portes jusqu'au 31/01 (l'interrupteur permet de changer).
 - **Enquêteurs** : à voir plus tard avec les deux responsables sustainability.
-- **Écran TV** : emplacement, matériel, Mentimeter (possibilités ci-dessous).
+- **Écran TV** : matériel (TV de la Coque ou TV + portable en HDMI, voir ci-dessous) et qui modère.
 
 ### Écran TV : les possibilités
 **Où :**

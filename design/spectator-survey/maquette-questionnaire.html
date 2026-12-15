@@ -1,0 +1,691 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Questionnaire spectateurs & feedback live — maquette</title>
+<style>
+:root{--red:#e8001c;--red-d:#c40018;--red-soft:#fdecee;--navy:#17324a;--slate:#6b8090;--ink:#111827;--muted:#4b5563;--dim:#9ca3af;--line:rgba(0,0,0,.09);--surface:#f4f6f9;--card:#fff;--green:#0f7a4a;--green-soft:#e5f5ec;--amber:#a15c00;--amber-soft:#fff3dc}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI","Helvetica Neue",Arial,sans-serif;color:var(--ink);background:#e3e8ee;line-height:1.45}
+button{font-family:inherit}
+/* barre de démo */
+.demo{position:sticky;top:0;z-index:50;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:9px 16px;background:#111827;color:#fff;font-size:13px}
+.demo b{opacity:.65;font-weight:600;margin-right:6px}
+.demo button{border:1px solid rgba(255,255,255,.28);background:none;color:#fff;border-radius:6px;padding:5px 11px;font-size:13px;font-weight:600;cursor:pointer}
+.demo button.on{background:#fff;color:#111827}
+.demo .note{margin-left:auto;opacity:.6;font-size:12px}
+.view{display:none;padding:22px 16px 60px}
+.view.on{display:block}
+.explain{max-width:1100px;margin:0 auto 16px;font-size:13.5px;color:var(--muted)}
+.explain summary{cursor:pointer;font-weight:700;color:var(--navy)}
+.explain ul{margin:6px 0 0;padding-left:18px}
+.stage{display:flex;gap:28px;justify-content:center;align-items:flex-start;flex-wrap:wrap}
+.cap{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--slate);margin:0 0 8px;text-align:center}
+
+/* ── téléphone ── */
+.phone{width:380px;height:760px;background:var(--surface);border-radius:34px;border:10px solid #111827;box-shadow:0 20px 50px rgba(15,23,42,.25);overflow:hidden;display:flex;flex-direction:column;position:relative}
+.ph-head{background:var(--red);color:#fff;padding:12px 16px 14px;flex:none}
+.ph-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.ph-brand{display:flex;align-items:center;gap:8px;font-weight:800;font-size:13px;line-height:1.15}
+.ph-brand img{width:34px;height:34px;background:#fff;border-radius:50%;padding:3px}
+.lang{display:flex;background:rgba(255,255,255,.2);border-radius:999px;padding:2px}
+.lang button{border:0;background:none;color:#fff;font-size:11.5px;font-weight:700;padding:4px 9px;border-radius:999px;cursor:pointer}
+.lang button.on{background:#fff;color:var(--red)}
+.prog{margin-top:12px;display:flex;gap:4px}
+.prog i{flex:1;height:4px;border-radius:2px;background:rgba(255,255,255,.3)}
+.prog i.done{background:#fff}
+.ph-sec{margin-top:8px;font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;opacity:.85}
+.ph-title{margin:2px 0 0;font-size:19px;font-weight:800;line-height:1.2}
+.ph-body{flex:1;overflow-y:auto;padding:14px 14px 10px}
+.ph-foot{flex:none;display:flex;gap:8px;padding:10px 14px 14px;background:var(--surface);border-top:1px solid var(--line)}
+.btn{border:0;border-radius:10px;padding:12px 14px;font-size:15px;font-weight:700;cursor:pointer}
+.btn.pri{background:var(--red);color:#fff;flex:1}
+.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.4;cursor:default}
+.q{background:#fff;border-radius:14px;padding:12px 12px 10px;margin-bottom:10px;box-shadow:0 1px 2px rgba(0,0,0,.04)}
+.q.sub{margin-left:14px;border-left:3px solid var(--red-soft)}
+.q h4{margin:0 0 8px;font-size:14.5px;line-height:1.3}
+.q .hint{font-size:12px;color:var(--dim);font-weight:600;margin:-4px 0 8px}
+.opts{display:grid;gap:6px}
+.opts.cols2{grid-template-columns:1fr 1fr}
+.opts.row{display:flex;flex-wrap:wrap}
+.opt{border:1.5px solid #dfe4ea;background:#fff;border-radius:10px;padding:9px 10px;font-size:13.5px;text-align:left;cursor:pointer;color:var(--ink);line-height:1.25}
+.opt.on{border-color:var(--red);background:var(--red-soft);font-weight:700}
+.opts.row .opt{flex:1;text-align:center;min-width:44px}
+.scale{display:flex;gap:5px}
+.scale .opt{flex:1;text-align:center;font-weight:700}
+.scale-l{display:flex;justify-content:space-between;font-size:11px;color:var(--dim);margin-top:4px}
+input.txt,textarea.txt{width:100%;border:1.5px solid #dfe4ea;border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;resize:none}
+input.txt:focus,textarea.txt:focus{outline:none;border-color:var(--red)}
+.intro{padding:12px 4px}
+.intro h2{margin:0 0 8px;font-size:22px;line-height:1.2}
+.intro p{margin:0 0 12px;color:var(--muted);font-size:15px}
+.intro ul{list-style:none;margin:14px 0 0;padding:0;display:grid;gap:6px}
+.intro li{background:#fff;border-radius:10px;padding:8px 12px;font-size:13.5px;font-weight:600;display:flex;gap:10px}
+.intro li b{color:var(--red);width:16px}
+.thanks{text-align:center;padding:60px 10px}
+.thanks .big{font-size:56px}
+.thanks h2{margin:10px 0 6px}
+.thanks p{color:var(--muted)}
+
+/* ── mode enquêteur ── */
+.int .ph-head{background:var(--navy)}
+.int-ctx{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+.int-ctx select{border:0;border-radius:6px;padding:4px 6px;font:inherit;font-size:12px;font-weight:600;background:rgba(255,255,255,.15);color:#fff}
+.int-ctx select option{color:#111}
+.pill{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:700;border-radius:999px;padding:3px 9px;background:rgba(255,255,255,.15);cursor:pointer;border:0;color:#fff}
+.pill i{width:7px;height:7px;border-radius:50%;background:#4ade80}
+.pill.off i{background:#fbbf24}
+.say{background:#fff8e6;border:1px dashed #e7c66b;border-radius:10px;padding:8px 10px;font-size:12.5px;color:#6b4e00;margin-bottom:10px}
+.int .q{padding:10px}
+.int .q h4{font-size:13.5px;margin-bottom:6px}
+.int .opt{padding:10px 6px;font-size:13px;text-align:center}
+.int .opt.on{border-color:var(--navy);background:#e8eef5}
+.int .btn.pri{background:var(--navy)}
+.toast{position:absolute;left:50%;bottom:86px;transform:translateX(-50%) translateY(20px);background:#111827;color:#fff;font-size:13px;font-weight:700;padding:8px 14px;border-radius:999px;opacity:0;transition:.25s;pointer-events:none;white-space:nowrap}
+.toast.on{opacity:1;transform:translateX(-50%)}
+
+/* ── feedback (téléphone) ── */
+.fb .ph-body{padding:18px 16px}
+.fb h2{font-size:20px;line-height:1.25;margin:4px 0 6px}
+.fb .hint{color:var(--muted);font-size:13.5px;margin:0 0 14px}
+.fb .count{text-align:right;font-size:11.5px;color:var(--dim);margin-top:4px}
+.fb .done{text-align:center;padding:40px 6px}
+.fb .done .big{font-size:52px}
+.fb .done a{display:block;margin-top:18px;color:var(--red);font-weight:700;font-size:14px;text-decoration:none}
+.fb .again{margin-top:10px;background:none;border:0;color:var(--muted);text-decoration:underline;cursor:pointer;font-size:13px}
+
+/* ── écran TV ── */
+.tv-wrap{flex:1 1 640px;max-width:900px}
+.tv-bezel{background:#0b0f17;border-radius:14px;padding:12px;box-shadow:0 20px 50px rgba(15,23,42,.3)}
+.tv-scale{width:100%;aspect-ratio:16/9;position:relative;overflow:hidden;border-radius:4px}
+.tv{position:absolute;left:0;top:0;width:1280px;height:720px;transform-origin:0 0;background:radial-gradient(circle at 70% 40%,#22324a 0,#0f1a2b 70%);color:#fff;display:grid;grid-template-columns:330px 1fr;overflow:hidden}
+.tv-side{background:var(--red);padding:34px 30px;display:flex;flex-direction:column;position:relative;overflow:hidden}
+.tv-side::after{content:"";position:absolute;right:-90px;bottom:-90px;width:280px;height:280px;border-radius:50%;background:rgba(255,255,255,.08)}
+.tv-logo{display:flex;align-items:center;gap:12px;font-weight:800;font-size:17px;line-height:1.15}
+.tv-logo img{width:58px;height:58px;background:#fff;border-radius:50%;padding:5px}
+.tv-q{margin:34px 0 0;font-size:30px;font-weight:800;line-height:1.18}
+.tv-q2{margin:12px 0 0;font-size:15px;opacity:.82;line-height:1.35}
+.tv-qr{margin-top:auto;background:#fff;border-radius:16px;padding:14px;width:210px;position:relative;z-index:1}
+.tv-qr svg{display:block;width:100%}
+.tv-qr p{margin:8px 0 0;color:#111;text-align:center;font-weight:800;font-size:14px}
+.tv-main{position:relative}
+.cloud{position:absolute;inset:30px 30px 92px}
+.w{position:absolute;transform:translate(-50%,-50%);white-space:nowrap;font-weight:800;line-height:1;transition:left .8s ease,top .8s ease,font-size .8s ease,opacity .4s}
+.w.pop{animation:pop .9s ease}
+@keyframes pop{0%{opacity:0;transform:translate(-50%,-50%) scale(.3)}60%{opacity:1;transform:translate(-50%,-50%) scale(1.25)}100%{transform:translate(-50%,-50%) scale(1)}}
+.tv-ticker{position:absolute;left:0;right:0;bottom:0;height:64px;background:rgba(255,255,255,.07);display:flex;align-items:center;overflow:hidden}
+.tv-ticker .lbl{flex:none;background:#fff;color:var(--red);font-weight:900;font-size:13px;letter-spacing:.12em;padding:6px 12px;margin:0 16px 0 22px;border-radius:6px}
+.tv-ticker .track{display:flex;gap:46px;white-space:nowrap;font-size:19px;font-weight:600;opacity:.92;animation:tick 40s linear infinite}
+.tv-ticker .track span::before{content:"“";opacity:.5}
+.tv-ticker .track span::after{content:"”";opacity:.5}
+@keyframes tick{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+.tv-count{position:absolute;right:26px;top:22px;font-size:14px;font-weight:700;opacity:.7}
+.tv-count b{font-size:22px;opacity:1}
+.sim{display:flex;gap:10px;align-items:center;justify-content:center;margin-top:12px;font-size:13px;color:var(--muted)}
+.sim button{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font-weight:600;cursor:pointer;font-size:12.5px}
+
+/* ── page Durabilité (admin, style compact) ── */
+.app{max-width:1180px;margin:0 auto;display:grid;grid-template-columns:200px 1fr;background:#fff;border-radius:12px;overflow:hidden;box-shadow:0 10px 30px rgba(15,23,42,.08);min-height:640px}
+.side{background:#f6f8fb;border-right:1px solid var(--line);padding:14px 10px;font-size:13px}
+.side .lg{display:flex;align-items:center;gap:8px;font-weight:800;color:var(--navy);margin:0 6px 14px}
+.side .lg img{width:26px}
+.side h6{margin:14px 8px 4px;font-size:10px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim)}
+.side a{display:block;padding:5px 8px;border-radius:6px;color:var(--muted);text-decoration:none}
+.side a.on{background:#e8eef5;color:var(--navy);font-weight:700}
+.side a .new{font-size:9.5px;background:var(--green);color:#fff;border-radius:4px;padding:1px 4px;margin-left:4px;font-weight:700}
+.main{padding:16px 20px 30px;min-width:0}
+.ph{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.ph .eb{font-size:10.5px;letter-spacing:.12em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.ph h1{margin:0;font-size:20px;color:var(--navy)}
+.ph .acts{margin-left:auto;display:flex;gap:6px;align-items:center}
+.sbtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:5px 10px;font-size:12.5px;font-weight:600;cursor:pointer;color:var(--navy)}
+.sbtn.dark{background:var(--navy);color:#fff;border-color:var(--navy)}
+.sbtn.danger{color:#b42318}
+.switch{display:inline-flex;align-items:center;gap:6px;font-size:12.5px;font-weight:600;color:var(--navy);cursor:pointer;user-select:none}
+.switch i{width:30px;height:17px;border-radius:9px;background:#cbd5e1;position:relative;transition:.2s}
+.switch i::after{content:"";position:absolute;left:2px;top:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on i{background:var(--green)}
+.switch.on i::after{left:15px}
+.kpis{display:grid;grid-template-columns:repeat(6,1fr);border:1px solid var(--line);border-radius:8px;margin:12px 0 10px}
+.kpi{padding:8px 12px;border-right:1px solid var(--line)}
+.kpi:last-child{border-right:0}
+.kpi span{display:block;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);font-weight:700}
+.kpi b{font-size:19px;color:var(--navy);font-variant-numeric:tabular-nums}
+.kpi small{display:block;font-size:11px;color:var(--muted)}
+.kpi.hl b{color:var(--green)}
+.tabs{display:flex;gap:18px;border-bottom:1px solid var(--line);margin-top:6px}
+.tabs button{border:0;background:none;padding:8px 0;font-size:13px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;margin-bottom:-1px}
+.tabs button.on{color:var(--navy);border-color:var(--navy)}
+.tabs button em{font-style:normal;font-size:11px;background:#eef2f6;border-radius:8px;padding:1px 6px;margin-left:4px}
+.toolbar{display:flex;align-items:center;gap:10px;margin:10px 0}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:6px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:4px 10px;font-size:12px;font-weight:600;color:var(--muted);cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button.on{background:var(--navy);color:#fff}
+.toolbar .info{font-size:12px;color:var(--dim)}
+table.res{width:100%;border-collapse:collapse;font-size:12.5px}
+table.res th{text-align:left;font-size:10px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim);padding:6px 8px;border-bottom:1px solid var(--line)}
+table.res td{padding:5px 8px;border-bottom:1px solid #f0f2f5;vertical-align:middle}
+table.res tr.grp td{background:#f6f8fb;font-weight:700;color:var(--navy);font-size:11.5px;letter-spacing:.04em;padding-top:9px}
+table.res td.q{font-weight:600;width:34%;padding:5px 8px;box-shadow:none;margin:0;border-radius:0}
+.bar{display:flex;align-items:center;gap:8px}
+.bar i{display:block;height:8px;border-radius:2px;background:#9fb3c8;min-width:2px}
+.bar.top i{background:var(--navy)}
+.bar span{font-variant-numeric:tabular-nums;color:var(--muted);font-size:11.5px;white-space:nowrap}
+.cols2{display:grid;grid-template-columns:1.3fr 1fr;gap:18px}
+.fbl{list-style:none;margin:0;padding:0;font-size:12.5px}
+.fbl li{display:flex;gap:10px;align-items:center;padding:6px 8px;border-bottom:1px solid #f0f2f5}
+.fbl li .t{flex:1}
+.fbl li .m{font-size:11px;color:var(--dim);white-space:nowrap}
+.fbl li.hid .t{color:var(--dim);text-decoration:line-through}
+.tag{font-size:10px;font-weight:700;border-radius:4px;padding:1px 6px;white-space:nowrap}
+.tag.auto{background:var(--amber-soft);color:var(--amber)}
+.tag.man{background:#eef2f6;color:var(--muted)}
+.chips{display:flex;flex-wrap:wrap;gap:5px}
+.chip{font-size:12px;background:#eef2f6;border-radius:4px;padding:2px 7px;color:var(--navy)}
+.chip b{font-variant-numeric:tabular-nums;color:var(--muted);margin-left:3px;font-weight:600}
+.box{border:1px solid var(--line);border-radius:8px;padding:10px 12px}
+.box h5{margin:0 0 8px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--dim)}
+.mini{font-size:12px;color:var(--muted)}
+.byint td{font-variant-numeric:tabular-nums}
+</style>
+</head>
+<body>
+
+<div class="demo">
+  <b>Maquette</b>
+  <button data-view="survey" class="on">1 · Questionnaire en ligne</button>
+  <button data-view="interviewer">2 · Mode enquêteur</button>
+  <button data-view="live">3 · Feedback live + écran TV</button>
+  <button data-view="admin">4 · Page Durabilité (app)</button>
+  <span class="note">Données fictives · QR codes factices</span>
+</div>
+
+<!-- 1 · QUESTIONNAIRE EN LIGNE -->
+<section class="view on" id="v-survey">
+  <details class="explain"><summary>Ce que montre cet écran</summary>
+    <ul>
+      <li>Page publique <code>/survey</code>, ouverte avec le QR code (affiches sur les sièges, carte donnée par l'enquêteur, écran TV).</li>
+      <li>6 parties, une par écran, avec la barre de progression. Les sous-questions n'apparaissent que si elles concernent la personne (essayez « Car » ou « Bike »).</li>
+      <li>Tout est facultatif : « Next » passe même sans réponse. Le choix de langue EN / FR / DE est en haut ; par défaut, la langue du téléphone.</li>
+    </ul>
+  </details>
+  <div class="stage">
+    <div><p class="cap">Téléphone du spectateur</p><div class="phone" id="survey"></div></div>
+  </div>
+</section>
+
+<!-- 2 · MODE ENQUÊTEUR -->
+<section class="view" id="v-interviewer">
+  <details class="explain"><summary>Ce que montre cet écran</summary>
+    <ul>
+      <li>Écran de l'app pour les étudiants qui interrogent les gens (connexion requise). Tout tient sur un écran : un tap par réponse.</li>
+      <li>Moment et lieu restent sur le dernier choix : l'enquêteur ne les change que quand il se déplace.</li>
+      <li>« Save & next » remet à zéro. Cliquez sur la pastille « Online » pour simuler une coupure réseau : les réponses attendent sur le téléphone et partent au retour du réseau.</li>
+      <li>Le texte jaune est ce que l'enquêteur dit. À la fin, il donne la carte QR vers le questionnaire complet.</li>
+    </ul>
+  </details>
+  <div class="stage">
+    <div><p class="cap">Téléphone de l'enquêteur</p><div class="phone int" id="interviewer"></div></div>
+  </div>
+</section>
+
+<!-- 3 · FEEDBACK LIVE -->
+<section class="view" id="v-live">
+  <details class="explain"><summary>Ce que montre cet écran</summary>
+    <ul>
+      <li>À gauche : la page <code>/feedback</code> qu'on ouvre en scannant la TV. À droite : l'écran TV <code>/feedback/tv</code> du hall, près du bar.</li>
+      <li>Écrivez une réponse sur le téléphone et envoyez : ses mots arrivent dans le nuage. Plus un mot revient, plus il est gros.</li>
+      <li>Les petits mots (« the », « le », « und »…) sont ignorés. Modération auto : une réponse qui contient un mot interdit ne s'affiche pas (essayez « merde »).</li>
+      <li>Le bandeau du bas fait défiler les dernières réponses entières.</li>
+    </ul>
+  </details>
+  <div class="stage">
+    <div><p class="cap">Téléphone du spectateur</p><div class="phone fb" id="feedback"></div></div>
+    <div class="tv-wrap"><p class="cap">Écran TV du hall (16:9)</p>
+      <div class="tv-bezel"><div class="tv-scale" id="tvScale"><div class="tv" id="tv"></div></div></div>
+      <div class="sim"><span>Simulation de réponses :</span><button id="simBtn">⏸ Pause</button><button id="simOne">+1 réponse</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · PAGE DURABILITÉ -->
+<section class="view" id="v-admin">
+  <details class="explain"><summary>Ce que montre cet écran</summary>
+    <ul>
+      <li>Nouvelle entrée « Durabilité » dans le menu de l'app (admin + gestionnaire), avec trois onglets.</li>
+      <li>Le chiffre clé, le % de mobilité douce, est calculé sur les réponses des enquêteurs (échantillon pris au hasard), quel que soit le filtre.</li>
+      <li>Modération : les réponses bloquées par la liste de mots apparaissent en jaune ; « Masquer » retire une réponse de l'écran TV en direct (c'est relié à l'écran 3).</li>
+    </ul>
+  </details>
+  <div class="app" id="admin"></div>
+</section>
+
+<script>
+/* ───────────── utilitaires ───────────── */
+const $ = (s, r = document) => r.querySelector(s);
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const LOGO = "../../src/assets/meeting-logo-principal.svg";
+
+document.querySelectorAll(".demo button").forEach((b) => b.addEventListener("click", () => {
+  document.querySelectorAll(".demo button").forEach((x) => x.classList.toggle("on", x === b));
+  document.querySelectorAll(".view").forEach((v) => v.classList.toggle("on", v.id === "v-" + b.dataset.view));
+  if (b.dataset.view === "live") { fitTv(); layoutCloud(true); }
+  if (b.dataset.view === "admin") renderAdmin();
+}));
+
+/* faux QR (illustration) */
+function fakeQr(seed = 7) {
+  const n = 25; let s = seed, cells = "";
+  const rnd = () => (s = (s * 9301 + 49297) % 233280) / 233280;
+  const finder = (x, y) => `<rect x="${x}" y="${y}" width="7" height="7" fill="#111"/><rect x="${x + 1}" y="${y + 1}" width="5" height="5" fill="#fff"/><rect x="${x + 2}" y="${y + 2}" width="3" height="3" fill="#111"/>`;
+  const inF = (x, y) => (x < 8 && y < 8) || (x > n - 9 && y < 8) || (x < 8 && y > n - 9);
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (!inF(x, y) && rnd() > 0.52) cells += `<rect x="${x}" y="${y}" width="1" height="1" fill="#111"/>`;
+  return `<svg viewBox="-1 -1 ${n + 2} ${n + 2}" shape-rendering="crispEdges"><rect x="-1" y="-1" width="${n + 2}" height="${n + 2}" fill="#fff"/>${cells}${finder(0, 0)}${finder(n - 7, 0)}${finder(0, n - 7)}</svg>`;
+}
+
+/* ───────────── 1 · questionnaire ───────────── */
+const T = (en, fr, de) => ({ en, fr, de });
+const YES = T("Yes", "Oui", "Ja"), NO = T("No", "Non", "Nein");
+const PNS = T("Prefer not to say", "Je préfère ne pas répondre", "Keine Angabe");
+const NONE = T("None of these", "Rien de tout ça", "Nichts davon");
+const UI = {
+  brand: T("Spectator survey", "Questionnaire spectateurs", "Zuschauerumfrage"),
+  intro: T("Thank you for coming!", "Merci de votre visite !", "Danke für Ihren Besuch!"),
+  introP: T("This anonymous survey takes about 3 minutes and helps us make the meeting more sustainable.", "Ce questionnaire anonyme prend environ 3 minutes et nous aide à rendre le meeting plus durable.", "Diese anonyme Umfrage dauert etwa 3 Minuten und hilft uns, das Meeting nachhaltiger zu machen."),
+  introS: T("All questions are optional.", "Toutes les questions sont facultatives.", "Alle Fragen sind freiwillig."),
+  start: T("Start", "Commencer", "Starten"), next: T("Next", "Suivant", "Weiter"), back: T("Back", "Retour", "Zurück"), send: T("Send", "Envoyer", "Absenden"),
+  part: T("Part {n} of 6", "Partie {n} sur 6", "Teil {n} von 6"),
+  multi: T("Several answers possible", "Plusieurs réponses possibles", "Mehrere Antworten möglich"),
+  thanks: T("Thank you!", "Merci !", "Danke!"), thanksP: T("See you next year at the Coque.", "À l'année prochaine à la Coque.", "Bis nächstes Jahr in der Coque."),
+  postcode: T("Postcode (optional)", "Code postal (facultatif)", "Postleitzahl (optional)"),
+};
+const MODES = [
+  ["walk", T("Walk", "À pied", "Zu Fuß")], ["bike", T("Bike / e-bike / scooter", "Vélo / vélo électrique / trottinette", "Fahrrad / E-Bike / Roller")],
+  ["pt", T("Public transport (bus, tram, train)", "Transports en commun (bus, tram, train)", "Öffentliche Verkehrsmittel (Bus, Tram, Zug)")], ["car", T("Car", "Voiture", "Auto")],
+  ["taxi", T("Taxi / ride-hailing", "Taxi / VTC", "Taxi / Fahrdienst")], ["moto", T("Motorbike", "Moto", "Motorrad")],
+  ["plane", T("Plane, then local transport", "Avion, puis transport local", "Flugzeug, dann vor Ort")], ["other", T("Other", "Autre", "Andere")],
+];
+const NOTICE = [
+  ["water", T("Water refill stations", "Fontaines à eau", "Wasserspender")], ["cups", T("Reusable cups and tableware", "Gobelets et vaisselle réutilisables", "Mehrwegbecher und -geschirr")],
+  ["bins", T("Waste sorting bins", "Poubelles de tri", "Mülltrennung")], ["food", T("Plant-based or local food", "Nourriture végétale ou locale", "Pflanzliches oder regionales Essen")],
+];
+const SECTIONS = [
+  { title: T("Your trip today", "Votre trajet aujourd'hui", "Ihre Anreise heute"), qs: [
+    { id: "from", type: "single", cols: 2, q: T("Where did you travel from today?", "D'où venez-vous aujourd'hui ?", "Von wo sind Sie heute angereist?"),
+      opts: [["lu", T("Luxembourg", "Luxembourg", "Luxemburg")], ["fr", T("France", "France", "Frankreich")], ["be", T("Belgium", "Belgique", "Belgien")], ["de", T("Germany", "Allemagne", "Deutschland")], ["oth", T("Another country", "Autre pays", "Anderes Land")]] },
+    { id: "postcode", type: "text", sub: true, show: (a) => a.from === "lu", q: UI.postcode, ph: "L-1234" },
+    { id: "mode", type: "single", q: T("How did you mainly travel to the Coque?", "Comment êtes-vous venu principalement à la Coque ?", "Wie sind Sie hauptsächlich zur Coque gekommen?"), opts: MODES },
+    { id: "carPeople", type: "single", row: true, sub: true, show: (a) => a.mode === "car", q: T("How many people, including you, were in the car?", "Combien de personnes, vous compris, étaient dans la voiture ?", "Wie viele Personen, Sie eingeschlossen, waren im Auto?"), opts: [["1", T("1", "1", "1")], ["2", T("2", "2", "2")], ["3", T("3", "3", "3")], ["4", T("4", "4", "4")], ["5", T("5+", "5+", "5+")]] },
+    { id: "bikePark", type: "single", sub: true, show: (a) => a.mode === "bike", q: T("Did you use the bike parking?", "Avez-vous utilisé le parking vélos ?", "Haben Sie den Fahrradparkplatz genutzt?"), opts: [["y", YES], ["n", NO], ["dk", T("I didn't know there was one", "Je ne savais pas qu'il existait", "Wusste nicht, dass es einen gibt")]] },
+    { id: "info", type: "single", row: true, q: T("Before coming, did you see information on how to get here by public transport, on foot or by bike?", "Avant de venir, avez-vous vu des informations pour venir en transports en commun, à pied ou à vélo ?", "Haben Sie vor der Anreise Informationen gesehen, wie man mit Bus und Bahn, zu Fuß oder mit dem Rad hierherkommt?"), opts: [["y", YES], ["n", NO]] },
+    { id: "infoEffect", type: "single", row: true, sub: true, show: (a) => a.info === "y", q: T("Did it change how you travelled?", "Cela a-t-il changé votre façon de venir ?", "Hat das Ihre Anreise beeinflusst?"), opts: [["lot", T("A lot", "Beaucoup", "Stark")], ["little", T("A little", "Un peu", "Etwas")], ["no", T("Not at all", "Pas du tout", "Gar nicht")]] },
+  ] },
+  { title: T("Our sustainability actions", "Nos actions durables", "Unsere Nachhaltigkeitsmaßnahmen"), qs: [
+    { id: "knew", type: "single", row: true, q: T("Before today, did you know the meeting makes sustainability commitments?", "Avant aujourd'hui, saviez-vous que le meeting prend des engagements pour la durabilité ?", "Wussten Sie vor heute, dass sich das Meeting für Nachhaltigkeit engagiert?"), opts: [["y", YES], ["n", NO]] },
+    { id: "where", type: "multi", sub: true, show: (a) => a.knew === "y", q: T("Where did you hear about them?", "Où en avez-vous entendu parler ?", "Wo haben Sie davon erfahren?"),
+      opts: [["web", T("Event website", "Site du meeting", "Website des Meetings")], ["social", T("Social media", "Réseaux sociaux", "Soziale Medien")], ["mail", T("E-mail or ticket", "E-mail ou billet", "E-Mail oder Ticket")], ["posters", T("Posters / roll-ups", "Affiches / roll-ups", "Plakate / Roll-ups")], ["announce", T("Announcements in the arena", "Annonces dans la salle", "Durchsagen in der Halle")], ["ambass", T("Athlete ambassadors", "Athlètes ambassadeurs", "Athleten-Botschafter")], ["cmcm", T("CMCM stand", "Stand CMCM", "CMCM-Stand")], ["other", T("Other", "Autre", "Andere")]] },
+    { id: "noticed", type: "multi", none: true, q: T("Which of these did you notice today?", "Qu'avez-vous remarqué aujourd'hui ?", "Was ist Ihnen heute aufgefallen?"), opts: [...NOTICE, ["none", NONE]] },
+    { id: "used", type: "multi", sub: true, show: (a) => (a.noticed || []).some((v) => v !== "none"), q: T("Which of them did you use?", "Lesquels avez-vous utilisés ?", "Was davon haben Sie genutzt?"), opts: (a) => NOTICE.filter(([k]) => (a.noticed || []).includes(k)) },
+    { id: "air", type: "single", row: true, q: T("Did you see information about air quality at the event?", "Avez-vous vu des informations sur la qualité de l'air pendant l'événement ?", "Haben Sie bei der Veranstaltung Informationen zur Luftqualität gesehen?"), opts: [["y", YES], ["n", NO]] },
+    { id: "airAware", type: "scale", sub: true, show: (a) => a.air === "y", q: T("How aware are you now of how travel choices affect air quality?", "Dans quelle mesure savez-vous maintenant que vos choix de transport influencent la qualité de l'air ?", "Wie bewusst ist Ihnen jetzt, wie Ihre Verkehrsmittelwahl die Luftqualität beeinflusst?"), lo: T("Not at all", "Pas du tout", "Gar nicht"), hi: T("Very", "Tout à fait", "Sehr") },
+  ] },
+  { title: T("After today", "Après aujourd'hui", "Nach heute"), qs: [
+    { id: "daily", type: "multi", none: true, q: T("Has the event made you more likely to do any of these in daily life?", "Grâce à l'événement, avez-vous davantage envie de faire l'une de ces choses au quotidien ?", "Hat die Veranstaltung Sie motiviert, im Alltag eines davon zu tun?"),
+      opts: [["active", T("Use public transport, walk or cycle", "Prendre les transports en commun, marcher ou pédaler", "Bus und Bahn nutzen, zu Fuß gehen oder Rad fahren")], ["plastic", T("Use less single-use plastic", "Utiliser moins de plastique jetable", "Weniger Einwegplastik verwenden")], ["sort", T("Sort my waste", "Trier mes déchets", "Meinen Müll trennen")], ["food", T("Choose plant-based or local food", "Manger végétal ou local", "Pflanzlich oder regional essen")], ["none", NONE]] },
+  ] },
+  { title: T("Your comfort at the event", "Votre confort pendant l'événement", "Ihr Komfort bei der Veranstaltung"), qs: [
+    { id: "access", type: "single", q: T("Do you, or anyone with you, have an access need (mobility, vision, hearing, other)?", "Vous-même ou une personne qui vous accompagne avez-vous un besoin d'accessibilité (mobilité, vue, audition, autre) ?", "Haben Sie oder eine Begleitperson einen besonderen Zugangsbedarf (Mobilität, Sehen, Hören, anderes)?"), opts: [["y", YES], ["n", NO], ["pns", PNS]] },
+    { id: "ease", type: "scale", q: T("How easy was it to find your way around the venue (entrances, seats, toilets, signs)?", "Était-il facile de vous orienter dans la salle (entrées, places, toilettes, panneaux) ?", "Wie leicht fanden Sie sich in der Halle zurecht (Eingänge, Plätze, Toiletten, Schilder)?"), lo: T("Very hard", "Très difficile", "Sehr schwer"), hi: T("Very easy", "Très facile", "Sehr leicht") },
+    { id: "easeHow", type: "textarea", sub: true, show: (a) => a.ease && a.ease <= 3, q: T("What would make it easier?", "Qu'est-ce qui faciliterait les choses ?", "Was würde es einfacher machen?") },
+    { id: "welcome", type: "scale", head: T("Do you agree?", "Êtes-vous d'accord ?", "Stimmen Sie zu?"), q: T("“I felt welcome and respected here.”", "« Ici, l'accueil a été chaleureux et respectueux. »", "„Ich habe mich hier willkommen und respektiert gefühlt.“"), lo: T("Strongly disagree", "Pas du tout d'accord", "Gar nicht"), hi: T("Strongly agree", "Tout à fait d'accord", "Voll und ganz") },
+    { id: "report", type: "scale", q: T("“It was clear how to report discrimination or raise a concern.”", "« On savait clairement comment signaler une discrimination ou un problème. »", "„Es war klar, wie man Diskriminierung oder ein Anliegen melden kann.“"), lo: T("Strongly disagree", "Pas du tout d'accord", "Gar nicht"), hi: T("Strongly agree", "Tout à fait d'accord", "Voll und ganz") },
+  ] },
+  { title: T("You and athletics", "Vous et l'athlétisme", "Sie und die Leichtathletik"), qs: [
+    { id: "practice", type: "single", q: T("Do you do athletics or running?", "Faites-vous de l'athlétisme ou de la course à pied ?", "Betreiben Sie Leichtathletik oder Laufsport?"), opts: [["club", T("Yes, in a club", "Oui, en club", "Ja, im Verein")], ["fun", T("Yes, for fun", "Oui, en loisir", "Ja, als Hobby")], ["no", NO]] },
+    { id: "inspired", type: "single", row: true, q: T("Did the event make you want to do athletics or be more active?", "L'événement vous a-t-il donné envie de faire de l'athlétisme ou de bouger plus ?", "Hat die Veranstaltung Ihnen Lust gemacht, Leichtathletik zu betreiben oder aktiver zu sein?"), opts: [["y", YES], ["maybe", T("Maybe", "Peut-être", "Vielleicht")], ["n", NO]] },
+    { id: "clubsInfo", type: "single", row: true, q: T("Did you see information about local clubs or the health benefits of athletics?", "Avez-vous vu des informations sur les clubs locaux ou les bienfaits de l'athlétisme pour la santé ?", "Haben Sie Informationen über lokale Vereine oder die Vorteile der Leichtathletik für die Gesundheit gesehen?"), opts: [["y", YES], ["n", NO]] },
+  ] },
+  { title: T("About you", "À propos de vous", "Über Sie"), qs: [
+    { id: "age", type: "single", cols: 2, q: T("Age group", "Tranche d'âge", "Altersgruppe"), opts: [["u16", T("Under 16", "Moins de 16 ans", "Unter 16")], ["16", T("16–24", "16–24", "16–24")], ["25", T("25–34", "25–34", "25–34")], ["35", T("35–49", "35–49", "35–49")], ["50", T("50–64", "50–64", "50–64")], ["65", T("65+", "65+", "65+")], ["pns", PNS]] },
+    { id: "gender", type: "single", cols: 2, q: T("Gender", "Genre", "Geschlecht"), opts: [["w", T("Woman", "Femme", "Frau")], ["m", T("Man", "Homme", "Mann")], ["x", T("Another", "Autre", "Divers")], ["pns", PNS]] },
+    { id: "idea", type: "textarea", q: T("Any idea to make the meeting more sustainable?", "Une idée pour rendre le meeting plus durable ?", "Haben Sie eine Idee, wie das Meeting nachhaltiger werden kann?") },
+  ] },
+];
+
+const sv = { lang: "en", step: 0, a: {} };
+const tr = (o) => (o ? o[sv.lang] || o.en : "");
+
+function langBar(state, rerender) {
+  return `<div class="lang">${["en", "fr", "de"].map((l) => `<button data-lang="${l}" class="${state.lang === l ? "on" : ""}">${l.toUpperCase()}</button>`).join("")}</div>`;
+}
+
+function renderQ(q) {
+  const a = sv.a, v = a[q.id];
+  let h = `<div class="q${q.sub ? " sub" : ""}" data-q="${q.id}">`;
+  if (q.head) h += `<div class="hint" style="margin:0 0 4px">${esc(tr(q.head))}</div>`;
+  h += `<h4>${esc(tr(q.q))}</h4>`;
+  if (q.type === "multi") h += `<div class="hint">${esc(tr(UI.multi))}</div>`;
+  if (q.type === "single" || q.type === "multi") {
+    const opts = typeof q.opts === "function" ? q.opts(a) : q.opts;
+    const cls = q.row ? "opts row" : q.cols ? "opts cols2" : "opts";
+    h += `<div class="${cls}">` + opts.map(([k, l]) => {
+      const on = q.type === "multi" ? (v || []).includes(k) : v === k;
+      return `<button class="opt${on ? " on" : ""}" data-k="${k}">${esc(tr(l))}</button>`;
+    }).join("") + `</div>`;
+  } else if (q.type === "scale") {
+    h += `<div class="scale">${[1, 2, 3, 4, 5].map((n) => `<button class="opt${v === n ? " on" : ""}" data-k="${n}">${n}</button>`).join("")}</div><div class="scale-l"><span>${esc(tr(q.lo))}</span><span>${esc(tr(q.hi))}</span></div>`;
+  } else if (q.type === "text") {
+    h += `<input class="txt" data-t="${q.id}" placeholder="${esc(q.ph || "")}" value="${esc(v || "")}">`;
+  } else if (q.type === "textarea") {
+    h += `<textarea class="txt" rows="3" maxlength="1000" data-t="${q.id}">${esc(v || "")}</textarea>`;
+  }
+  return h + `</div>`;
+}
+
+function renderSurvey() {
+  const el = $("#survey"), n = sv.step;
+  let head = `<div class="ph-head"><div class="ph-top"><div class="ph-brand"><img src="${LOGO}" alt="">CMCM Luxembourg<br>Indoor Meeting</div>${langBar(sv)}</div>`;
+  let body = "", foot = "";
+  if (n === 0) {
+    head += `<div class="ph-title" style="margin-top:12px">${esc(tr(UI.brand))}</div></div>`;
+    body = `<div class="intro"><h2>${esc(tr(UI.intro))}</h2><p>${esc(tr(UI.introP))}</p><p style="font-size:13px">${esc(tr(UI.introS))}</p><ul>${SECTIONS.map((s, i) => `<li><b>${i + 1}</b>${esc(tr(s.title))}</li>`).join("")}</ul></div>`;
+    foot = `<button class="btn pri" data-go="1">${esc(tr(UI.start))}</button>`;
+  } else if (n <= 6) {
+    const s = SECTIONS[n - 1];
+    head += `<div class="prog">${SECTIONS.map((_, i) => `<i class="${i < n ? "done" : ""}"></i>`).join("")}</div><div class="ph-sec">${esc(tr(UI.part).replace("{n}", n))}</div><h3 class="ph-title">${esc(tr(s.title))}</h3></div>`;
+    body = s.qs.filter((q) => !q.show || q.show(sv.a)).map(renderQ).join("");
+    foot = `<button class="btn sec" data-go="${n - 1}">${esc(tr(UI.back))}</button><button class="btn pri" data-go="${n + 1}">${esc(tr(n === 6 ? UI.send : UI.next))}</button>`;
+  } else {
+    head += `<div class="ph-title" style="margin-top:12px">${esc(tr(UI.brand))}</div></div>`;
+    body = `<div class="thanks"><div class="big">🎉</div><h2>${esc(tr(UI.thanks))}</h2><p>${esc(tr(UI.thanksP))}</p><button class="btn sec" data-go="0" style="margin-top:20px">↺ (maquette) recommencer</button></div>`;
+  }
+  const scroll = el.querySelector(".ph-body")?.scrollTop || 0;
+  el.innerHTML = head + `<div class="ph-body">${body}</div>` + (foot ? `<div class="ph-foot">${foot}</div>` : "");
+  if (sv._keepScroll) el.querySelector(".ph-body").scrollTop = scroll;
+  sv._keepScroll = false;
+}
+
+$("#survey").addEventListener("click", (e) => {
+  const l = e.target.closest("[data-lang]"); if (l) { sv.lang = l.dataset.lang; sv._keepScroll = true; return renderSurvey(); }
+  const g = e.target.closest("[data-go]"); if (g) { sv.step = +g.dataset.go; if (sv.step === 0) sv.a = {}; return renderSurvey(); }
+  const o = e.target.closest(".opt"); if (!o) return;
+  const qid = o.closest("[data-q]").dataset.q;
+  const q = SECTIONS.flatMap((s) => s.qs).find((x) => x.id === qid);
+  let k = o.dataset.k; if (q.type === "scale") k = +k;
+  if (q.type === "multi") {
+    let cur = sv.a[qid] || [];
+    if (cur.includes(k)) cur = cur.filter((x) => x !== k);
+    else cur = k === "none" ? ["none"] : [...cur.filter((x) => x !== "none"), k];
+    sv.a[qid] = cur;
+    if (qid === "noticed") sv.a.used = (sv.a.used || []).filter((x) => cur.includes(x));
+  } else sv.a[qid] = sv.a[qid] === k ? undefined : k;
+  sv._keepScroll = true; renderSurvey();
+});
+$("#survey").addEventListener("input", (e) => { if (e.target.dataset.t) sv.a[e.target.dataset.t] = e.target.value; });
+renderSurvey();
+
+/* ───────────── 2 · mode enquêteur ───────────── */
+const iv = { a: {}, moment: "before", place: "queue", count: 23, online: true, pending: 0 };
+const IQ = [
+  { id: "from", q: "Where did you travel from today?", cols: 3, opts: [["lu", "Luxembourg"], ["fr", "France"], ["be", "Belgium"], ["de", "Germany"], ["oth", "Other"]] },
+  { id: "mode", q: "How did you mainly travel here?", cols: 2, opts: [["walk", "Walk"], ["bike", "Bike / scooter"], ["pt", "Bus / tram / train"], ["car", "Car"], ["taxi", "Taxi"], ["moto", "Motorbike"], ["plane", "Plane"], ["other", "Other"]] },
+  { id: "carPeople", sub: true, show: (a) => a.mode === "car", q: "How many in the car, including you?", cols: 5, opts: [["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"], ["5", "5+"]] },
+  { id: "bikePark", sub: true, show: (a) => a.mode === "bike", q: "Did you use the bike parking?", cols: 3, opts: [["y", "Yes"], ["n", "No"], ["dk", "Didn't know"]] },
+  { id: "info", q: "Before coming, did you see info on getting here by bus, tram, on foot or by bike?", cols: 2, opts: [["y", "Yes"], ["n", "No"]] },
+  { id: "noticed", multi: true, q: "Which of these have you noticed so far?", cols: 2, opts: [["water", "Water refill"], ["cups", "Reusable cups"], ["bins", "Sorting bins"], ["food", "Plant-based / local food"], ["none", "None"]] },
+  { id: "age", q: "Age group (show the screen)", cols: 4, opts: [["u16", "<16"], ["16", "16–24"], ["25", "25–34"], ["35", "35–49"], ["50", "50–64"], ["65", "65+"], ["pns", "—"]] },
+];
+function renderInterviewer() {
+  const el = $("#interviewer"), a = iv.a;
+  const sel = (id, cur, opts) => `<select data-ctx="${id}">${opts.map(([k, l]) => `<option value="${k}"${k === cur ? " selected" : ""}>${l}</option>`).join("")}</select>`;
+  const scroll = el.querySelector(".ph-body")?.scrollTop || 0;
+  el.innerHTML = `<div class="ph-head"><div class="ph-top"><div class="ph-brand">Interviewer · Zineb<br><span style="font-weight:600;opacity:.8">${iv.count} answers today</span></div>
+      <button class="pill${iv.online ? "" : " off"}" data-net><i></i>${iv.online ? "Online" : "Offline · " + iv.pending + " waiting"}</button></div>
+    <div class="int-ctx">${sel("moment", iv.moment, [["before", "Before the races"], ["during", "During the races"], ["after", "After the races"]])}${sel("place", iv.place, [["queue", "Entrance queue"], ["hall", "Hall"], ["bar", "Bar"], ["stand", "Stands (seats)"]])}</div></div>
+  <div class="ph-body">
+    <div class="say">“Hi! We're doing a 1-minute anonymous survey for the meeting's sustainability. May I ask you 5 quick questions?”</div>
+    ${IQ.filter((q) => !q.show || q.show(a)).map((q) => `<div class="q${q.sub ? " sub" : ""}" data-q="${q.id}"><h4>${q.q}</h4><div class="opts" style="grid-template-columns:repeat(${q.cols},1fr)">${q.opts.map(([k, l]) => {
+      const on = q.multi ? (a[q.id] || []).includes(k) : a[q.id] === k;
+      return `<button class="opt${on ? " on" : ""}" data-k="${k}">${l}</button>`;
+    }).join("")}</div></div>`).join("")}
+    <div class="say">“Thanks! If you have 3 more minutes, here's the full survey.” → give the QR card</div>
+  </div>
+  <div class="ph-foot"><button class="btn sec" data-reset>Clear</button><button class="btn pri" data-save>Save & next</button></div>
+  <div class="toast" id="ivToast"></div>`;
+  el.querySelector(".ph-body").scrollTop = scroll;
+}
+$("#interviewer").addEventListener("click", (e) => {
+  if (e.target.closest("[data-net]")) {
+    iv.online = !iv.online;
+    if (iv.online && iv.pending) { toast(`${iv.pending} answer(s) sent ✓`); iv.pending = 0; }
+    return renderInterviewer();
+  }
+  if (e.target.closest("[data-reset]")) { iv.a = {}; return renderInterviewer(); }
+  if (e.target.closest("[data-save]")) {
+    if (!Object.keys(iv.a).length) { toast("Nothing to save yet"); return; }
+    iv.count++; if (!iv.online) iv.pending++;
+    iv.a = {}; renderInterviewer(); $("#interviewer .ph-body").scrollTop = 0;
+    toast(iv.online ? `Saved ✓ (${iv.count} today)` : "Saved on the phone, will send when online");
+    return;
+  }
+  const o = e.target.closest(".opt"); if (!o) return;
+  const q = IQ.find((x) => x.id === o.closest("[data-q]").dataset.q), k = o.dataset.k;
+  if (q.multi) {
+    let cur = iv.a[q.id] || [];
+    cur = cur.includes(k) ? cur.filter((x) => x !== k) : k === "none" ? ["none"] : [...cur.filter((x) => x !== "none"), k];
+    iv.a[q.id] = cur;
+  } else iv.a[q.id] = iv.a[q.id] === k ? undefined : k;
+  if (q.id === "mode") { delete iv.a.carPeople; delete iv.a.bikePark; }
+  renderInterviewer();
+});
+$("#interviewer").addEventListener("change", (e) => { if (e.target.dataset.ctx) iv[e.target.dataset.ctx] = e.target.value; });
+function toast(msg) { const t = $("#ivToast"); t.textContent = msg; t.classList.add("on"); clearTimeout(t._h); t._h = setTimeout(() => t.classList.remove("on"), 1800); }
+renderInterviewer();
+
+/* ───────────── 3 · feedback + écran TV ───────────── */
+const FBQ = T("What's your recommendation or feedback on the meeting organisation?", "Quelle est votre recommandation ou votre avis sur l'organisation du meeting ?", "Welche Empfehlung oder welches Feedback haben Sie zur Organisation des Meetings?");
+const FBUI = {
+  hint: T("In a few words — your answer appears on the screen!", "En quelques mots — votre réponse s'affiche sur l'écran !", "In wenigen Worten — Ihre Antwort erscheint auf dem Bildschirm!"),
+  ph: T("e.g. Great atmosphere, more food choice", "ex. Super ambiance, plus de choix à manger", "z. B. Tolle Stimmung, mehr Essensauswahl"),
+  send: T("Send", "Envoyer", "Absenden"), done: T("Thanks! Look at the screen 👀", "Merci ! Regardez l'écran 👀", "Danke! Schauen Sie auf den Bildschirm 👀"),
+  more: T("3 more minutes? Take the full survey →", "3 minutes de plus ? Répondez au questionnaire complet →", "Noch 3 Minuten? Zur vollständigen Umfrage →"),
+  again: T("Send another answer", "Envoyer une autre réponse", "Weitere Antwort senden"),
+};
+const STOP = new Set("please thank thanks near between the a an and or but of to in on at for with is was were are be been very really so too more less much my our we you it this that than there have had has just also not no yes all from by as les le la l des de du d un une et ou en à au aux pour par avec est était sont très trop plus moins mais pas qui que ce cette c il elle on nous vous je j y a der die das den dem des ein eine einen und oder zu im in am an auf für mit ist war sind sehr zu mehr weniger aber nicht kein es wir ich sie man auch".split(" "));
+const BLOCK = ["merde", "shit", "scheiße", "scheisse", "connard", "fuck", "idiot", "putain"];
+let FB = [];
+let fbId = 0;
+const POOL = [
+  ["Great atmosphere!", "en"], ["Super ambiance", "fr"], ["More food choice please", "en"], ["Tolle Stimmung", "de"], ["Queue at the bar too long", "en"],
+  ["Plus de choix à manger", "fr"], ["Amazing races, great atmosphere", "en"], ["Speaker super", "fr"], ["Bigger screen for results", "en"], ["Toiletten zu weit", "de"],
+  ["Well organised, thank you", "en"], ["Très bien organisé", "fr"], ["More seats near the finish", "en"], ["Ambiance top, bravo", "fr"], ["Music between races", "en"],
+  ["Parking difficile", "fr"], ["Great volunteers", "en"], ["Bénévoles super sympas", "fr"], ["Sehr gut organisiert", "de"], ["Cheaper drinks", "en"],
+  ["Atmosphere was electric", "en"], ["Signage to seats", "en"], ["Kids activities", "en"], ["Animations pour enfants", "fr"], ["More athletes autographs", "en"],
+  ["Great atmosphere and speaker", "en"], ["Bar plus rapide", "fr"], ["Live results on screen", "en"], ["Well organised", "en"], ["Super meeting", "fr"],
+];
+const tokens = (s) => s.toLowerCase().replace(/[^\p{L}\p{N}\s'-]/gu, " ").split(/[\s']+/).map((w) => w.replace(/^-+|-+$/g, "")).filter((w) => w.length > 2 && !STOP.has(w));
+const blocked = (s) => tokens(s).some((w) => BLOCK.includes(w)) || BLOCK.some((b) => s.toLowerCase().includes(b));
+function addFeedback(text, lang = "en", silent) {
+  const item = { id: ++fbId, text: text.trim(), lang, at: new Date(), auto: blocked(text), hidden: false };
+  item.hidden = item.auto;
+  FB.push(item);
+  if (!silent) { layoutCloud(); renderTicker(); if ($("#v-admin").classList.contains("on")) renderAdmin(); }
+  return item;
+}
+// réponses déjà là au chargement
+const baseTime = new Date(2027, 0, 17, 14, 5);
+POOL.slice(0, 18).forEach((p, i) => { const it = addFeedback(p[0], p[1], true); it.at = new Date(baseTime.getTime() + i * 3 * 60000); });
+addFeedback("Le parking c'était de la merde", "fr", true).at = new Date(baseTime.getTime() + 55 * 60000);
+
+const fb = { lang: "en", text: "", sent: false, n: 0 };
+const ftr = (o) => o[fb.lang] || o.en;
+function renderFeedback() {
+  const el = $("#feedback");
+  el.innerHTML = `<div class="ph-head"><div class="ph-top"><div class="ph-brand"><img src="${LOGO}" alt="">CMCM Luxembourg<br>Indoor Meeting</div>${langBar(fb)}</div></div>
+  <div class="ph-body">${fb.sent ? `<div class="done"><div class="big">📺</div><h2>${esc(ftr(FBUI.done))}</h2>
+      <a href="#" data-survey>${esc(ftr(FBUI.more))}</a>${fb.n < 5 ? `<button class="again" data-again>${esc(ftr(FBUI.again))}</button>` : ""}</div>`
+    : `<h2>${esc(ftr(FBQ))}</h2><p class="hint">${esc(ftr(FBUI.hint))}</p>
+      <textarea class="txt" rows="3" maxlength="60" id="fbText" placeholder="${esc(ftr(FBUI.ph))}">${esc(fb.text)}</textarea>
+      <div class="count"><span id="fbCount">${fb.text.length}</span>/60</div>`}</div>
+  ${fb.sent ? "" : `<div class="ph-foot"><button class="btn pri" data-send ${fb.text.trim() ? "" : "disabled"}>${esc(ftr(FBUI.send))}</button></div>`}`;
+}
+$("#feedback").addEventListener("click", (e) => {
+  const l = e.target.closest("[data-lang]"); if (l) { fb.lang = l.dataset.lang; return renderFeedback(); }
+  if (e.target.closest("[data-send]")) { addFeedback(fb.text, fb.lang); fb.text = ""; fb.sent = true; fb.n++; return renderFeedback(); }
+  if (e.target.closest("[data-again]")) { fb.sent = false; return renderFeedback(); }
+  if (e.target.closest("[data-survey]")) { e.preventDefault(); document.querySelector('.demo [data-view="survey"]').click(); }
+});
+$("#feedback").addEventListener("input", (e) => {
+  if (e.target.id !== "fbText") return;
+  fb.text = e.target.value; $("#fbCount").textContent = fb.text.length;
+  $("#feedback [data-send]").disabled = !fb.text.trim();
+});
+renderFeedback();
+
+// écran TV
+$("#tv").innerHTML = `<div class="tv-side"><div class="tv-logo"><img src="${LOGO}" alt="">CMCM Luxembourg<br>Indoor Meeting 2027</div>
+    <p class="tv-q">${esc(FBQ.en)}</p><p class="tv-q2">${esc(FBQ.fr)}<br>${esc(FBQ.de)}</p>
+    <div class="tv-qr">${fakeQr(11)}<p>Scan &amp; tell us!</p></div></div>
+  <div class="tv-main"><div class="tv-count"><b id="tvN">0</b> answers</div><div class="cloud" id="cloud"></div>
+    <div class="tv-ticker"><span class="lbl">LIVE</span><div class="track" id="ticker"></div></div></div>`;
+
+function fitTv() { const w = $("#tvScale").clientWidth; if (w) $("#tv").style.transform = `scale(${w / 1280})`; }
+window.addEventListener("resize", fitTv);
+
+const COLORS = ["#ffffff", "#ff4d5e", "#8fc1ff", "#ffd166", "#b8f2c9", "#ffb4bd", "#c9d6ea"];
+const hash = (s) => [...s].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+const spans = new Map();
+const ctx2 = document.createElement("canvas").getContext("2d");
+function layoutCloud(noPop) {
+  const box = $("#cloud"); if (!box) return;
+  const W = 1280 - 330 - 60, H = 720 - 30 - 92;
+  const counts = new Map();
+  FB.filter((f) => !f.hidden).forEach((f) => new Set(tokens(f.text)).forEach((w) => counts.set(w, (counts.get(w) || 0) + 1)));
+  const words = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 60);
+  const max = words[0]?.[1] || 1;
+  const placed = [], pos = new Map();
+  for (const [w, c] of words) {
+    const size = Math.round(20 + (c / max) ** 0.8 * 64);
+    ctx2.font = `800 ${size}px Segoe UI, Arial`;
+    const ww = ctx2.measureText(w).width + 12, hh = size * 1.02 + 4;
+    let ok = null;
+    for (let t = 0; t < 900; t += 0.18) {
+      const r = 3.2 * t, x = W / 2 + r * Math.cos(t) * 1.55, y = H / 2 + r * Math.sin(t);
+      const rc = { l: x - ww / 2, r: x + ww / 2, t: y - hh / 2, b: y + hh / 2 };
+      if (rc.l < 0 || rc.r > W || rc.t < 0 || rc.b > H) { if (r > W) break; continue; }
+      if (!placed.some((p) => !(rc.r < p.l || rc.l > p.r || rc.b < p.t || rc.t > p.b))) { ok = { x, y, rc }; break; }
+    }
+    if (!ok) continue;
+    placed.push(ok.rc); pos.set(w, { x: ok.x, y: ok.y, size });
+  }
+  for (const [w, el] of spans) if (!pos.has(w)) { el.remove(); spans.delete(w); }
+  for (const [w, p] of pos) {
+    let el = spans.get(w);
+    if (!el) {
+      el = document.createElement("span"); el.className = "w"; el.textContent = w;
+      el.style.color = COLORS[hash(w) % COLORS.length];
+      box.appendChild(el); spans.set(w, el);
+      if (!noPop) { el.classList.add("pop"); setTimeout(() => el.classList.remove("pop"), 950); }
+    }
+    el.style.left = p.x + "px"; el.style.top = p.y + "px"; el.style.fontSize = p.size + "px";
+  }
+  $("#tvN").textContent = FB.filter((f) => !f.hidden).length;
+}
+function renderTicker() {
+  const last = FB.filter((f) => !f.hidden).slice(-10).reverse().map((f) => `<span>${esc(f.text)}</span>`).join("");
+  $("#ticker").innerHTML = last + last;
+}
+layoutCloud(true); renderTicker();
+
+let simOn = true, poolI = 18;
+function simOne() { const p = POOL[poolI++ % POOL.length]; addFeedback(p[0], p[1]); }
+setInterval(() => { if (simOn && $("#v-live").classList.contains("on")) simOne(); }, 3500);
+$("#simBtn").addEventListener("click", () => { simOn = !simOn; $("#simBtn").textContent = simOn ? "⏸ Pause" : "▶ Reprendre"; });
+$("#simOne").addEventListener("click", simOne);
+
+/* ───────────── 4 · page Durabilité ───────────── */
+const ad = { tab: "survey", src: "all", open: true };
+// résultats fictifs : [enquêteurs, en ligne]
+const R = [
+  { g: "Trajet" },
+  { q: "D'où venez-vous ?", rows: [["Luxembourg", 118, 26], ["France", 14, 3], ["Belgique", 6, 2], ["Allemagne", 9, 2], ["Autre pays", 5, 1]] },
+  { q: "Moyen de transport principal", rows: [["Voiture", 82, 15], ["Transports en commun", 41, 11], ["À pied", 12, 4], ["Vélo / trottinette", 9, 2], ["Taxi / VTC", 4, 1], ["Avion + local", 3, 1], ["Moto / autre", 1, 0]] },
+  { q: "Personnes dans la voiture", rows: [["1", 14, 2], ["2", 33, 6], ["3", 18, 4], ["4", 13, 2], ["5+", 4, 1]] },
+  { q: "Info transport vue avant de venir", rows: [["Oui", 48, 15], ["Non", 104, 19]] },
+  { g: "Actions durables" },
+  { q: "Connaissaient nos engagements", rows: [["Oui", 39, 13], ["Non", 113, 21]] },
+  { q: "Remarqué aujourd'hui", rows: [["Gobelets réutilisables", 97, 25], ["Poubelles de tri", 61, 19], ["Fontaines à eau", 44, 14], ["Nourriture végétale / locale", 18, 8], ["Rien de tout ça", 31, 3]] },
+  { q: "Info qualité de l'air vue", rows: [["Oui", 0, 7], ["Non", 0, 27]] },
+  { g: "Confort & accueil (en ligne seulement)" },
+  { q: "Facilité pour s'orienter (1–5)", rows: [["5", 0, 12], ["4", 0, 13], ["3", 0, 6], ["2", 0, 2], ["1", 0, 1]] },
+  { q: "« Accueil chaleureux et respectueux » (1–5)", rows: [["5", 0, 21], ["4", 0, 10], ["3", 0, 3], ["1–2", 0, 0]] },
+  { g: "Profil" },
+  { q: "Tranche d'âge", rows: [["Moins de 16", 9, 4], ["16–24", 31, 9], ["25–34", 28, 6], ["35–49", 47, 9], ["50–64", 26, 5], ["65+", 11, 1]] },
+];
+const BY_INT = [["Zineb", 41, "bar, hall"], ["Fadil", 38, "file d'entrée"], ["Étudiant 3", 37, "hall, tribune"], ["Étudiant 4", 36, "file d'entrée, bar"]];
+function pick(r) { return ad.src === "int" ? r[1] : ad.src === "online" ? r[2] : r[1] + r[2]; }
+function renderAdmin() {
+  const nInt = 152, nOn = 34, visible = FB.filter((f) => !f.hidden).length;
+  const kpis = `<div class="kpis">
+    <div class="kpi"><span>Réponses</span><b>${nInt + nOn}</b><small>${nInt} enquêteurs · ${nOn} en ligne</small></div>
+    <div class="kpi hl"><span>Mobilité douce</span><b>41 %</b><small>sur les réponses enquêteurs</small></div>
+    <div class="kpi"><span>Pers. / voiture</span><b>2,5</b><small>moyenne</small></div>
+    <div class="kpi"><span>Connaissaient</span><b>28 %</b><small>nos engagements</small></div>
+    <div class="kpi"><span>Qualité de l'air</span><b>21 %</b><small>ont vu l'info</small></div>
+    <div class="kpi"><span>Feedback live</span><b>${FB.length}</b><small>${visible} à l'écran</small></div></div>`;
+  let body = "";
+  if (ad.tab === "survey") {
+    body = `<div class="toolbar"><div class="seg">${[["all", "Tous"], ["int", "Enquêteurs"], ["online", "En ligne"]].map(([k, l]) => `<button data-src="${k}" class="${ad.src === k ? "on" : ""}">${l}</button>`).join("")}</div>
+      <span class="info">Les questions de confort et d'accueil ne sont posées qu'en ligne.</span></div>
+      <div class="cols2"><table class="res"><thead><tr><th>Question</th><th>Réponse</th><th>Résultat</th></tr></thead><tbody>
+      ${R.map((x) => {
+        if (x.g) return `<tr class="grp"><td colspan="3">${x.g}</td></tr>`;
+        const tot = x.rows.reduce((s, r) => s + pick(r), 0) || 1, mx = Math.max(...x.rows.map(pick));
+        return x.rows.map((r, i) => { const v = pick(r), pct = Math.round((v / tot) * 100);
+          return `<tr>${i === 0 ? `<td class="q" rowspan="${x.rows.length}">${x.q}</td>` : ""}<td>${r[0]}</td><td><div class="bar${v === mx && v ? " top" : ""}"><i style="width:${Math.max(2, pct * 1.6)}px"></i><span>${pct} % · ${v}</span></div></td></tr>`; }).join("");
+      }).join("")}</tbody></table>
+      <div style="display:grid;gap:12px;align-content:start">
+        <div class="box"><h5>Par enquêteur</h5><table class="res byint"><thead><tr><th>Enquêteur</th><th>Réponses</th><th>Lieux</th></tr></thead><tbody>${BY_INT.map((r) => `<tr><td>${r[0]}</td><td>${r[1]}</td><td class="mini">${r[2]}</td></tr>`).join("")}</tbody></table>
+          <p class="mini" style="margin:8px 0 0">Objectif 150–200 : <b style="color:var(--green)">atteint</b> à 16h40.</p></div>
+        <div class="box"><h5>Idées pour un meeting plus durable (en ligne)</h5><ul class="fbl">
+          <li><span class="t">Gobelets consignés aussi au stand VIP</span></li><li><span class="t">Navette depuis la gare de Kirchberg</span></li><li><span class="t">Annoncer le tram dans le mail du billet</span></li><li><span class="t">Plus de fontaines à eau près des tribunes</span></li></ul></div>
+      </div></div>`;
+  } else if (ad.tab === "live") {
+    const counts = new Map();
+    FB.filter((f) => !f.hidden).forEach((f) => new Set(tokens(f.text)).forEach((w) => counts.set(w, (counts.get(w) || 0) + 1)));
+    const top = [...counts].sort((a, b) => b[1] - a[1]).slice(0, 24);
+    body = `<div class="cols2" style="margin-top:12px"><div class="box"><h5>Toutes les réponses (${FB.length})</h5><ul class="fbl">${FB.slice().reverse().map((f) => `<li class="${f.hidden ? "hid" : ""}"><span class="t">${esc(f.text)}</span><span class="m">${f.lang.toUpperCase()} · ${f.at.toTimeString().slice(0, 5)}</span>${f.hidden ? `<span class="tag ${f.auto ? "auto" : "man"}">${f.auto ? "bloquée auto" : "masquée"}</span>` : ""}</li>`).join("")}</ul></div>
+      <div class="box"><h5>Mots les plus cités</h5><div class="chips">${top.map(([w, c]) => `<span class="chip">${esc(w)}<b>${c}</b></span>`).join("")}</div>
+      <p class="mini" style="margin:12px 0 0">Ces réponses remplacent Mentimeter : elles sont dans l'export Excel pour le rapport ABW.</p></div></div>`;
+  } else {
+    body = `<div class="toolbar"><span class="switch on"><i></i>Mode auto</span><span class="info">Les réponses avec un mot interdit ne s'affichent pas. « Masquer » retire une réponse de la TV en direct.</span>
+      <span style="margin-left:auto"></span><button class="sbtn danger" data-clear>Vider l'écran</button></div>
+      <div class="cols2"><div class="box"><h5>Flux en direct</h5><ul class="fbl">${FB.slice().reverse().map((f) => `<li class="${f.hidden ? "hid" : ""}"><span class="t">${esc(f.text)}</span><span class="m">${f.at.toTimeString().slice(0, 5)}</span>
+        ${f.auto ? `<span class="tag auto">bloquée auto</span><button class="sbtn" data-show="${f.id}">Afficher</button>` : f.hidden ? `<button class="sbtn" data-show="${f.id}">Rétablir</button>` : `<button class="sbtn" data-hide="${f.id}">Masquer</button>`}</li>`).join("")}</ul></div>
+      <div class="box"><h5>Mots interdits (EN / FR / DE / LU)</h5><div class="chips">${BLOCK.map((w) => `<span class="chip">${w.slice(0, 2)}${"•".repeat(w.length - 2)}</span>`).join("")}<span class="chip" style="background:none;border:1px dashed #cbd5e1">+ ajouter</span></div>
+        <p class="mini" style="margin:10px 0 0">Liste de départ fournie (environ 150 mots dans l'app). On peut aussi bloquer un mot isolé depuis le nuage.</p></div></div>`;
+  }
+  $("#admin").innerHTML = `<aside class="side"><div class="lg"><img src="${LOGO}" alt="">MyCLIM</div>
+      <h6>Meeting</h6><a href="#">Accueil</a><a href="#">Programme</a><a href="#">Athlètes</a><a href="#">Accréditations</a><a href="#">Équipes bénévoles</a>
+      <h6>Public</h6><a href="#">VIP</a><a href="#">Ventes billets</a><a href="#">Caisse</a><a href="#" class="on">Durabilité<span class="new">NEW</span></a><a href="#">Statistiques</a>
+      <h6>Administration</h6><a href="#">Réglages</a></aside>
+    <div class="main"><div class="ph"><div><div class="eb">Public · édition 2027</div><h1>Durabilité</h1></div>
+      <div class="acts"><span class="switch ${ad.open ? "on" : ""}" data-open><i></i>Questionnaire ouvert</span><button class="sbtn">QR codes à imprimer</button><button class="sbtn dark">Export Excel</button></div></div>
+      ${kpis}
+      <div class="tabs">${[["survey", "Questionnaire", nInt + nOn], ["live", "Feedback live", FB.length], ["mod", "Modération", FB.filter((f) => f.auto).length]].map(([k, l, n]) => `<button data-tab="${k}" class="${ad.tab === k ? "on" : ""}">${l}<em>${n}</em></button>`).join("")}</div>
+      ${body}</div>`;
+}
+$("#admin").addEventListener("click", (e) => {
+  const t = e.target.closest("[data-tab]"); if (t) { ad.tab = t.dataset.tab; return renderAdmin(); }
+  const s = e.target.closest("[data-src]"); if (s) { ad.src = s.dataset.src; return renderAdmin(); }
+  if (e.target.closest("[data-open]")) { ad.open = !ad.open; return renderAdmin(); }
+  const h = e.target.closest("[data-hide]"); if (h) { FB.find((f) => f.id === +h.dataset.hide).hidden = true; layoutCloud(); renderTicker(); return renderAdmin(); }
+  const sh = e.target.closest("[data-show]"); if (sh) { const f = FB.find((x) => x.id === +sh.dataset.show); f.hidden = false; f.auto = false; layoutCloud(); renderTicker(); return renderAdmin(); }
+  if (e.target.closest("[data-clear]")) { if (confirm("Vider l'écran TV ? Les réponses restent dans la base et dans l'export.")) { FB.forEach((f) => { f.hidden = true; }); layoutCloud(); renderTicker(); renderAdmin(); } }
+});
+</script>
+</body>
+</html>
