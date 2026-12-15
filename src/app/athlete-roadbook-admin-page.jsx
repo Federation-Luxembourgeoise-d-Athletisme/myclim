@@ -192,6 +192,7 @@ const SECTION_LABELS_FR = {
   venue: "La Coque",
   timetable: "Horaire",
   calltimes: "Call times",
+  health: "Santé & bien-être",
   links: "Photos & liens",
 };
 
@@ -202,6 +203,7 @@ const SECTION_LABELS_EN = {
   venue: "Coque",
   timetable: "Timetable",
   calltimes: "Call times",
+  health: "Health & wellbeing",
   links: "Photos & links",
 };
 
@@ -605,6 +607,18 @@ function AthleteRoadbookAdminPage({ Panel }) {
                   <span>{tr("Lien live results (vide = lien de l'édition)", "Live results link (empty = the edition's link)")}</span>
                   <input type="url" value={draft.links.liveResultsUrl} onChange={(event) => update(["links", "liveResultsUrl"], event.target.value)} />
                 </label>
+              </div>
+              <label className="roadbook-admin-single">
+                <span>{tr("Texte santé & bien-être (World Athletics, safeguarding)", "Health & wellbeing text (World Athletics, safeguarding)")}</span>
+                <textarea rows={5} value={draft.health.text} onChange={(event) => update(["health", "text"], event.target.value)} />
+              </label>
+              <div className="roadbook-admin-row">
+                <T label={tr("Lien santé World Athletics", "World Athletics health link")} path={["health", "guideUrl"]} />
+                <T label={tr("Texte du lien santé", "Health link text")} path={["health", "guideLabel"]} />
+              </div>
+              <div className="roadbook-admin-row">
+                <T label={tr("Lien cours safeguarding", "Safeguarding course link")} path={["health", "safeguardingUrl"]} />
+                <T label={tr("Texte du lien safeguarding", "Safeguarding link text")} path={["health", "safeguardingLabel"]} />
               </div>
             </Panel>
           ) : null}

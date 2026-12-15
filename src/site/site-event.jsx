@@ -30,7 +30,7 @@ import { SiteVenueMap } from "./site-venue-map";
 const ACCESS_CARD = {
   icon: "🚌",
   title: "Access",
-  content: "Bus lines 2, 18, 30",
+  content: "Tram (stop Coque), bus lines 2, 18, 30",
   sub: "Free public transport on competition day",
 };
 
@@ -814,7 +814,7 @@ export function SiteEvent() {
             <span className="site-eyebrow">Our commitment</span>
             <h2 className="site-heading site-heading--sm">Sustainability</h2>
             <p style={{ color: "var(--site-text-muted)", fontSize: "1.05rem", lineHeight: 1.75, marginTop: 16 }}>
-              The CMCM Luxembourg Indoor Meeting is committed to reducing its environmental impact. We work with partners and suppliers who share our values, encourage public transport use, minimise single-use plastics and offset unavoidable emissions. Sport has a role to play in building a more sustainable future — and we take that responsibility seriously.
+              The CMCM Luxembourg Indoor Meeting follows the World Athletics “Athletics for a Better World” standard. We encourage free public transport, sort our waste with the Coque (a SuperDrecksKëscht-certified venue), serve drinks in reusable cups and ask spectators how they travelled, so that we can measure and improve. After the meeting we publish a sustainability report.
             </p>
             <div style={{
               display: "flex",
@@ -824,10 +824,10 @@ export function SiteEvent() {
               flexWrap: "wrap",
             }}>
               {[
-                ["🚌", "Public transport encouraged"],
-                ["♻️", "Zero single-use plastic"],
-                ["🌱", "Carbon offset programme"],
-                ["💧", "Water station on site"],
+                ["🚊", "Free tram & bus to the Coque"],
+                ["♻️", "Waste sorted in 3 streams"],
+                ["🥤", "Reusable cups at the bar"],
+                ["📊", "Sustainability report published"],
               ].map(([icon, label]) => (
                 <div key={label} style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 8 }}>
                   <div style={{ fontSize: "2rem" }}>{icon}</div>

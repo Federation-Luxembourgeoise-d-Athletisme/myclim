@@ -423,6 +423,70 @@ service cloud.firestore {
       allow delete: if isAdminOrManager();
     }
 
+    // ── Questionnaire spectateurs (src/site/spectator-survey-data.js) ───────
+    // Réglages : ouverture, mots interdits ajoutés, mots masqués du nuage,
+    // « Vider l'écran ». Lus par les pages publiques /survey, /feedback et
+    // l'écran TV ; modifiés depuis la page Durabilité.
+    match /appSettings/spectatorSurvey {
+      allow read: if true;
+      allow write: if isAdminOrManager();
+    }
+
+    function spectatorSurveyOpen() {
+      return !exists(/databases/$(database)/documents/appSettings/spectatorSurvey) ||
+        get(/databases/$(database)/documents/appSettings/spectatorSurvey).data.get("open", true) != false;
+    }
+
+    function surveyTextOk(answers, key, maxLength) {
+      return !(key in answers) || (answers[key] is string && answers[key].size() <= maxLength);
+    }
+
+    // Réponses anonymes, sans nom ni e-mail. En ligne : n'importe qui, tant que
+    // le questionnaire est ouvert. Enquêteur : un admin / gestionnaire connecté
+    // (les étudiants LUNEX sont gestionnaires), qui signe de son uid. Lecture,
+    // suppression : admin / gestionnaire. Jamais de modification.
+    match /spectatorSurveys/{responseId} {
+      allow create: if request.resource.data.editionId is string &&
+        request.resource.data.answers is map &&
+        request.resource.data.answers.size() <= 30 &&
+        surveyTextOk(request.resource.data.answers, "postcode", 12) &&
+        surveyTextOk(request.resource.data.answers, "easeHow", 1000) &&
+        surveyTextOk(request.resource.data.answers, "idea", 1000) &&
+        request.resource.data.lang in ["en", "fr", "de"] &&
+        request.resource.data.createdAt == request.time &&
+        (
+          (request.resource.data.source == "online" &&
+           request.resource.data.keys().hasOnly(["editionId", "source", "answers", "lang", "createdAt"]) &&
+           spectatorSurveyOpen()) ||
+          (request.resource.data.source == "interviewer" &&
+           isAdminOrManager() &&
+           request.resource.data.interviewerUid == request.auth.uid &&
+           request.resource.data.keys().hasOnly(["editionId", "source", "answers", "lang", "createdAt", "savedAt", "interviewerUid", "interviewerName", "moment", "place"]))
+        );
+      allow read, delete: if isAdminOrManager();
+      allow update: if false;
+    }
+
+    // Feedback live (écran TV du hall) : une phrase courte, anonyme. Lecture
+    // publique des seules réponses non masquées (la requête de la TV filtre
+    // hidden == false) ; une réponse avec un mot interdit arrive déjà masquée.
+    // Modération (masquer / rétablir) et suppression : admin / gestionnaire.
+    match /liveFeedback/{feedbackId} {
+      allow create: if request.resource.data.keys().hasOnly(["editionId", "text", "lang", "hidden", "autoBlocked", "createdAt"]) &&
+        request.resource.data.editionId is string &&
+        request.resource.data.text is string &&
+        request.resource.data.text.size() >= 1 && request.resource.data.text.size() <= 60 &&
+        request.resource.data.lang in ["en", "fr", "de"] &&
+        request.resource.data.hidden is bool &&
+        request.resource.data.autoBlocked == request.resource.data.hidden &&
+        request.resource.data.createdAt == request.time &&
+        spectatorSurveyOpen();
+      allow read: if resource.data.hidden == false || isAdminOrManager();
+      allow update: if isAdminOrManager() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(["hidden", "autoBlocked"]);
+      allow delete: if isAdminOrManager();
+    }
+
     match /emagazineStats/{year} {
       allow read: if isWebsiteManager();
       allow create: if year.matches('^[0-9]{4}$') && statWriteIsTimestamped() &&
@@ -886,6 +950,17 @@ service cloud.firestore {
         (isValidCashSession() && request.resource.data.lastPostId is string &&
           exists(/databases/$(database)/documents/cashPosts/$(request.resource.data.lastPostId)));
       allow delete: if isAdminOrManager();
+    }
+
+    // Badges d'une boîte rattachée à un poste de caisse (desk-badges.js) :
+    // publiés par le module Accréditations, lus par les postes, qui n'y
+    // écrivent que la remise (qui, quand, à quel poste).
+    match /deskBadges/{badgeId} {
+      allow read: if isAdminOrManager() || isValidCashSession();
+      allow create, delete: if isAdminOrManager();
+      allow update: if isAdminOrManager() ||
+        (isValidCashSession() &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(["handedOverAt", "handedOverBy", "handedOverPostName", "updatedAt"]));
     }
 
     // ── Module Communication (porté de myFLA) ────────────────────────────────

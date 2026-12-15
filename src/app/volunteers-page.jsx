@@ -41,6 +41,21 @@ function getLanguageCode(language) {
 // d'Équipes & affectations ("meeting", "assigned-posts", "support",
 // "alerts") ; sans view, la page garde ses propres onglets.
 // initialStatusFilter : filtre de statut au chargement (onglet « À traiter »).
+// Domaines de messagerie qui n'existent qu'en .com : « icloud.lu » & co sont des
+// fautes de frappe (le mail rebondit). Renvoie l'adresse corrigée à proposer.
+const COM_ONLY_MAIL_DOMAINS = ["icloud", "gmail", "hotmail", "outlook", "yahoo", "live", "me", "mac"];
+
+function getSuspiciousEmailHint(email) {
+  const match = String(email || "").trim().match(/^([^@\s]+)@([a-z]+)\.(lu|fr|de|be)$/i);
+  if (!match) return "";
+  const [, local, domain, tld] = match;
+  const name = domain.toLowerCase();
+  if (!COM_ONLY_MAIL_DOMAINS.includes(name)) return "";
+  // hotmail.fr / outlook.fr / yahoo.fr / live.fr / hotmail.de… existent : seul .lu (et icloud/gmail/me/mac partout) est faux.
+  if (tld.toLowerCase() !== "lu" && !["icloud", "gmail", "me", "mac"].includes(name)) return "";
+  return `${local}@${name}.com`;
+}
+
 function VolunteersPage(props) {
   const {
     initialStatusFilter,
@@ -66,6 +81,9 @@ function VolunteersPage(props) {
   const [volunteers, setVolunteers] = useState([]);
   const [teamRoleConfigs, setTeamRoleConfigs] = useState(defaultTeamRoles);
   const [volunteerActionStatus, setVolunteerActionStatus] = useState(null);
+  // Correction du contact d'une fiche (faute de frappe dans l'e-mail…) : { id, email, phone }.
+  const [contactDraft, setContactDraft] = useState(null);
+  const [contactSaving, setContactSaving] = useState(false);
   const [visibleListCountByKey, setVisibleListCountByKey] = useState({});
   const {
     applications: volunteerApplications,
@@ -486,6 +504,23 @@ function VolunteersPage(props) {
     } catch (error) {
       console.error("Impossible de mettre à jour la candidature bénévole.", error);
       throw error;
+    }
+  }
+
+  async function saveContactDraft(event) {
+    event.preventDefault();
+    if (!contactDraft) return;
+    const email = contactDraft.email.trim();
+    const phone = contactDraft.phone.trim();
+    setContactSaving(true);
+    try {
+      await persistVolunteerPatch(contactDraft.id, { email, phone });
+      setContactDraft(null);
+      setVolunteerActionStatus({ tone: "success", message: t("volunteerContactSaved") });
+    } catch (error) {
+      setVolunteerErrorStatus(t("volunteerContactSaveError"), getActionErrorDetail(error));
+    } finally {
+      setContactSaving(false);
     }
   }
 
@@ -923,7 +958,59 @@ function VolunteersPage(props) {
             <div className="volunteer-detail-grid">
               <div>
                 <strong>{t("volunteerDetailContact")}</strong>
-                <p>{selectedVolunteer.email} · {selectedVolunteer.phone}</p>
+                {contactDraft && contactDraft.id === selectedVolunteer.id ? (
+                  <form className="volunteer-contact-edit" onSubmit={saveContactDraft}>
+                    <input
+                      type="email"
+                      required
+                      value={contactDraft.email}
+                      onChange={(event) => setContactDraft((current) => ({ ...current, email: event.target.value }))}
+                      aria-label={t("colEmail")}
+                      autoFocus
+                    />
+                    <input
+                      type="tel"
+                      value={contactDraft.phone}
+                      onChange={(event) => setContactDraft((current) => ({ ...current, phone: event.target.value }))}
+                      aria-label={t("colPhone")}
+                    />
+                    {getSuspiciousEmailHint(contactDraft.email) ? (
+                      <small className="volunteer-contact-edit__hint">
+                        {t("volunteerContactSuspicious").replace("{suggestion}", getSuspiciousEmailHint(contactDraft.email))}
+                      </small>
+                    ) : null}
+                    <div className="volunteer-contact-edit__actions">
+                      <button className="button button--small" type="submit" disabled={contactSaving}>
+                        {t("volunteerContactSave")}
+                      </button>
+                      <button
+                        className="button button--secondary button--small"
+                        type="button"
+                        onClick={() => setContactDraft(null)}
+                        disabled={contactSaving}
+                      >
+                        {t("volunteerContactCancel")}
+                      </button>
+                    </div>
+                  </form>
+                ) : (
+                  <p>
+                    {selectedVolunteer.email} · {selectedVolunteer.phone}{" "}
+                    <button
+                      className="volunteer-contact-edit__link"
+                      type="button"
+                      onClick={() =>
+                        setContactDraft({
+                          id: selectedVolunteer.id,
+                          email: selectedVolunteer.email || "",
+                          phone: selectedVolunteer.phone || "",
+                        })
+                      }
+                    >
+                      {t("volunteerContactEdit")}
+                    </button>
+                  </p>
+                )}
               </div>
               <div>
                 <strong>{t("volunteerDetailLanguages")}</strong>

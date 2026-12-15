@@ -3203,6 +3203,38 @@ tr.row--warning > td {
   color: #23414c;
 }
 
+.volunteer-contact-edit {
+  display: grid;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.volunteer-contact-edit input {
+  font-size: 0.82rem;
+  padding: 4px 8px;
+  min-height: 0;
+}
+
+.volunteer-contact-edit__hint {
+  color: #a4580b;
+  font-size: 0.74rem;
+}
+
+.volunteer-contact-edit__actions {
+  display: flex;
+  gap: 6px;
+}
+
+.volunteer-contact-edit__link {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: #1f6f8b;
+  font-size: 0.78rem;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .workflow-pill {
   display: inline-flex;
   align-items: center;
@@ -12377,6 +12409,18 @@ button.xc-card:hover { border-color: #9fb3c8; }
 .accreditation-page .acc-desk__box { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--acc-muted); }
 .accreditation-page .acc-desk__box select { height: 32px; padding: 0 8px; border: 1px solid #cfd9e3; border-radius: 7px; background: #fff; }
 .accreditation-page .acc-desk__empty { margin: 0; padding: 14px; color: var(--acc-muted); }
+.accreditation-page .acc-desk__boxes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.accreditation-page .acc-desk__chips { display: flex; flex-wrap: wrap; gap: 6px; flex: 1 1 auto; }
+.accreditation-page .acc-desk__chip { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 10px; border: 1px solid #cfd9e3; border-radius: 999px; background: #fff; color: #17324a; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.accreditation-page .acc-desk__chip span { min-width: 18px; padding: 0 5px; border-radius: 999px; background: #eef2f6; color: #4d5f72; font-size: 11px; text-align: center; }
+.accreditation-page .acc-desk__chip:hover { border-color: #17324a; }
+.accreditation-page .acc-desk__chip.is-active { border-color: #17324a; background: #17324a; color: #fff; }
+.accreditation-page .acc-desk__chip.is-active span { background: rgba(255,255,255,.2); color: #fff; }
+.accreditation-page .acc-desk__chip--warn span { background: #fff1d6; color: #9a5b00; }
+.accreditation-page .acc-desk__print { flex: none; height: 30px; padding: 0 12px; border: 1px solid #b9c8de; border-radius: 7px; background: #fff; color: #17324a; font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.accreditation-page .acc-desk__print:hover:not(:disabled) { border-color: #17324a; background: #f6f9fc; }
+.accreditation-page .acc-desk__print:disabled { opacity: .5; cursor: default; }
+.accreditation-page .acc-desk__hint { margin: 0; font-size: 12.5px; color: #9a5b00; }
 .accreditation-page .acc-desk__toggle { justify-content: flex-start; width: fit-content; } .accreditation-page .acc-desk__toggle input { width: auto; min-height: 0; margin: 0; }
 
 /* Réglages accréditations : matrice rôle × zone (12/11/2026). */
@@ -12896,3 +12940,7 @@ body.mdp-body--full { overflow: hidden; }
   margin: 2px 0 0;
   padding-left: 18px;
 }
+
+/* Réglages › Boîtes du guichet : poste de caisse où la boîte est remise. */
+.accreditation-page .acc-box-post { display: flex; align-items: center; gap: 6px; margin-left: auto; font-size: 12px; color: var(--acc-muted); }
+.accreditation-page .acc-box-post select { height: 30px; padding: 0 8px; border: 1px solid #cfd9e3; border-radius: 7px; background: #fff; font-size: 12.5px; }

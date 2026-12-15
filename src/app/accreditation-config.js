@@ -396,6 +396,12 @@ function normalizeAccreditationConfigurationPayload(data, roles = defaultTeamRol
     printHistory,
     badgeStorageLocations,
     customStorageLocations,
+    // Boîte → poste de caisse où ses badges sont remis (ex. « VIP » → poste
+    // Entrée VIP) : ces badges sortent aussi à ce poste, avec les invités.
+    storageLocationPosts:
+      data?.storageLocationPosts && typeof data.storageLocationPosts === "object"
+        ? Object.fromEntries(Object.entries(data.storageLocationPosts).map(([k, v]) => [k, String(v || "").trim()]))
+        : {},
     qrResources,
     qrVisualAssignments,
     // Badges sans nom et badge des courses nationales (extra-badge-types.js).

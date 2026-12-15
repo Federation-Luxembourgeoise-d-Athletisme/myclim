@@ -135,6 +135,11 @@ const InvitePage = lazyNamed(() => import("./app/invite-page"), "InvitePage");
 const NotificationsPage = lazyNamed(() => import("./app/notifications/notifications-ui"), "NotificationsPage");
 const CommunicationModule = lazyNamed(() => import("./app/communication/communication-module"), "CommunicationModule");
 const AthleteRoadbookPage = lazyNamed(() => import("./site/athlete-roadbook-page"), "AthleteRoadbookPage");
+const SpectatorSurveyPage = lazyNamed(() => import("./site/spectator-survey-page"), "SpectatorSurveyPage");
+const LiveFeedbackPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackPage");
+const SustainabilityPage = lazyNamed(() => import("./app/sustainability-page"), "SustainabilityPage");
+const SurveyInterviewerPage = lazyNamed(() => import("./app/survey-interviewer-page"), "SurveyInterviewerPage");
+const LiveFeedbackTvPage = lazyNamed(() => import("./site/live-feedback-pages"), "LiveFeedbackTvPage");
 const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roadbook-admin-page"), "AthleteRoadbookAdminPage");
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
@@ -690,11 +695,20 @@ export default function App() {
           <Route path="/roadbook" element={<AthleteRoadbookPage />} />
           <Route path="/athletes/roadbook" element={<AthleteRoadbookPage />} />
           <Route path="/caisse" element={<CashDeskPage />} />
+          {/* Questionnaire spectateurs (QR code) — design/spectator-survey/. */}
+          <Route path="/survey" element={<SpectatorSurveyPage />} />
+          {/* Feedback live : réponse par QR (/feedback) et écran TV du hall (/feedback/tv). */}
+          <Route path="/feedback" element={<LiveFeedbackPage />} />
+          <Route path="/feedback/tv" element={<LiveFeedbackTvPage />} />
           <Route path="/links" element={<SiteLinks />} />
           <Route path="/e-magazine/frame" element={<SiteEmagazineFrame />} />
           <Route path="/login" element={<LoginPage />} />
 
           <Route element={<RequireAuth />}>
+            {/* Mode enquêteur du questionnaire spectateurs : plein écran téléphone, hors du menu. */}
+            <Route element={<RequireRouteAccess allowedRoles={["admin", "gestionnaire"]} />}>
+              <Route path="/app/enquete" element={<SurveyInterviewerPage />} />
+            </Route>
             <Route path="/app" element={<AppShell />}>
               <Route index element={<DashboardHome />} />
               {Object.entries(LEGACY_APP_REDIRECTS).map(([from, to]) => (
@@ -748,6 +762,10 @@ export default function App() {
                 <Route path="vip" element={<VipPage />} />
                 <Route path="roadbook" element={<AthleteRoadbookAdminPage />} />
                 <Route path="caisse" element={<CashDeskAdminPage />} />
+                {/* Questionnaire spectateurs + feedback live (écran TV) : design/spectator-survey/. */}
+                <Route path="durabilite" element={<TabbedPage eyebrowKey="navSectionAccessDay" titleKey="navSustainability" title="Durabilité" tabs={[]} />}>
+                  <Route index element={<SustainabilityPage />} />
+                </Route>
                 <Route path="business-race" element={<BusinessRaceAdminPage />} />
                 <Route path="influencer-race" element={<CelebrityRacePage />} />
                 <Route path="calendrier/*" element={<CommunicationModule area="calendar" />} />
