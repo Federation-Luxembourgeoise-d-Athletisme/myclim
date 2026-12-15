@@ -13,7 +13,7 @@ const PARKING_COPY = {
   fr: {
     title: "Parking",
     intro:
-      "Le parking de la Coque est payant et très vite complet. Nous vous conseillons de vous garer sur l'un des parkings suivants et de prendre le tram (gratuit, comme tous les transports publics au Luxembourg) jusqu'à l'arrêt « Coque » :",
+      "Le parking de la Coque est payant et très vite complet. Nous vous conseillons de prendre le tram (gratuit, comme tous les transports publics au Luxembourg) jusqu'à l'arrêt « Coque » et de vous garer sur l'un des parkings suivants :",
     items: [
       ["P+R Bouillon (gratuit)", "rue de Bouillon, L-1248 Luxembourg (Hollerich)", "bus jusqu'à la Gare centrale, puis tram T1 jusqu'à « Coque »"],
       ["Parking du Glacis (gratuit le dimanche)", "allée Scheffer, L-2520 Luxembourg (Limpertsberg)", "tram T1 à l'arrêt « Faïencerie » jusqu'à « Coque »"],
@@ -23,7 +23,7 @@ const PARKING_COPY = {
   en: {
     title: "Parking",
     intro:
-      "The Coque car park is paying and fills up very quickly. We recommend parking at one of the following car parks and taking the tram (free, like all public transport in Luxembourg) to the \"Coque\" stop:",
+      "The Coque car park is paying and fills up very quickly. We recommend taking the tram (free, like all public transport in Luxembourg) to the \"Coque\" stop and parking at one of the following car parks:",
     items: [
       ["P+R Bouillon (free)", "rue de Bouillon, L-1248 Luxembourg (Hollerich)", "bus to the Central Station, then tram T1 to \"Coque\""],
       ["Glacis car park (free on Sundays)", "allée Scheffer, L-2520 Luxembourg (Limpertsberg)", "tram T1 from the \"Faïencerie\" stop to \"Coque\""],
@@ -33,7 +33,7 @@ const PARKING_COPY = {
   de: {
     title: "Parken",
     intro:
-      "Der Parkplatz der Coque ist kostenpflichtig und schnell voll. Wir empfehlen Ihnen, auf einem der folgenden Parkplätze zu parken und die Tram (kostenlos, wie alle öffentlichen Verkehrsmittel in Luxemburg) bis zur Haltestelle „Coque“ zu nehmen:",
+      "Der Parkplatz der Coque ist kostenpflichtig und schnell voll. Wir empfehlen Ihnen, die Tram (kostenlos, wie alle öffentlichen Verkehrsmittel in Luxemburg) bis zur Haltestelle „Coque“ zu nehmen und auf einem der folgenden Parkplätze zu parken:",
     items: [
       ["P+R Bouillon (kostenlos)", "rue de Bouillon, L-1248 Luxemburg (Hollerich)", "Bus bis zum Hauptbahnhof, dann Tram T1 bis „Coque“"],
       ["Parking Glacis (sonntags kostenlos)", "allée Scheffer, L-2520 Luxemburg (Limpertsberg)", "Tram T1 ab Haltestelle „Faïencerie“ bis „Coque“"],
