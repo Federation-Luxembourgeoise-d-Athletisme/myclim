@@ -1,0 +1,33 @@
+/* Admin « Menu buvette » : tableau compact. */
+.bma-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; padding: 4px 0 8px; font-size: 13px; }
+.bma-bar__actions { margin-left: auto; display: flex; gap: 8px; }
+.bma-ok { color: #157f3b; font-weight: 600; }
+.bma-error { color: #c8102e; font-weight: 600; }
+.bma-btn { height: 30px; padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; color: #10253d; background: #fff; border: 1px solid #cfd8df; border-radius: 5px; cursor: pointer; }
+.bma-btn--primary { color: #fff; background: #10253d; border-color: #10253d; }
+.bma-btn:disabled { opacity: .45; cursor: default; }
+
+.bma-note { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 10px; margin: 4px 0 12px; }
+.bma-note label { display: grid; gap: 3px; font-size: 12px; font-weight: 600; color: #4a5d6c; }
+
+.bar-menu-admin .bma-note input,
+.bar-menu-admin .bma-scroll input,
+.bar-menu-admin .bma-scroll select { width: 100%; height: 30px; min-height: 0; margin: 0; padding: 3px 8px; font: inherit; font-size: 13px; font-weight: 400; color: #10253d; background-color: #fff; border: 1px solid #cfd8df; border-radius: 5px; box-shadow: none; }
+.bar-menu-admin .bma-scroll input[aria-invalid="true"] { border-color: #c8102e; }
+.bar-menu-admin .bma-scroll .bma-price { width: 70px; text-align: right; font-variant-numeric: tabular-nums; }
+.bar-menu-admin .bma-scroll .bma-allergens { width: 150px; }
+.bar-menu-admin .bma-scroll select { width: 110px; }
+
+.bar-menu-admin .bma-scroll input[type="checkbox"] { width: 16px; height: 16px; padding: 0; }
+
+.bma-scroll { overflow-x: auto; }
+.bma-scroll table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13px; }
+.bma-scroll thead th { padding: 6px; text-align: left; font-size: 12px; font-weight: 600; color: #4a5d6c; white-space: nowrap; }
+.bma-scroll td { padding: 3px 6px; }
+.bma-scroll .bma-category th { padding: 12px 6px 4px; text-align: left; font-size: 13px; font-weight: 700; color: #10253d; border-bottom: 1px solid #e3e5ea; }
+.bma-category button { margin-left: 10px; padding: 2px 6px; font: inherit; font-size: 12px; font-weight: 600; color: #4a5d6c; background: none; border: 0; cursor: pointer; }
+.bma-category button:hover { color: #10253d; text-decoration: underline; }
+.bma-remove { width: 28px; height: 28px; font-size: 18px; line-height: 1; color: #4a5d6c; background: none; border: 0; cursor: pointer; }
+.bma-remove:hover { color: #c8102e; }
+.bar-menu-admin .bma-scroll tr.is-soldOut .bma-status { color: #c8102e; border-color: #c8102e; font-weight: 700; }
+.bar-menu-admin tr.is-hidden td:not(:nth-child(7)) { opacity: .5; }

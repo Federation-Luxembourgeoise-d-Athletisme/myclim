@@ -129,6 +129,8 @@ const WebsiteEditionPageScreen = lazyNamed(() => import("./app/website-admin-pag
 const WebsiteEmagazinePageScreen = lazyNamed(() => import("./app/website-emagazine-page"), "WebsiteEmagazinePage");
 const WebsiteLinksPageScreen = lazyNamed(() => import("./app/website-links-page"), "WebsiteLinksPage");
 const WebsiteQuizPageScreen = lazyNamed(() => import("./app/website-quiz-page"), "WebsiteQuizPage");
+const SiteBarMenu = lazyNamed(() => import("./site/site-bar-menu"), "SiteBarMenu");
+const BarMenuAdminPageScreen = lazyNamed(() => import("./app/bar-menu-admin-page"), "BarMenuAdminPage");
 const SiteLinks = lazyNamed(() => import("./site/site-links"), "SiteLinks");
 const InvitationAdminPageScreen = lazyNamed(() => import("./app/invitation-admin-page"), "InvitationAdminPage");
 const InvitePage = lazyNamed(() => import("./app/invite-page"), "InvitePage");
@@ -551,6 +553,10 @@ function EditionPage() {
   );
 }
 
+function BarMenuAdminPage() {
+  return <BarMenuAdminPageScreen Panel={Panel} />;
+}
+
 function WebsiteLinksPage() {
   return <WebsiteLinksPageScreen Panel={Panel} />;
 }
@@ -701,6 +707,7 @@ export default function App() {
           <Route path="/feedback" element={<LiveFeedbackPage />} />
           <Route path="/feedback/tv" element={<LiveFeedbackTvPage />} />
           <Route path="/links" element={<SiteLinks />} />
+          <Route path="/menu" element={<SiteBarMenu />} />
           <Route path="/e-magazine/frame" element={<SiteEmagazineFrame />} />
           <Route path="/login" element={<LoginPage />} />
 
@@ -871,6 +878,7 @@ export default function App() {
               <Route element={<RequireRouteAccess allowedRoles={["admin", "gestionnaire", "gestionnaire_site"]} />}>
                 <Route path="actualites" element={<WebsiteNewsPage />} />
                 <Route path="e-magazine" element={<WebsiteEmagazinePage />} />
+                <Route path="menu-buvette" element={<BarMenuAdminPage />} />
                 <Route path="page-liens" element={<WebsiteLinksPage />} />
                 <Route path="quiz" element={<WebsiteQuizPage />} />
               </Route>

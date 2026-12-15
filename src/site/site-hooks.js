@@ -8,6 +8,7 @@ import {
   onSnapshot,
   orderBy,
   query,
+  runTransaction,
   serverTimestamp,
   setDoc,
   updateDoc,
@@ -15,6 +16,7 @@ import {
   where,
 } from "firebase/firestore";
 import { db } from "../services/firebase";
+import { BAR_MENU_DOC_ID, mergeLiveStatuses, normalizeBarMenu } from "./bar-menu-config";
 import { LINKS_PAGE_DOC_ID, normalizeLinksPage } from "./links-page-config";
 import { getSponsorMediaSettings } from "./sponsor-media-utils";
 import {
@@ -317,6 +319,49 @@ export function useBusinessRaceLineup() {
 
 export async function setSiteContent(key, content) {
   await setDoc(doc(db, SITE_CONTENT_COL, key), { content, updatedAt: serverTimestamp() }, { merge: true });
+}
+
+// ─── Menu de la buvette (/menu) ──────────────────────────────────────────────
+
+export function useBarMenu() {
+  const [menu, setMenu] = useState(() => normalizeBarMenu());
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, SITE_CONTENT_COL, BAR_MENU_DOC_ID),
+      (snap) => {
+        setMenu(normalizeBarMenu(snap.exists() ? snap.data() : {}));
+        setError(null);
+        setLoading(false);
+      },
+      (snapshotError) => {
+        setError(snapshotError);
+        setLoading(false);
+      },
+    );
+    return unsub;
+  }, []);
+  return { menu, loading, error };
+}
+
+// Les deux écritures relisent la version en ligne : plusieurs personnes
+// peuvent toucher au menu en même temps le jour J.
+function updateBarMenu(updater) {
+  const ref = doc(db, SITE_CONTENT_COL, BAR_MENU_DOC_ID);
+  return runTransaction(db, async (transaction) => {
+    const snap = await transaction.get(ref);
+    const live = normalizeBarMenu(snap.exists() ? snap.data() : {});
+    transaction.set(ref, { ...updater(live), updatedAt: serverTimestamp() });
+  });
+}
+
+export function saveBarMenu(draft) {
+  return updateBarMenu((live) => mergeLiveStatuses(draft, live));
+}
+
+export function setBarMenuItemStatus(id, status) {
+  return updateBarMenu((live) => ({ ...live, items: live.items.map((entry) => (entry.id === id ? { ...entry, status } : entry)) }));
 }
 
 // ─── Page liens grand public (/links) ────────────────────────────────────────

@@ -1,0 +1,30 @@
+/* Menu de la buvette (/menu). Complète site-links.css (préfixe lk-). */
+.bm-header { padding-bottom: 22px; }
+.bm-back { color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; padding: 6px 0; }
+.bm-note { margin: 0 0 14px; padding: 14px 18px; font-size: 14.5px; white-space: pre-line; }
+
+.bm-jump { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; }
+.bm-jump a { padding: 10px; text-align: center; font-size: 14.5px; font-weight: 700; text-decoration: none; color: var(--lk-ink); background: var(--lk-card); border: 1px solid var(--lk-line); border-radius: 999px; }
+
+.bm-group { scroll-margin-top: 8px; }
+.bm-group h2 { margin: 24px 4px 10px; font-size: 20px; font-weight: 900; color: var(--lk-ink); }
+.bm-category { padding: 14px 18px 6px; margin-bottom: 12px; }
+.bm-category h3 { margin: 0 0 4px; font-size: 13px; font-weight: 800; color: var(--lk-red); }
+.bm-category ul { list-style: none; margin: 0; padding: 0; }
+.bm-category li { display: flex; justify-content: space-between; gap: 14px; padding: 10px 0; border-top: 1px solid var(--lk-line); }
+.bm-category li:first-child { border-top: 0; }
+
+.bm-item { min-width: 0; }
+.bm-item b { font-size: 15.5px; }
+.bm-item em { display: inline-block; margin-left: 8px; font-size: 12px; font-style: normal; font-weight: 700; color: #157f3b; }
+.bm-item .bm-local { font-weight: 600; color: #5a6f7e; }
+.bm-legend { margin: 16px 4px 0; font-size: 13px; color: var(--lk-muted); }
+.bm-item small { display: block; font-size: 12.5px; line-height: 1.4; color: var(--lk-muted); }
+.bm-price { flex: none; text-align: right; font-size: 15.5px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.bm-price strong { display: block; font-size: 12.5px; color: var(--lk-red); }
+.is-sold-out .bm-item b,
+.is-sold-out .bm-price > span { color: var(--lk-muted); text-decoration: line-through; }
+
+.bm-allergens { margin: 22px 4px 16px; font-size: 13px; color: var(--lk-muted); }
+.bm-allergens h2 { margin: 0 0 6px; font-size: 14px; color: var(--lk-ink); }
+.bm-allergens p { margin: 0 0 8px; }
