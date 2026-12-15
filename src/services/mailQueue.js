@@ -1096,8 +1096,9 @@ export function buildVipInvitationMail({
   const invitationLanguage = String(language || "fr").trim().toLowerCase() === "en" ? "en" : "fr";
   const vipUrl = String(invitationUrl || `${getAppBaseUrl()}/vip`).trim();
   const greetingWithComma = buildVipGreeting({ civility, firstName, lastName, greetingLabel, language: invitationLanguage });
-  const meetingPlaceFr = "à la Coque, à Luxembourg";
-  const meetingPlaceEn = "at the Coque in Luxembourg";
+  // Date et lieu (date ajoutée par Margot le 15/12/2026).
+  const meetingPlaceFr = "le dimanche 17 janvier 2027, à la Coque, à Luxembourg";
+  const meetingPlaceEn = "on Sunday 17 January 2027 at the Coque in Luxembourg";
 
   return {
     type: "vip-invitation",
