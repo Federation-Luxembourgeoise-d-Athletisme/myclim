@@ -51,8 +51,12 @@ const ASK_ALLERGENS = "?";
 const BAR_MENU_STATUSES = ["available", "soldOut", "hidden"];
 const BAR_MENU_DIETS = ["", "vegetarian", "vegan"];
 
+// Produits luxembourgeois : les chips portent le drapeau « 100% luxembourgeois »
+// sur la carte de la Coque ; eaux, jus de pomme et crémant d'après leur origine.
+const LOCAL_ITEM_IDS = ["chips-salt", "chips-paprika", "viva", "rosport", "apple-juice", "cremant"];
+
 function item(id, category, en, fr, price, allergens = "", diet = "") {
-  return { id, category, name: L(en, fr), price, allergens, diet, status: "available" };
+  return { id, category, name: L(en, fr), price, allergens, diet, local: LOCAL_ITEM_IDS.includes(id), status: "available" };
 }
 
 const DEFAULT_BAR_MENU = {
@@ -132,6 +136,7 @@ function normalizeBarMenu(stored) {
         price: parsePrice(entry.price),
         allergens: text(entry.allergens),
         diet: BAR_MENU_DIETS.includes(entry.diet) ? entry.diet : "",
+        local: entry.local === true,
         status: BAR_MENU_STATUSES.includes(entry.status) ? entry.status : "available",
       })),
   };

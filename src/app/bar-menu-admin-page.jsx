@@ -61,7 +61,7 @@ function BarMenuAdminPage({ Panel }) {
     const id = `item-${Date.now().toString(36)}`;
     change((current) => ({
       ...current,
-      items: [...current.items, { id, category, name: { fr: "", en: "" }, price: "", allergens: "", diet: "", status: "available" }],
+      items: [...current.items, { id, category, name: { fr: "", en: "" }, price: "", allergens: "", diet: "", local: false, status: "available" }],
     }));
   }
 
@@ -163,6 +163,7 @@ function BarMenuAdminPage({ Panel }) {
                   {tr("Allergènes (n° ou ?)", "Allergens (no. or ?)")}
                 </th>
                 <th>{tr("Régime", "Diet")}</th>
+                <th title={tr("Produit luxembourgeois", "Made in Luxembourg")}>Local</th>
                 <th>{tr("Disponibilité", "Availability")}</th>
                 <th />
               </tr>
@@ -170,7 +171,7 @@ function BarMenuAdminPage({ Panel }) {
             {BAR_MENU_CATEGORIES.map((category) => (
               <tbody key={category.key}>
                 <tr className="bma-category">
-                  <th colSpan={7} scope="rowgroup">
+                  <th colSpan={8} scope="rowgroup">
                     {tr(category.label.fr, category.label.en)}
                     <button type="button" onClick={() => addItem(category.key)}>+ {tr("Ajouter", "Add")}</button>
                   </th>
@@ -200,6 +201,9 @@ function BarMenuAdminPage({ Panel }) {
                           <option value="vegetarian">{tr("Végétarien", "Vegetarian")}</option>
                           <option value="vegan">Vegan</option>
                         </select>
+                      </td>
+                      <td>
+                        <input type="checkbox" aria-label={`${label}, local`} checked={entry.local} onChange={(event) => updateItem(entry.id, { local: event.target.checked })} />
                       </td>
                       <td>
                         <select className="bma-status" aria-label={`${label}, ${tr("disponibilité", "availability")}`} value={status} onChange={(event) => handleStatus(entry.id, event.target.value)}>

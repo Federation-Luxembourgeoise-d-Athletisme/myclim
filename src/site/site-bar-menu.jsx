@@ -14,6 +14,8 @@ const COPY = {
     soldOut: "Épuisé",
     allergens: "Allergènes :",
     ask: "demande au stand",
+    local: "Local",
+    localNote: "Local : produit luxembourgeois.",
     vegetarian: "Végétarien",
     vegan: "Vegan",
     allergensTitle: "Allergènes",
@@ -29,6 +31,8 @@ const COPY = {
     soldOut: "Sold out",
     allergens: "Allergens:",
     ask: "please ask at the bar",
+    local: "Local",
+    localNote: "Local: made in Luxembourg.",
     vegetarian: "Vegetarian",
     vegan: "Vegan",
     allergensTitle: "Allergens",
@@ -52,6 +56,7 @@ export function SiteBarMenu() {
   const pick = (value) => value?.[language] || value?.fr || value?.en || "";
   const groups = loading ? [] : buildPublicMenu(menu);
   const note = pick(menu.note);
+  const hasLocal = groups.some((group) => group.categories.some((category) => category.items.some((entry) => entry.local)));
 
   return (
     <div className="lk-page">
@@ -102,6 +107,7 @@ export function SiteBarMenu() {
                         <li key={entry.id} className={soldOut ? "is-sold-out" : ""}>
                           <span className="bm-item">
                             <b>{pick(entry.name)}</b>
+                            {entry.local ? <em className="bm-local">{copy.local}</em> : null}
                             {entry.diet ? <em>{copy[entry.diet]}</em> : null}
                             {allergens ? <small>{allergens}</small> : null}
                           </span>
@@ -118,6 +124,7 @@ export function SiteBarMenu() {
             </section>
           ))}
 
+          {hasLocal ? <p className="bm-legend">{copy.localNote}</p> : null}
           {groups.length ? (
             <section className="bm-allergens">
               <h2>{copy.allergensTitle}</h2>

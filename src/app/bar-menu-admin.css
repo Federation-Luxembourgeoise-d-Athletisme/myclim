@@ -18,6 +18,8 @@
 .bar-menu-admin .bma-scroll .bma-allergens { width: 150px; }
 .bar-menu-admin .bma-scroll select { width: 110px; }
 
+.bar-menu-admin .bma-scroll input[type="checkbox"] { width: 16px; height: 16px; padding: 0; }
+
 .bma-scroll { overflow-x: auto; }
 .bma-scroll table { width: 100%; min-width: 860px; border-collapse: collapse; font-size: 13px; }
 .bma-scroll thead th { padding: 6px; text-align: left; font-size: 12px; font-weight: 600; color: #4a5d6c; white-space: nowrap; }
@@ -28,4 +30,4 @@
 .bma-remove { width: 28px; height: 28px; font-size: 18px; line-height: 1; color: #4a5d6c; background: none; border: 0; cursor: pointer; }
 .bma-remove:hover { color: #c8102e; }
 .bar-menu-admin .bma-scroll tr.is-soldOut .bma-status { color: #c8102e; border-color: #c8102e; font-weight: 700; }
-.bar-menu-admin tr.is-hidden td:not(:nth-child(6)) { opacity: .5; }
+.bar-menu-admin tr.is-hidden td:not(:nth-child(7)) { opacity: .5; }
