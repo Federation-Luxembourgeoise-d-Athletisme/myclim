@@ -52,8 +52,8 @@ const BAR_MENU_STATUSES = ["available", "soldOut", "hidden"];
 const BAR_MENU_DIETS = ["", "vegetarian", "vegan"];
 
 // Produits luxembourgeois : les chips portent le drapeau « 100% luxembourgeois »
-// sur la carte de la Coque ; eaux, jus de pomme et crémant d'après leur origine.
-const LOCAL_ITEM_IDS = ["chips-salt", "chips-paprika", "viva", "rosport", "apple-juice", "cremant"];
+// sur la carte de la Coque ; eaux, jus de pomme et crémant d'après leur origine ; bières : Diekirch (Margot, 15/12/2026).
+const LOCAL_ITEM_IDS = ["chips-salt", "chips-paprika", "viva", "rosport", "apple-juice", "beer", "beer-free", "cremant"];
 
 function item(id, category, en, fr, price, allergens = "", diet = "") {
   return { id, category, name: L(en, fr), price, allergens, diet, local: LOCAL_ITEM_IDS.includes(id), status: "available" };
@@ -91,8 +91,8 @@ const DEFAULT_BAR_MENU = {
     item("multivitamin-juice", "juice", "Multivitamin juice", "Jus multivitamines", 3.5),
     item("apple-juice", "juice", "Luxembourgish apple juice", "Jus de pomme luxembourgeois", 3.5),
     item("coffee", "coffee", "Lavazza coffee", "Café Lavazza", 2),
-    item("beer", "alcohol", "Beer", "Bière", 4, ASK_ALLERGENS),
-    item("beer-free", "alcohol", "Alcohol-free beer", "Bière sans alcool", 4, ASK_ALLERGENS),
+    item("beer", "alcohol", "Diekirch beer", "Bière Diekirch", 4, ASK_ALLERGENS),
+    item("beer-free", "alcohol", "Diekirch alcohol-free beer", "Bière Diekirch sans alcool", 4, ASK_ALLERGENS),
     item("cremant", "alcohol", "Crémant Spirit of Schengen", "Crémant Spirit of Schengen", 4.5, "12"),
     item("deposit-cup", "deposit", "Cup", "Gobelet", 1),
     item("deposit-flute", "deposit", "Champagne flute", "Flûte", 2),

@@ -16,7 +16,7 @@ test("the default menu matches the 2027 posters", () => {
 
 test("local products keep their label only when set", () => {
   const local = normalizeBarMenu().items.filter((entry) => entry.local).map((entry) => entry.id);
-  assert.deepEqual(local, ["chips-salt", "chips-paprika", "viva", "rosport", "apple-juice", "cremant"]);
+  assert.deepEqual(local, ["chips-salt", "chips-paprika", "viva", "rosport", "apple-juice", "beer", "beer-free", "cremant"]);
   assert.equal(normalizeBarMenu({ items: [{ id: "a", name: { fr: "A" }, price: 1 }] }).items[0].local, false);
 });
 
