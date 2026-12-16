@@ -52,6 +52,7 @@ import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
 import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
 import { VipToursTab } from "./vip-tours-tab";
+import { VipChildrenEditor } from "./vip-children-editor";
 import { buildVipGreeting } from "../services/vip-greeting";
 import "./vip-tours-tab.css";
 import { getBusinessRacePack, getBusinessRaceTeamCount, isBusinessRacePortal } from "./business-race-helpers";
@@ -999,10 +1000,26 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         ...patch,
         updatedAt: serverTimestamp(),
       });
+      return true;
     } catch (updateError) {
       console.error("VIP registration update failed", updateError);
       setError(t("vipErrorUpdateRegistrant"));
+      return false;
     }
+  }
+
+  async function handleRegistrationChildrenUpdate(registration, children) {
+    const added = children.length > getVipEntryChildren(registration).length;
+    const saved = await handleRegistrationFieldUpdate(registration, { children });
+    if (saved && added && registration.badgePrintStatus === "imprime") {
+      setStatusMessage(
+        tr(
+          "Enfant ajouté. Le badge de cet invité est déjà imprimé : remettez-le « en file » pour imprimer celui de l'enfant.",
+          "Child added. This guest's badge is already printed: put it back in the queue to print the child's badge.",
+        ),
+      );
+    }
+    return saved;
   }
 
   // Exports exactly the rows currently shown (respects search + filters), not
@@ -2143,9 +2160,7 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                             {companionName || registration.hasCompanion ? (
                               <span className="vip-reg-extra">👥 {companionName || tr("accompagnant (nom à venir)", "companion (name to come)")}</span>
                             ) : null}
-                            {getVipEntryChildren(registration).map((child, childIndex) => (
-                              <span className="vip-reg-extra" key={childIndex}>🧒 {formatVipChildLabel(child, language)}</span>
-                            ))}
+                            <VipChildrenEditor registration={registration} language={language} onSave={handleRegistrationChildrenUpdate} />
                           </td>
                           <td className="vip-reg-col-people">{countVipEntryPlaces(registration)}</td>
                           <td className="vip-reg-col-source">

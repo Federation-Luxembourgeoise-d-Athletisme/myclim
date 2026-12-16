@@ -67,8 +67,8 @@ function buildVipBadgeItems(registrations = []) {
         isGuest: true,
       });
     }
-    // Enfants inscrits (formulaire /vip) : un badge nominatif chacun.
-    (Array.isArray(registration.children) ? registration.children : []).slice(0, 2).forEach((child) => {
+    // Enfants inscrits (formulaire /vip ou ajoutés par l'équipe) : un badge nominatif chacun.
+    (Array.isArray(registration.children) ? registration.children : []).forEach((child) => {
       const firstName = String(child?.firstName || "").trim();
       const lastName = String(child?.lastName || "").trim();
       if (!firstName && !lastName) return;

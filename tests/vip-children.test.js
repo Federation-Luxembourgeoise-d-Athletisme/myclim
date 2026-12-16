@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { buildVipRegistrationPayload, countVipEntryPlaces, formatVipChildLabel, getVipEntryChildren } from "../src/app/vip-helpers.js";
 import { buildDoorEntries, localizeDoorEntry } from "../src/app/cash-desk-helpers.js";
+import { buildVipBadgeItems } from "../src/app/vip-badge-print.js";
 
 test("VIP registration keeps 1 named child (+1 enfant), birth year digits only", () => {
   const payload = buildVipRegistrationPayload({
@@ -37,4 +38,13 @@ test("cash desk lists VIP children as companions, one entry each", () => {
   assert.deepEqual(paul.companions, ["Léa Schmit (enfant, 2016)"]);
   assert.equal(paul.places, 2);
   assert.deepEqual(localizeDoorEntry(paul, "en").companions, ["Léa Schmit (child, 2016)"]);
+});
+
+test("children added by the team beyond the form limit all get an entry and a badge", () => {
+  const children = ["Léa", "Tom", "Max"].map((firstName) => ({ firstName, lastName: "Schmit", birthYear: "" }));
+  const record = { id: "r1", editionId: "2027", firstName: "Paul", lastName: "Schmit", children };
+  const [paul] = buildDoorEntries({ editionId: "2027", vipPublicRegistrations: [record] });
+  assert.equal(paul.places, 4);
+  assert.equal(paul.companions.length, 3);
+  assert.equal(buildVipBadgeItems([record]).length, 4);
 });
