@@ -24,7 +24,8 @@ const COPY = {
   fr: {
     title: "Conférence Athlete@Work",
     subtitle: "Le sport de haut niveau rencontre le monde de l'entreprise.",
-    eyebrow: "Invitation",
+    eyebrow: "Conférence ouverte à tous, sur inscription",
+    // Utilisé seulement si le texte d'introduction est vide.
     lead: "La Fédération Luxembourgeoise d'Athlétisme vous invite à la conférence qui ouvre le week-end du CMCM Luxembourg Indoor Meeting : ce que les athlètes apprennent en compétition, et ce qui peut servir à chacun au travail.",
     photoAlt: "Table ronde de la conférence Athlete@Work 2026 à la Coque",
     photoCaption: "Édition 2026 à la Coque",
@@ -37,7 +38,7 @@ const COPY = {
     formNote: "Une inscription par personne. * obligatoire",
     firstName: "Prénom",
     lastName: "Nom",
-    company: "Entreprise ou organisation",
+    company: "Entreprise ou organisation (facultatif)",
     email: "E-mail",
     lunchTitle: "Lunch offert par la FLA après la conférence",
     lunchYes: "Je participe au lunch",
@@ -60,7 +61,7 @@ const COPY = {
   en: {
     title: "Athlete@Work conference",
     subtitle: "Where elite sport meets the business world.",
-    eyebrow: "Invitation",
+    eyebrow: "Open to everyone, registration required",
     lead: "The Luxembourg Athletics Federation invites you to the conference that opens the CMCM Luxembourg Indoor Meeting weekend: what athletes learn in competition, and what we can all use at work.",
     photoAlt: "Panel discussion at the 2026 Athlete@Work conference at the Coque",
     photoCaption: "2026 edition at the Coque",
@@ -73,7 +74,7 @@ const COPY = {
     formNote: "One registration per person. * required",
     firstName: "First name",
     lastName: "Last name",
-    company: "Company or organisation",
+    company: "Company or organisation (optional)",
     email: "E-mail",
     lunchTitle: "Lunch offered by the FLA after the conference",
     lunchYes: "I will join the lunch",
@@ -164,7 +165,7 @@ function ConferenceIntro({ page, lang, copy }) {
       <div className="aawp-intro__body">
         <p className="vipp-eyebrow">{copy.eyebrow}</p>
         <h2 className="vipp-title">{theme || copy.title}</h2>
-        <p className="vipp-lead">{copy.lead}</p>
+        <p className="vipp-lead">{pickConferenceText(page, "intro", lang) || copy.lead}</p>
         <dl className="aawp-facts">
           <div><dt>{copy.date}</dt><dd>{formatConferenceDate(page.date, lang)}</dd></div>
           <div><dt>{copy.time}</dt><dd>{formatConferenceTime(page.start, lang)} – {formatConferenceTime(page.end, lang)}</dd></div>
@@ -207,9 +208,9 @@ function RegistrationForm({ page, lang, copy, loadMailQueueModule }) {
   async function submit(event) {
     event.preventDefault();
     const guest = normalizeGuest({ ...form, lunch: page.lunchOffered === true && form.lunch === "yes" });
-    if (!guest.firstName || !guest.lastName || !guest.company || !guest.email) {
+    if (!guest.firstName || !guest.lastName || !guest.email) {
       // Champs remplis d'espaces seulement : on vide pour que le navigateur les signale.
-      setForm((current) => ({ ...current, firstName: guest.firstName, lastName: guest.lastName, company: guest.company }));
+      setForm((current) => ({ ...current, firstName: guest.firstName, lastName: guest.lastName }));
       return;
     }
     setError(false);
@@ -254,7 +255,7 @@ function RegistrationForm({ page, lang, copy, loadMailQueueModule }) {
       <div className="vipp-grid">
         <AuthFormField label={copy.firstName} required><input name="firstName" required maxLength={80} autoComplete="given-name" value={form.firstName} onChange={set} /></AuthFormField>
         <AuthFormField label={copy.lastName} required><input name="lastName" required maxLength={80} autoComplete="family-name" value={form.lastName} onChange={set} /></AuthFormField>
-        <AuthFormField label={copy.company} required><input name="company" required maxLength={120} autoComplete="organization" value={form.company} onChange={set} /></AuthFormField>
+        <AuthFormField label={copy.company}><input name="company" maxLength={120} autoComplete="organization" value={form.company} onChange={set} /></AuthFormField>
         <AuthFormField label={copy.email} required><input name="email" type="email" required maxLength={160} autoComplete="email" value={form.email} onChange={set} /></AuthFormField>
       </div>
       {page.lunchOffered ? (

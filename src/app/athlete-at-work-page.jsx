@@ -22,7 +22,7 @@ import {
   normalizeSpeaker,
   parseRegistrationRows,
   pendingInitialSpeakers,
-  INITIAL_THEME_BY_EDITION,
+  INITIAL_INFO_BY_EDITION,
   planGuestImport,
 } from "./athlete-at-work";
 import { InvitationsTab } from "./athlete-at-work-invitations";
@@ -86,7 +86,7 @@ function ConferenceWorkspace({ editionId, loadMailQueueModule }) {
   );
 
   const meetingDate = editions.find((item) => String(item.year || item.id) === String(editionId))?.date;
-  const info = useMemo(() => normalizeConferenceInfo(stored, { date: fridayBefore(meetingDate), theme: INITIAL_THEME_BY_EDITION[editionId] }), [stored, meetingDate, editionId]);
+  const info = useMemo(() => normalizeConferenceInfo(stored, { ...INITIAL_INFO_BY_EDITION[editionId], date: fridayBefore(meetingDate) }), [stored, meetingDate, editionId]);
   const initialSpeakers = pendingInitialSpeakers(stored, editionId);
   const speakers = listSpeakers({ ...initialSpeakers, ...stored?.speakers });
 
@@ -448,6 +448,12 @@ function InfoTab({ editionId, info, draft, setDraft, run, isNew }) {
         <Field label={tr("Salle", "Room")}>{input("room")}</Field>
         <Field label={tr("Places", "Seats")} size="is-time">{input("capacity", { type: "number", min: 1 })}</Field>
         <label className="aaw-check"><input type="checkbox" checked={shown.lunchOffered} onChange={(event) => change({ lunchOffered: event.target.checked })} /> {tr("Lunch offert (demandé à l'inscription)", "Lunch offered (asked at registration)")}</label>
+        <Field label={tr("Texte d'introduction (page et e-mail d'invitation)", "Introduction text (page and invitation e-mail)")} size="is-full">
+          <textarea rows={3} value={shown.intro} onChange={(event) => change({ intro: event.target.value })} />
+        </Field>
+        <Field label={tr("Texte d'introduction en anglais", "Introduction text in English")} size="is-full">
+          <textarea rows={3} value={shown.introEn} onChange={(event) => change({ introEn: event.target.value })} />
+        </Field>
         <Field label={tr("Notes internes (catering, technique…)", "Internal notes (catering, technical…)")} size="is-full">
           <textarea rows={3} value={shown.notes} onChange={(event) => change({ notes: event.target.value })} />
         </Field>

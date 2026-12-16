@@ -27,9 +27,15 @@ const SPEAKER_ROLES = [
   { id: "moderator", fr: "Animation", en: "Moderator" },
 ];
 
-// Thème décidé par Margot (16/12/2026), proposé tant que les infos de
-// l'édition n'ont jamais été enregistrées.
-const INITIAL_THEME_BY_EDITION = { 2027: "Athlete as a Brand" };
+// Thème et texte d'introduction validés par Margot (16/12/2026), proposés tant
+// que les infos de l'édition n'ont jamais été enregistrées.
+const INITIAL_INFO_BY_EDITION = {
+  2027: {
+    theme: "Athlete as a Brand",
+    intro: "Pourquoi reconnaît-on un athlète avant même le départ ? Et pourquoi fait-on confiance à une entreprise plutôt qu'à une autre ? Athlètes et entreprises construisent leur image avec les mêmes questions. Le 15 janvier, la conférence Athlete@Work les réunit sur scène pour comparer leurs chemins.",
+    introEn: "Why do we recognise an athlete before the race has even started? And why do we trust one company more than another? Athletes and companies build their image by asking the same questions. On 15 January, the Athlete@Work conference brings them together on stage to compare their paths.",
+  },
+};
 
 // Intervenants connus avant la mise en ligne de la page (Margot, 16/12/2026) :
 // seul Charel Grethen est confirmé, donc seul visible du public.
@@ -100,6 +106,8 @@ function normalizeConferenceInfo(data, defaults = {}) {
   return {
     theme: text(source.theme ?? defaults.theme),
     themeEn: text(source.themeEn),
+    intro: text(source.intro ?? defaults.intro),
+    introEn: text(source.introEn ?? defaults.introEn),
     date: text(source.date) || text(defaults.date),
     start: text(source.start) || "11:00",
     end: text(source.end) || "12:30",
@@ -194,6 +202,8 @@ function buildPublicConferencePage({ editionId, info, speakers, open }) {
     open: open === true,
     theme: info.theme,
     themeEn: info.themeEn,
+    intro: info.intro,
+    introEn: info.introEn,
     date: info.date,
     start: info.start,
     end: info.end,
@@ -310,7 +320,7 @@ function planGuestImport(imported, existing) {
 }
 
 export {
-  INITIAL_THEME_BY_EDITION,
+  INITIAL_INFO_BY_EDITION,
   SPEAKER_ROLES,
   SPEAKER_STATUSES,
   WORK_CONFERENCE_COLLECTION,

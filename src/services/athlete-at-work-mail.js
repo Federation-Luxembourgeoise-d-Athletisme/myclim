@@ -58,9 +58,9 @@ export function buildConferenceInvitationMail({ page, invitation, url }) {
   const intro = en
     ? "The Luxembourg Athletics Federation is delighted to invite you to the Athlete@Work conference, which opens the CMCM Luxembourg Indoor Meeting weekend."
     : "La Fédération Luxembourgeoise d'Athlétisme a le plaisir de vous inviter à la conférence Athlete@Work, qui ouvre le week-end du CMCM Luxembourg Indoor Meeting.";
-  const about = en
+  const about = pickConferenceText(page, "intro", en ? "en" : "fr") || (en
     ? "Athlete@Work brings elite sport and the business world together: what athletes learn in competition, and what we can all use at work."
-    : "Athlete@Work rapproche le sport de haut niveau et le monde de l'entreprise : ce que les athlètes apprennent en compétition, et ce qui peut servir à chacun au travail.";
+    : "Athlete@Work rapproche le sport de haut niveau et le monde de l'entreprise : ce que les athlètes apprennent en compétition, et ce qui peut servir à chacun au travail.");
   const lunch = page.lunchOffered
     ? en
       ? "The conference is followed by a lunch offered by the Federation. Please tell us in the form if you will join."
@@ -83,7 +83,7 @@ export function buildConferenceInvitationMail({ page, invitation, url }) {
       content: `
         <p ${P}>${escapeMailHtml(greeting)}</p>
         <p ${P}>${intro}</p>
-        <p ${P}>${about}</p>
+        <p ${P}>${escapeMailHtml(about)}</p>
         ${factsHtml(lines)}
         ${lunch ? `<p ${P}>${lunch}</p>` : ""}
         <p style="margin:0 0 28px 0;">

@@ -744,7 +744,7 @@ service cloud.firestore {
       allow create: if request.resource.data.keys().hasOnly(["firstName", "lastName", "company", "email", "lunch", "cancelled", "present", "notes", "editionId", "source", "lang", "createdAt"]) &&
         shortText(request.resource.data.firstName, 1, 80) &&
         shortText(request.resource.data.lastName, 1, 80) &&
-        shortText(request.resource.data.company, 1, 120) &&
+        shortText(request.resource.data.company, 0, 120) &&
         shortText(request.resource.data.email, 5, 160) &&
         request.resource.data.email.matches('[^@ ]+@[^@ ]+') &&
         shortText(request.resource.data.notes, 0, 300) &&

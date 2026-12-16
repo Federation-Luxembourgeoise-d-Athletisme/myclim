@@ -66,6 +66,9 @@ test('speakers confirmed beforehand show until the list is edited, then only the
 test('theme is proposed until the info is saved, and can be emptied afterwards', () => {
   assert.equal(normalizeConferenceInfo({}, { theme: 'T' }).theme, 'T');
   assert.equal(normalizeConferenceInfo({ theme: '' }, { theme: 'T' }).theme, '');
+  const info = normalizeConferenceInfo({}, { intro: 'Bonjour', introEn: 'Hello' });
+  const page = buildPublicConferencePage({ editionId: '2027', info, speakers: [], open: true });
+  assert.deepEqual([page.intro, page.introEn], ['Bonjour', 'Hello']);
 });
 
 test('public page shows confirmed speakers only, without private fields', () => {
