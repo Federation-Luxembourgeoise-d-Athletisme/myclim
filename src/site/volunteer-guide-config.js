@@ -83,10 +83,9 @@ export const DEFAULT_VOLUNTEER_GUIDE = {
     ],
     before: [
       item("place", "📍", "Dimanche 17 janvier, entre 9h45 et 10h00", "Sunday 17 January, between 9:45 and 10:00", "Coque, 2 rue Léon Hengen, L-1745 Kirchberg.\nLes transports publics sont gratuits : arrêt de tram Coque.\nOn compte sur vous jusqu'à 19h00.", "Coque, 2 rue Léon Hengen, L-1745 Kirchberg.\nPublic transport is free: tram stop Coque.\nWe count on you until 19:00."),
-      // Textes encore à donner par Margot : lignes masquées tant qu'elles sont vides.
-      item("entrance", "🚪", "Par quelle entrée ?", "Which entrance?"),
-      item("outfit", "👟", "Quelle tenue ?", "What to wear?"),
-      item("allergies", "🥗", "Allergies et régimes", "Allergies and diets"),
+      item("entrance", "🚪", "Par quelle entrée ?", "Which entrance?", "Par l'entrée principale de la Coque.", "Use the main entrance of the Coque."),
+      item("outfit", "👕", "Quelle tenue ?", "What to wear?", "Le t-shirt vous est fourni sur place. Vous pouvez porter un pull noir en dessous.\nJean ou pantalon, pas de survêtement.", "We give you the T-shirt on the day. You can wear a black jumper underneath.\nJeans or trousers, no tracksuit."),
+      item("allergies", "🥗", "Allergie ou régime ?", "Allergy or special diet?", "Signalez-le-nous avant le meeting à events@fla.lu.", "Let us know before the meeting at events@fla.lu.", { link: "mailto:events@fla.lu" }),
       item("bottle", "💧", "Apportez une gourde", "Bring a water bottle", "Une fontaine à eau est réservée aux bénévoles.", "There is a water fountain for volunteers only."),
       item("cancel", "📩", "Vous ne pouvez plus venir ?", "Can't make it anymore?", "Dites-le-nous dès que possible, en bas de « Mes affectations ».", "Let us know as soon as possible, at the bottom of “My assignments”.", { link: "/app/mes-affectations" }),
     ],

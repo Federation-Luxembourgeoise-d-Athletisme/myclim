@@ -21,6 +21,7 @@ const COPY = {
     map: "Plan de la Coque",
     legend: "Légende du plan",
     call: (number) => `Appeler le ${number}`,
+    write: "Écrire un e-mail",
     open: "Ouvrir",
     soon: "Le guide des bénévoles arrive bientôt.",
     draft: "Aperçu du brouillon : la page n'est pas encore publiée.",
@@ -36,6 +37,7 @@ const COPY = {
     map: "Map of the Coque",
     legend: "Map key",
     call: (number) => `Call ${number}`,
+    write: "Send an e-mail",
     open: "Open",
     soon: "The volunteer guide is coming soon.",
     draft: "Draft preview: this page is not published yet.",
@@ -70,7 +72,7 @@ export function VolunteerGuidePage() {
     const isCall = entry.link.startsWith("tel:");
     const link = entry.link ? (
       <a className={`vg-link${isCall ? " vg-link--call" : ""}`} href={entry.link}>
-        {isCall ? copy.call(entry.link.slice(4)) : `${copy.open} →`}
+        {isCall ? copy.call(entry.link.slice(4)) : `${entry.link.startsWith("mailto:") ? copy.write : copy.open} →`}
       </a>
     ) : null;
 

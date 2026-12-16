@@ -8,9 +8,8 @@ test("the default guide is a draft, urgent cases first, unfinished lines hidden"
   assert.equal(guide.status, "draft");
   const sections = buildPublicGuide(guide);
   assert.equal(sections[0].key, "urgent");
-  const before = sections.find((section) => section.key === "before").items.map((entry) => entry.id);
-  assert.ok(before.includes("place"));
-  assert.ok(!before.includes("entrance") && !before.includes("outfit") && !before.includes("allergies"));
+  const before = normalizeVolunteerGuide({ sections: { before: [{ id: "a", title: { fr: "A" } }, { id: "b", title: { fr: "B" }, text: { fr: "Texte" } }] } });
+  assert.deepEqual(buildPublicGuide(before).find((section) => section.key === "before").items.map((entry) => entry.id), ["b"]);
   assert.ok(sections.find((section) => section.key === "day").items.some((entry) => entry.id === "doors"));
 });
 
