@@ -10,7 +10,7 @@ import {
   getAccreditationFinalZoneIds,
   getAccreditationStatusClass,
   getBadgeRoleLabel,
-  getConfirmedAccreditationRoleNames,
+  getInformedAccreditationRoleNames,
   sortAccreditationZones,
   toggleIdInList,
 } from '../src/app/accreditation-helpers.js';
@@ -90,13 +90,13 @@ test('buildAccreditationRoleLabel handles 0, 1 and many roles', () => {
   assert.equal(buildAccreditationRoleLabel(['A', 'B', 'C']), 'A, B et C');
 });
 
-test('getConfirmedAccreditationRoleNames returns confirmed roles only', () => {
+test('getInformedAccreditationRoleNames returns confirmed roles only', () => {
   assert.deepEqual(
-    getConfirmedAccreditationRoleNames({ assignedRoles: ['Accueil'], assignmentStatus: 'Confirmé' }, normalizeComparableValue),
+    getInformedAccreditationRoleNames({ assignedRoles: ['Accueil'], assignmentStatus: 'Confirmé' }, normalizeComparableValue),
     ['Accueil'],
   );
   assert.deepEqual(
-    getConfirmedAccreditationRoleNames({ assignedRoles: ['Accueil'], assignmentStatus: 'En attente' }, normalizeComparableValue),
+    getInformedAccreditationRoleNames({ assignedRoles: ['Accueil'], assignmentStatus: 'En attente' }, normalizeComparableValue),
     [],
   );
 });

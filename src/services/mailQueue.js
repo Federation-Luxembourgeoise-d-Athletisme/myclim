@@ -32,7 +32,7 @@ function englishBox(content) {
 
 // hidePlatformFooter : pas de mention « MyCLIM volunteer platform » en pied de
 // mail pour les invités VIP (Margot, 15/12/2026).
-function buildBrandedEmailShell({ title, preheader, content, hidePlatformFooter = false }) {
+export function buildBrandedEmailShell({ title, preheader, content, hidePlatformFooter = false }) {
   return `
     <!doctype html>
     <html lang="en">
@@ -757,7 +757,7 @@ function translateU14RaceLabel(raceLabel) {
   return String(raceLabel || "").replace(/Filles/g, "Girls").replace(/Garçons/g, "Boys");
 }
 
-function escapeMailHtml(value) {
+export function escapeMailHtml(value) {
   return String(value || "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")

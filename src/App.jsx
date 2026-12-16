@@ -146,6 +146,8 @@ const AthleteRoadbookAdminPageScreen = lazyNamed(() => import("./app/athlete-roa
 const PhysioPageScreen = lazyNamed(() => import("./app/physio-page"), "PhysioPage");
 const CashDeskPage = lazyNamed(() => import("./app/cash-desk-page"), "CashDeskPage");
 const CashDeskAdminPageScreen = lazyNamed(() => import("./app/cash-desk-admin-page"), "CashDeskAdminPage");
+const AthleteAtWorkPage = lazyNamed(() => import("./app/athlete-at-work-page"), "AthleteAtWorkPage");
+const AthleteAtWorkPublicPage = lazyNamed(() => import("./app/athlete-at-work-public-page"), "AthleteAtWorkPublicPage");
 const VisaLettersPage = lazyNamed(() => import("./app/visa-letters-page"), "VisaLettersPage");
 const TicketSalesPage = lazyNamed(() => import("./app/ticket-sales-page"), "TicketSalesPage");
 const BusinessRaceAdminPage = lazyNamed(() => import("./app/business-race-admin-page"), "BusinessRaceAdminPage");
@@ -697,6 +699,8 @@ export default function App() {
           <Route path="/vip/orga/:portalId" element={<VipPartnerPortalPage />} />
           <Route path="/business-race/:portalId" element={<VipPartnerPortalPage />} />
           <Route path="/presse" element={<PressRegistrationPage loadMailQueueModule={loadMailQueueModule} />} />
+          {/* Invitation et inscription à la conférence Athlete@Work du vendredi. */}
+          <Route path="/athlete-at-work" element={<AthleteAtWorkPublicPage loadMailQueueModule={loadMailQueueModule} />} />
           {/* Lien court à partager (QR des badges) ; l'ancienne adresse reste valable. */}
           <Route path="/roadbook" element={<AthleteRoadbookPage />} />
           <Route path="/athletes/roadbook" element={<AthleteRoadbookPage />} />
@@ -775,6 +779,10 @@ export default function App() {
                 </Route>
                 <Route path="business-race" element={<BusinessRaceAdminPage />} />
                 <Route path="influencer-race" element={<CelebrityRacePage />} />
+                {/* Conférence Athlete@Work du vendredi : participants, intervenants, déroulé. */}
+                <Route path="athlete-at-work" element={<TabbedPage eyebrowKey="navSectionPreprogram" titleKey="navAthleteAtWork" title="Conférence Athlete@Work" tabs={[]} />}>
+                  <Route index element={<AthleteAtWorkPage loadMailQueueModule={loadMailQueueModule} />} />
+                </Route>
                 <Route path="calendrier/*" element={<CommunicationModule area="calendar" />} />
                 <Route path="taches" element={<CommunicationModule area="tasks" />} />
               </Route>

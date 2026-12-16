@@ -46,6 +46,15 @@
 .vip-reg-org { display: block; color: #0d4f86; font-size: 0.8rem; font-weight: 600; }
 .vip-reg-mail { display: block; max-width: 260px; overflow: hidden; color: #64748b; font-size: 0.76rem; text-overflow: ellipsis; white-space: nowrap; }
 .vip-reg-extra { display: block; margin-top: 2px; color: #334155; font-size: 0.78rem; }
+.vip-reg-child-remove { margin-left: 4px; padding: 0 4px; border: 0; background: none; color: #94a3b8; font-size: 0.72rem; cursor: pointer; }
+.vip-reg-child-remove:hover { color: #e30d25; }
+.vip-reg-child-add { margin-top: 3px; padding: 0; border: 0; background: none; color: #0d6fb8; font: inherit; font-size: 0.76rem; font-weight: 600; cursor: pointer; }
+.vip-reg-child-add:hover { text-decoration: underline; }
+.vip-reg-child-form { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.vip-admin .vip-reg-child-form input { width: 110px; height: 28px; padding: 0 8px; border: 1px solid #d5dde8; border-radius: 6px; font-size: 0.8rem; }
+.vip-admin .vip-reg-child-form .vip-reg-child-year { width: 64px; }
+.vip-reg-child-btn { height: 28px; padding: 0 10px; border: 1px solid #d5dde8; border-radius: 6px; background: #fff; color: #334155; font: inherit; font-size: 0.78rem; font-weight: 600; cursor: pointer; }
+.vip-reg-child-btn--save { border-color: #0d4f86; background: #0d4f86; color: #fff; }
 .vip-reg-col-people { width: 56px; text-align: center; }
 td.vip-reg-col-people { color: #0f172a; font-size: 0.95rem; font-weight: 700; }
 .vip-reg-col-source { min-width: 130px; }

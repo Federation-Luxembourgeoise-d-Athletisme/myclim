@@ -1,0 +1,22 @@
+/* Page d'invitation /athlete-at-work : complète vip-public.css (préfixe vipp-). */
+.aawp-intro { padding: 0; overflow: hidden; }
+.aawp-intro figure { position: relative; margin: 0; }
+.aawp-intro img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; object-fit: cover; object-position: 50% 60%; }
+.aawp-intro figcaption { position: absolute; right: 0; bottom: 0; padding: 3px 10px; font-size: 0.74rem; color: #fff; background: rgba(16, 35, 63, 0.75); }
+.aawp-intro__body { padding: 20px 22px; }
+.aawp-intro h3 { margin: 18px 0 6px; font-size: 0.95rem; }
+.aawp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 20px; margin: 0; padding: 12px 0; border-block: 1px solid #e3e9f1; }
+.aawp-facts dt { font-size: 0.78rem; color: #5d6b82; }
+.aawp-facts dd { margin: 0; font-weight: 700; }
+.aawp-facts dd::first-letter { text-transform: uppercase; }
+.aawp-speakers, .aawp-programme { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.aawp-speakers span { margin-left: 8px; color: #5d6b82; }
+.aawp-programme li { display: grid; grid-template-columns: 78px 1fr; }
+.aawp-programme b { color: #c8102e; font-variant-numeric: tabular-nums; }
+.aawp .vipp-form { gap: 10px; }
+.aawp-lunch { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 4px 0 0; padding: 0; border: 0; }
+.aawp-lunch legend { margin-bottom: 6px; padding: 0; font-size: 0.8rem; font-weight: 600; color: #334155; }
+.aawp .vipp-success .vipp-btn { margin-top: 12px; }
+@media (max-width: 520px) {
+  .aawp .vipp-grid, .aawp-lunch { grid-template-columns: minmax(0, 1fr); }
+}

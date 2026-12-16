@@ -10,7 +10,7 @@ import {
   formatZoneLabel,
   getAccreditationFinalZoneIds,
   getBadgeRoleLabel,
-  getConfirmedAccreditationRoleNames,
+  getInformedAccreditationRoleNames,
   sortAccreditationZones,
   toggleIdInList,
 } from "./accreditation-helpers";
@@ -55,6 +55,7 @@ import { applyDeskBadgeWrites, getPostForBox, planDeskBadgeSync, useDeskBadges }
 import { saveCoquePlan, useCoquePlan } from "./coque-plan/coque-plan-hooks";
 import { getZonePlacement, syncPlanZones } from "./coque-plan/plan-zone-sync";
 import { useTr } from "./use-tr";
+import { useVolunteerApplicationsList } from "./volunteer-hooks";
 import { useOrganisationTeams } from "./organisation-hooks";
 import { buildOrganisationBadgeMatcher, hasBadgeChangedSincePrint, listOrganisationBadgeHolders, listOrganisationVipHolders } from "./organisation-teams";
 
@@ -317,9 +318,10 @@ function AccreditationsPage(props) {
   const zonePlacement = useMemo(() => getZonePlacement(coquePlan.rawElements, sortedZones), [coquePlan.rawElements, sortedZones]);
   // Équipes hors jour J (Athlete shuttle…) : badge bénévole à part, sans jour ;
   // quelqu'un aussi dans une équipe du dimanche a deux badges (off-meeting-day.js).
+  const { applications: volunteerApplications, loading: applicationsLoading } = useVolunteerApplicationsList(true);
   const volunteers = useMemo(
-    () => splitOffMeetingDayBadges(buildAccreditationUsers(users, teamAssignments), roles),
-    [buildAccreditationUsers, roles, teamAssignments, users],
+    () => splitOffMeetingDayBadges(buildAccreditationUsers(users, teamAssignments, volunteerApplications), roles),
+    [buildAccreditationUsers, roles, teamAssignments, users, volunteerApplications],
   );
   const { teams: organisationTeams } = useOrganisationTeams(true);
   const isOrganisationBadgeHolder = useMemo(() => buildOrganisationBadgeMatcher(organisationTeams), [organisationTeams]);
@@ -397,9 +399,9 @@ function AccreditationsPage(props) {
       return !override.destroyedAt && volunteerHasPrintedBadgeEvidence(volunteer.id);
     }
     // Une personne réaffectée réapparaît toujours, même si son ancien badge a été détruit,
-    // mais seulement une fois son affectation confirmée (Margot, 12/11/2026 : un badge
-    // pour un poste pas encore confirmé n'a pas de sens).
-    if (volunteerHasPrintableAssignment(volunteer) && getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0) {
+    // mais seulement une fois l'e-mail d'affectation parti (Margot, 16/12/2026 : plus de
+    // confirmation à la main, « Informé » suffit).
+    if (volunteerHasPrintableAssignment(volunteer) && getInformedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0) {
       return true;
     }
     // Plus affectée : on ne la garde que s'il reste un badge physique à récupérer / détruire.
@@ -549,7 +551,7 @@ function AccreditationsPage(props) {
 
   function getRoleTableLabel(volunteer) {
     const override = getVolunteerOverride(volunteer.id);
-    const confirmedRoles = getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue);
+    const confirmedRoles = getInformedAccreditationRoleNames(volunteer, normalizeComparableValue);
     const confirmedRoleLabel = buildAccreditationRoleLabel(confirmedRoles);
     const badgeRoleLabel = getBadgeRoleLabel(volunteer, override, normalizeComparableValue);
 
@@ -557,7 +559,7 @@ function AccreditationsPage(props) {
       return `${confirmedRoleLabel} (${badgeRoleLabel})`;
     }
 
-    return confirmedRoleLabel || (badgeRoleLabel ? `(${badgeRoleLabel})` : tr("En attente de confirmation", "Awaiting confirmation"));
+    return confirmedRoleLabel || (badgeRoleLabel ? `(${badgeRoleLabel})` : tr("E-mail d'affectation à envoyer", "Assignment e-mail to send"));
   }
 
   const buildCurrentConfiguration = useCallback(
@@ -1638,7 +1640,7 @@ function AccreditationsPage(props) {
     )).filter(
       (volunteer) =>
         shouldDisplayVolunteerAccreditation(volunteer) &&
-        getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0 &&
+        getInformedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0 &&
         canPrintStep(getVolunteerStep(volunteer)),
     );
     if (!queuedVolunteers.length) return;
@@ -1916,11 +1918,11 @@ function AccreditationsPage(props) {
         .map((zone) => formatZoneLabel(zone))
     : [];
   const printableVolunteers = displayableVolunteers;
-  // Affectés mais pas encore confirmés : pas de badge tant que le poste n'est pas confirmé.
-  const unconfirmedVolunteersCount = volunteers.filter(
+  // Affectés mais pas encore informés : pas de badge tant que l'e-mail d'affectation n'est pas parti.
+  const uninformedVolunteersCount = volunteers.filter(
     (volunteer) =>
       volunteerHasPrintableAssignment(volunteer) &&
-      getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length === 0 &&
+      getInformedAccreditationRoleNames(volunteer, normalizeComparableValue).length === 0 &&
       !isOrganisationBadgeHolder(volunteer) &&
       !displayableVolunteers.includes(volunteer),
   ).length;
@@ -1971,7 +1973,7 @@ function AccreditationsPage(props) {
     setActiveAccreditationTab(nextTab);
   }, [activeAccreditationTab, availableAccreditationTabs, location.pathname]);
 
-  const accreditationDataReady = !usersLoading && !teamsLoading && !accreditationLoading;
+  const accreditationDataReady = !usersLoading && !applicationsLoading && !teamsLoading && !accreditationLoading;
 
   useEffect(() => {
     if (!canOperatePrinting || editionLoading) return undefined;
@@ -4149,16 +4151,16 @@ function AccreditationsPage(props) {
               "Click a row to see the details (zones, badge text, history). Tick badges, then “Print”.",
             )}
           >
-            {unconfirmedVolunteersCount ? (
+            {uninformedVolunteersCount ? (
               <p className="panel-note acc-unconfirmed-note">
-                {unconfirmedVolunteersCount > 1
+                {uninformedVolunteersCount > 1
                   ? tr(
-                      `${unconfirmedVolunteersCount} bénévoles affectés mais pas encore confirmés : badge masqué jusqu'à la confirmation du poste.`,
-                      `${unconfirmedVolunteersCount} volunteers assigned but not confirmed yet: badge hidden until the position is confirmed.`,
+                      `${uninformedVolunteersCount} bénévoles affectés mais pas encore informés : leur badge arrive ici dès que l'e-mail d'affectation est envoyé (Équipes & affectations).`,
+                      `${uninformedVolunteersCount} volunteers assigned but not informed yet: their badge appears here once the assignment e-mail is sent (Teams & assignments).`,
                     )
                   : tr(
-                      `${unconfirmedVolunteersCount} bénévole affecté mais pas encore confirmé : badge masqué jusqu'à la confirmation du poste.`,
-                      `${unconfirmedVolunteersCount} volunteer assigned but not confirmed yet: badge hidden until the position is confirmed.`,
+                      `${uninformedVolunteersCount} bénévole affecté mais pas encore informé : son badge arrive ici dès que l'e-mail d'affectation est envoyé (Équipes & affectations).`,
+                      `${uninformedVolunteersCount} volunteer assigned but not informed yet: their badge appears here once the assignment e-mail is sent (Teams & assignments).`,
                     )}
               </p>
             ) : null}
@@ -4219,7 +4221,7 @@ function AccreditationsPage(props) {
                     const isInvalid = isVolunteerAccreditationInvalid(volunteer);
                     const canDestroyBadge = override.printStatus === "Imprimé à détruire";
                     const isConfirmed =
-                      getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0;
+                      getInformedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0;
                     const zoneLabels = getFinalZoneLabels(volunteer);
                     const stepInfo = getVolunteerStep(volunteer);
                     const printable = isConfirmed && canPrintStep(stepInfo);
@@ -4312,7 +4314,7 @@ function AccreditationsPage(props) {
             {renderPrintBar(
               filteredPrintableVolunteers.filter(
                 (volunteer) =>
-                  getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0 &&
+                  getInformedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0 &&
                   canPrintStep(getVolunteerStep(volunteer)),
               ),
               (volunteer) => `v:${volunteer.id}`,
@@ -4382,7 +4384,7 @@ function AccreditationsPage(props) {
                     <div className="acc-person__actions">
                       {(() => {
                         const stepInfo = getVolunteerStep(selectedVolunteer);
-                        const confirmed = getConfirmedAccreditationRoleNames(selectedVolunteer, normalizeComparableValue).length > 0;
+                        const confirmed = getInformedAccreditationRoleNames(selectedVolunteer, normalizeComparableValue).length > 0;
                         return (
                           <>
                             {confirmed && canPrintStep(stepInfo) ? (

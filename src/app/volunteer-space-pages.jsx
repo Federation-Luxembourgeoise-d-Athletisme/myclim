@@ -207,7 +207,7 @@ function MyAssignmentsPage(props) {
                     </div>
                     <div>
                       <dt>{t("assignmentsStatusLabel")}</dt>
-                      <dd>{userProfile?.assignmentStatus || t("assignmentsToBeConfirmed")}</dd>
+                      <dd>{isAssignmentProvisional ? t("assignmentsToBeConfirmed") : t("statusAssigned")}</dd>
                     </div>
                   </dl>
                 </Panel>
@@ -307,7 +307,7 @@ function MyAssignmentsPage(props) {
             </section>
           ))}
         </>
-      ) : (
+      ) : userProfile?.workflowStatus === "Annulé" ? null : (
         <Panel title={t("assignmentsEmptyPanelTitle")} subtitle={t("assignmentsEmptyPanelSubtitle")}>
           <p className="panel-note">{t("assignmentsEmptyParagraph1")}</p>
           <p className="panel-note">{t("assignmentsEmptyParagraph2")}</p>

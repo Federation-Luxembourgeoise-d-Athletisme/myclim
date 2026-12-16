@@ -1,0 +1,128 @@
+import { buildBrandedEmailShell, escapeMailHtml } from "./mailQueue";
+import { buildVipGreeting } from "./vip-greeting";
+import { formatConferenceDate, formatConferenceTime, getConferencePlace, pickConferenceText } from "../app/athlete-at-work";
+
+// E-mails de la conférence Athlete@Work : invitation (envoyée aux invités VIP)
+// et confirmation d'inscription. page : la version en ligne de la page
+// d'invitation (siteContent/athleteAtWork), pour que l'e-mail dise la même chose.
+
+const P = 'style="margin:0 0 18px 0;font-size:16px;line-height:1.7;"';
+const isEnglish = (language) => String(language || "fr").trim().toLowerCase() !== "fr";
+
+function conferenceFacts(page, en) {
+  const language = en ? "en" : "fr";
+  const people = (list) => (list || []).map((person) => {
+    const title = pickConferenceText(person, "title", language);
+    return title ? `${person.name} (${title})` : person.name;
+  });
+  return {
+    theme: pickConferenceText(page, "theme", language),
+    date: formatConferenceDate(page.date, language),
+    time: en
+      ? `${formatConferenceTime(page.start, "en")} to ${formatConferenceTime(page.end, "en")}`
+      : `de ${formatConferenceTime(page.start, "fr")} à ${formatConferenceTime(page.end, "fr")}`,
+    place: getConferencePlace(page),
+    speakers: people(page.speakers),
+    moderators: people(page.moderators),
+  };
+}
+
+function factLines(facts, en) {
+  return [
+    facts.theme ? [en ? "Theme" : "Thème", facts.theme] : null,
+    ["Date", `${facts.date}, ${facts.time}`],
+    [en ? "Venue" : "Lieu", facts.place],
+    facts.speakers.length ? [en ? "With" : "Avec", facts.speakers.join(", ")] : null,
+    facts.moderators.length ? [en ? "Moderator" : "Animation", facts.moderators.join(", ")] : null,
+  ].filter(Boolean);
+}
+
+const factsHtml = (lines) => `
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;border-collapse:collapse;background:#f6f9fc;border:1px solid #dbe4f0;">
+    ${lines.map(([label, value]) => `<tr>
+      <td style="padding:8px 8px 8px 16px;width:84px;vertical-align:top;font-size:14px;line-height:1.6;color:#5d6b82;">${label}</td>
+      <td style="padding:8px 16px 8px 8px;font-size:15px;line-height:1.6;font-weight:700;">${escapeMailHtml(value)}</td>
+    </tr>`).join("")}
+  </table>`;
+
+const factsText = (lines, en) => lines.map(([label, value]) => `${label}${en ? "" : " "}: ${value}`).join("\n");
+
+export function buildConferenceInvitationMail({ page, invitation, url }) {
+  const en = isEnglish(invitation.invitationMailLanguage);
+  const facts = conferenceFacts(page, en);
+  const lines = factLines(facts, en);
+  const greeting = buildVipGreeting({
+    civility: invitation.civility,
+    firstName: invitation.firstName,
+    lastName: invitation.lastName,
+    greetingLabel: invitation.mailGreetingLabel,
+    language: en ? "en" : "fr",
+  });
+  const intro = en
+    ? "The Luxembourg Athletics Federation is delighted to invite you to the Athlete@Work conference, which opens the CMCM Luxembourg Indoor Meeting weekend."
+    : "La Fédération Luxembourgeoise d'Athlétisme a le plaisir de vous inviter à la conférence Athlete@Work, qui ouvre le week-end du CMCM Luxembourg Indoor Meeting.";
+  const about = pickConferenceText(page, "intro", en ? "en" : "fr") || (en
+    ? "Athlete@Work brings elite sport and the business world together: what athletes learn in competition, and what we can all use at work."
+    : "Athlete@Work rapproche le sport de haut niveau et le monde de l'entreprise : ce que les athlètes apprennent en compétition, et ce qui peut servir à chacun au travail.");
+  const lunch = page.lunchOffered
+    ? en
+      ? "The conference is followed by a lunch offered by the Federation. Please tell us in the form if you will join."
+      : "La conférence est suivie d'un lunch offert par la Fédération. Merci d'indiquer dans le formulaire si vous y participez."
+    : "";
+  const action = en ? "Register" : "Je m'inscris";
+  const closing = en ? "We look forward to welcoming you," : "Au plaisir de vous accueillir,";
+  const team = en ? "The CMCM Luxembourg Indoor Meeting team" : "L'équipe CMCM Luxembourg Indoor Meeting";
+  const question = en ? "Any questions?" : "Une question ?";
+
+  return {
+    type: "athlete-at-work-invitation",
+    to: String(invitation.email || "").trim(),
+    subject: en ? `Invitation: Athlete@Work conference, ${facts.date}` : `Invitation : conférence Athlete@Work, ${facts.date}`,
+    body: [greeting, intro, about, factsText(lines, en), lunch, `${action}${en ? "" : " "}: ${url}`, `${question} events@fla.lu`, `${closing}\n${team}`].filter(Boolean).join("\n\n"),
+    html: buildBrandedEmailShell({
+      hidePlatformFooter: true,
+      title: en ? "Athlete@Work conference" : "Conférence Athlete@Work",
+      preheader: escapeMailHtml(`${facts.date} · ${facts.place}`),
+      content: `
+        <p ${P}>${escapeMailHtml(greeting)}</p>
+        <p ${P}>${intro}</p>
+        <p ${P}>${escapeMailHtml(about)}</p>
+        ${factsHtml(lines)}
+        ${lunch ? `<p ${P}>${lunch}</p>` : ""}
+        <p style="margin:0 0 28px 0;">
+          <a href="${url}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">${action}</a>
+        </p>
+        <p ${P}>${question} <a href="mailto:events@fla.lu" style="color:#0f5f9c;">events@fla.lu</a></p>
+        <p style="margin:0;font-size:15px;line-height:1.7;">${closing}<br /><strong>${team}</strong></p>`,
+    }),
+  };
+}
+
+export function buildConferenceConfirmationMail({ page, guest, language }) {
+  const en = isEnglish(language);
+  const lines = factLines(conferenceFacts(page, en), en);
+  if (page.lunchOffered) lines.push(["Lunch", guest.lunch ? (en ? "Yes" : "Oui") : (en ? "No" : "Non")]);
+  const greeting = `${en ? "Dear" : "Bonjour"} ${guest.firstName} ${guest.lastName},`;
+  const intro = en ? "Your registration for the Athlete@Work conference is confirmed." : "Votre inscription à la conférence Athlete@Work est confirmée.";
+  const change = en ? "Can't make it after all, or something to change? Write to" : "Un empêchement ou un changement ? Écrivez à";
+  const closing = en ? "See you soon," : "À bientôt,";
+  const team = en ? "The CMCM Luxembourg Indoor Meeting team" : "L'équipe CMCM Luxembourg Indoor Meeting";
+
+  return {
+    type: "athlete-at-work-confirmation",
+    to: guest.email,
+    subject: en ? "Registration confirmed: Athlete@Work conference" : "Inscription confirmée : conférence Athlete@Work",
+    body: [greeting, intro, factsText(lines, en), `${change} events@fla.lu`, `${closing}\n${team}`].join("\n\n"),
+    html: buildBrandedEmailShell({
+      hidePlatformFooter: true,
+      title: en ? "Registration confirmed" : "Inscription confirmée",
+      preheader: intro,
+      content: `
+        <p ${P}>${escapeMailHtml(greeting)}</p>
+        <p ${P}>${intro}</p>
+        ${factsHtml(lines)}
+        <p ${P}>${change} <a href="mailto:events@fla.lu" style="color:#0f5f9c;">events@fla.lu</a>.</p>
+        <p style="margin:0;font-size:15px;line-height:1.7;">${closing}<br /><strong>${team}</strong></p>`,
+    }),
+  };
+}

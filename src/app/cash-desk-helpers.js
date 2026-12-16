@@ -75,7 +75,7 @@ function getVipCompanionLabel(record = {}) {
   return record.hasCompanion ? UNNAMED_COMPANION_LABEL.fr : "";
 }
 
-// Enfants inscrits via le formulaire /vip (2 au plus) : une entrée chacun.
+// Enfants inscrits via le formulaire /vip ou ajoutés par l'équipe : une entrée chacun.
 function getVipChildLabels(record = {}) {
   if (!Array.isArray(record.children)) return [];
   return record.children
@@ -85,8 +85,7 @@ function getVipChildLabels(record = {}) {
       const year = normalizeCashText(child?.birthYear);
       return `${name} (enfant${year ? `, ${year}` : ""})`;
     })
-    .filter(Boolean)
-    .slice(0, 2);
+    .filter(Boolean);
 }
 
 function getVipPlaces(record = {}) {

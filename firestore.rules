@@ -726,6 +726,37 @@ service cloud.firestore {
       allow read, update, delete: if isAdminOrManager();
     }
 
+    // ── Conférence Athlete@Work (src/app/athlete-at-work.js) ────────────────
+    // Page publique /athlete-at-work : chacun peut s'inscrire, une fiche
+    // bornée, tant que la page en ligne dit « inscriptions ouvertes ».
+    // Personne d'autre que admin / gestionnaire ne lit ni ne modifie la liste.
+    function workConferenceOpen(editionId) {
+      let page = get(/databases/$(database)/documents/siteContent/athleteAtWork).data;
+      return page.open == true && page.editionId == editionId;
+    }
+
+    function shortText(value, minLength, maxLength) {
+      return value is string && value.size() >= minLength && value.size() <= maxLength;
+    }
+
+    match /workConferenceGuests/{guestId} {
+      allow read, write: if isAdminOrManager();
+      allow create: if request.resource.data.keys().hasOnly(["firstName", "lastName", "company", "email", "lunch", "cancelled", "present", "notes", "editionId", "source", "lang", "createdAt"]) &&
+        shortText(request.resource.data.firstName, 1, 80) &&
+        shortText(request.resource.data.lastName, 1, 80) &&
+        shortText(request.resource.data.company, 0, 120) &&
+        shortText(request.resource.data.email, 5, 160) &&
+        request.resource.data.email.matches('[^@ ]+@[^@ ]+') &&
+        shortText(request.resource.data.notes, 0, 300) &&
+        request.resource.data.lunch is bool &&
+        request.resource.data.cancelled == false &&
+        request.resource.data.present == false &&
+        request.resource.data.source == "online" &&
+        request.resource.data.lang in ["fr", "en"] &&
+        request.resource.data.createdAt == request.time &&
+        workConferenceOpen(request.resource.data.editionId);
+    }
+
     match /vipInvitations/{invitationId} {
       allow read, write: if isAdminOrManager();
     }

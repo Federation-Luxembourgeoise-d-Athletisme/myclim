@@ -631,8 +631,6 @@ function VolunteersPage(props) {
         return t("statusAssigned");
       case "Informé":
         return t("statusInformed");
-      case "Confirmé":
-        return t("statusConfirmed");
       case "Annulé":
         return t("statusCancelled");
       default:
@@ -677,7 +675,8 @@ function VolunteersPage(props) {
     if (!volunteer) return;
 
     if (nextStatus === "Annulé" || nextStatus === "Candidature reçue") {
-      await persistVolunteerPatchWithAlertsAndSync(id, {
+      const leftTeams = getVolunteerAssignedRoles(volunteer);
+      const next = await persistVolunteerPatchWithAlertsAndSync(id, {
         workflowStatus: nextStatus,
         // Le désistement traite (ou annule) la demande envoyée par le bénévole.
         withdrawalRequestedAt: null,
@@ -686,6 +685,8 @@ function VolunteersPage(props) {
         assignedRoles: [],
         teamRole: "Bénévole",
         teamRoleAssignments: {},
+        teamEmailSent: false,
+        assignmentStatus: "En attente",
       }, {
         alertReason:
           nextStatus === "Annulé"
@@ -695,6 +696,12 @@ function VolunteersPage(props) {
           "Le statut a bien ete mis a jour, mais la synchronisation interne complete a echoue.",
         persistenceErrorMessage: "Impossible de mettre a jour le statut du benevole.",
       });
+      if (next && nextStatus === "Annulé" && leftTeams.length) {
+        setVolunteerActionStatus({
+          tone: "warning",
+          message: fillVolunteerNote("withdrawnReplacementNote", volunteer, leftTeams.join(", ")),
+        });
+      }
       return;
     }
 
@@ -779,7 +786,6 @@ function VolunteersPage(props) {
         <span className={getWorkflowStatusClass("Candidature reçue")} title={t("statusReceivedDesc")}>{t("statusReceived")}</span>
         <span className={getWorkflowStatusClass("Affecté")} title={t("statusAssignedDesc")}>{t("statusAssigned")}</span>
         <span className={getWorkflowStatusClass("Informé")} title={t("statusInformedDesc")}>{t("statusInformed")}</span>
-        <span className={getWorkflowStatusClass("Confirmé")} title={t("statusConfirmedDesc")}>{t("statusConfirmed")}</span>
         <span className={getWorkflowStatusClass("Annulé")} title={t("statusCancelledDesc")}>{t("statusCancelledLabel")}</span>
       </div>
 
@@ -1130,11 +1136,6 @@ function VolunteersPage(props) {
                             </button>
                           ) : (
                             <>
-                              {volunteer.workflowStatus === "Affecté" || volunteer.workflowStatus === "Informé" ? (
-                                <button type="button" onClick={() => updateVolunteerStatus(volunteer.id, "Confirmé")}>
-                                  {t("confirmAction")}
-                                </button>
-                              ) : null}
                               <button
                                 className="sheet-actions__danger"
                                 type="button"
