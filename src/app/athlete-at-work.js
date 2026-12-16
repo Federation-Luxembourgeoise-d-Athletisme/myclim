@@ -3,10 +3,15 @@
 //
 // Firestore (admin et gestionnaires, règle générale) :
 //   workConference/{editionId}      infos, déroulé, intervenants (map par id)
-//   workConferenceGuests/{guestId}  un participant, avec editionId
+//   workConferenceGuests/{guestId}  un participant, avec editionId ; le public
+//                                   peut en créer un (inscription en ligne)
+//   siteContent/athleteAtWork       version en ligne de la page d'invitation
+//                                   /athlete-at-work, lisible par tous : jamais
+//                                   de notes, e-mails ni intervenants non confirmés
 
 const WORK_CONFERENCE_COLLECTION = "workConference";
 const WORK_CONFERENCE_GUESTS_COLLECTION = "workConferenceGuests";
+const WORK_CONFERENCE_PUBLIC_DOC = ["siteContent", "athleteAtWork"];
 
 const SPEAKER_STATUSES = [
   { id: "idea", fr: "Idée", en: "Idea" },
@@ -32,6 +37,7 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       role: "athlete",
       status: "confirmed",
       title: "1500 m, recordman national",
+      titleEn: "1500 m, national record holder",
       createdAt: 1,
     },
   },
@@ -39,9 +45,9 @@ const INITIAL_SPEAKERS_BY_EDITION = {
 
 // Accueil 10:45 comme en 2026 ; 11:00–12:30 d'après le plan com 2027.
 const DEFAULT_PROGRAMME = [
-  { id: "welcome", time: "10:45", title: "Accueil des participants", who: "" },
-  { id: "talk", time: "11:00", title: "Conférence", who: "" },
-  { id: "lunch", time: "12:30", title: "Lunch", who: "" },
+  { id: "welcome", time: "10:45", title: "Accueil des participants", titleEn: "Welcome", who: "" },
+  { id: "talk", time: "11:00", title: "Conférence", titleEn: "Conference", who: "" },
+  { id: "lunch", time: "12:30", title: "Lunch", titleEn: "Lunch", who: "" },
 ];
 
 const text = (value) => String(value ?? "").trim();
@@ -70,15 +76,17 @@ function normalizeConferenceInfo(data, defaults = {}) {
   const capacity = Number.parseInt(source.capacity, 10);
   return {
     theme: text(source.theme),
+    themeEn: text(source.themeEn),
     date: text(source.date) || text(defaults.date),
     start: text(source.start) || "11:00",
     end: text(source.end) || "12:30",
     room: text(source.room),
     capacity: capacity > 0 ? capacity : null,
-    registrationUrl: text(source.registrationUrl),
+    // Lunch offert après la conférence (comme en 2026) : demandé dans le formulaire.
+    lunchOffered: source.lunchOffered !== false,
     notes: text(source.notes),
     programme: (Array.isArray(source.programme) ? source.programme : DEFAULT_PROGRAMME)
-      .map((row, index) => ({ id: text(row?.id) || `row-${index}`, time: text(row?.time), title: text(row?.title), who: text(row?.who) })),
+      .map((row, index) => ({ id: text(row?.id) || `row-${index}`, time: text(row?.time), title: text(row?.title), titleEn: text(row?.titleEn), who: text(row?.who) })),
   };
 }
 
@@ -88,7 +96,7 @@ function cleanConferenceInfo(draft) {
   return {
     ...info,
     programme: info.programme
-      .filter((row) => row.time || row.title || row.who)
+      .filter((row) => row.time || row.title || row.titleEn || row.who)
       .sort((a, b) => (a.time || "99:99").localeCompare(b.time || "99:99")),
   };
 }
@@ -101,6 +109,7 @@ function normalizeSpeaker(data) {
     role: known(SPEAKER_ROLES, data?.role, "athlete"),
     status: known(SPEAKER_STATUSES, data?.status, "idea"),
     title: text(data?.title),
+    titleEn: text(data?.titleEn),
     email: text(data?.email),
     phone: text(data?.phone),
     notes: text(data?.notes),
@@ -153,6 +162,63 @@ function countGuests(guests) {
     cancelled: guests.length - active.length,
     companies: new Set(active.map((guest) => fold(guest.company)).filter(Boolean)).size,
   };
+}
+
+/** Contenu public de la page d'invitation : intervenants confirmés seulement. */
+function buildPublicConferencePage({ editionId, info, speakers, open }) {
+  return {
+    editionId,
+    open: open === true,
+    theme: info.theme,
+    themeEn: info.themeEn,
+    date: info.date,
+    start: info.start,
+    end: info.end,
+    room: info.room,
+    lunchOffered: info.lunchOffered,
+    programme: info.programme.filter((row) => row.title).map(({ time, title, titleEn }) => ({ time, title, titleEn })),
+    speakers: speakers
+      .filter((speaker) => speaker.status === "confirmed")
+      .map((speaker) => ({ name: [speaker.firstName, speaker.lastName].filter(Boolean).join(" "), title: speaker.title, titleEn: speaker.titleEn })),
+  };
+}
+
+function samePublicPage(online, next) {
+  // Firestore ne garde pas l'ordre des champs : on compare champ par champ.
+  const stable = (value) => JSON.stringify(value, (key, item) => (
+    item && typeof item === "object" && !Array.isArray(item)
+      ? Object.fromEntries(Object.entries(item).sort(([a], [b]) => a.localeCompare(b)))
+      : item
+  ));
+  return Object.keys(next).every((key) => stable(online?.[key]) === stable(next[key]));
+}
+
+/** Texte dans la langue demandée, en français si la traduction manque. */
+function pickConferenceText(source, key, language) {
+  return (language !== "fr" && source?.[`${key}En`]) || source?.[key] || "";
+}
+
+function formatConferenceDate(iso, language) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(iso || "")) return "";
+  const label = new Date(`${iso}T12:00:00`).toLocaleDateString(language === "fr" ? "fr-FR" : "en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  return label.replace(",", "");
+}
+
+/** « 11h00 » en français, « 11:00 » en anglais. */
+function formatConferenceTime(value, language) {
+  return language === "fr" ? text(value).replace(":", "h") : text(value);
+}
+
+function getConferencePlace(page) {
+  return [text(page?.room), "Coque, Luxembourg"].filter(Boolean).join(", ");
+}
+
+/** Le participant qui correspond à un invité VIP : même nom, sinon même e-mail s'il n'a pas de nom. */
+function findInvitationGuest(invitation, guests) {
+  const email = text(invitation.email).toLowerCase();
+  const name = guestNameKey(invitation);
+  if (name !== "|") return guests.find((guest) => guestNameKey(guest) === name) || null;
+  return (email && guests.find((guest) => guest.email === email)) || null;
 }
 
 const HEADER_PATTERNS = {
@@ -225,10 +291,16 @@ export {
   SPEAKER_STATUSES,
   WORK_CONFERENCE_COLLECTION,
   WORK_CONFERENCE_GUESTS_COLLECTION,
+  WORK_CONFERENCE_PUBLIC_DOC,
+  buildPublicConferencePage,
   cleanConferenceInfo,
   countGuests,
+  findInvitationGuest,
   fold,
+  formatConferenceDate,
+  formatConferenceTime,
   fridayBefore,
+  getConferencePlace,
   isSameGuest,
   listSpeakers,
   normalizeConferenceInfo,
@@ -236,5 +308,7 @@ export {
   normalizeSpeaker,
   parseRegistrationRows,
   pendingInitialSpeakers,
+  pickConferenceText,
   planGuestImport,
+  samePublicPage,
 };

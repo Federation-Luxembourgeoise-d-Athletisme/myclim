@@ -45,6 +45,8 @@ import {
   formatVipChildLabel,
   countVipEntryPlaces,
   vipEntryHasCompanion,
+  getInvitationCurrentEditionValue,
+  isInvitationArchived,
 } from "./vip-helpers";
 import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
@@ -216,32 +218,6 @@ function matchesVipSearch(record, search) {
     .join(" ");
 
   return haystack.includes(normalizedSearch);
-}
-
-function getInvitationCurrentEditionValue(invitation, activeEditionId) {
-  const invitedByEdition =
-    invitation?.invitedByEdition &&
-    typeof invitation.invitedByEdition === "object" &&
-    !Array.isArray(invitation.invitedByEdition)
-      ? invitation.invitedByEdition
-      : {};
-
-  // Invitations créées avant le 10/12/2026 : le choix était enregistré sous une clé « invitedByEdition.2027 »
-  // écrite telle quelle (pas imbriquée), d'où un « non » affiché dans la liste.
-  const directValue = invitedByEdition?.[activeEditionId] ?? invitation?.[`invitedByEdition.${activeEditionId}`];
-  if (String(directValue || "").trim()) {
-    return String(directValue).trim().toLowerCase() === "non" ? "non" : "oui";
-  }
-
-  if (String(activeEditionId || "").trim() === "2027" && String(invitation?.invitedFor2027 || "").trim()) {
-    return String(invitation.invitedFor2027).trim().toLowerCase() === "non" ? "non" : "oui";
-  }
-
-  return "non";
-}
-
-function isInvitationArchived(invitation) {
-  return Boolean(invitation?.archivedAt || invitation?.isArchived);
 }
 
 function getImportedInvitationEditionValue(invitation, activeEditionId) {

@@ -24,33 +24,33 @@ import {
   pendingInitialSpeakers,
   planGuestImport,
 } from "./athlete-at-work";
+import { InvitationsTab } from "./athlete-at-work-invitations";
 import "./athlete-at-work.css";
 
-// Conférence Athlete@Work du vendredi : participants (inscriptions Forms,
-// lunch, pointage à l'accueil), intervenants, infos et déroulé.
+// Conférence Athlete@Work du vendredi : participants (inscriptions en ligne,
+// lunch, pointage à l'accueil), invitations, intervenants, infos et déroulé.
 
 const EMPTY_GUEST = { firstName: "", lastName: "", company: "", email: "", lunch: false, cancelled: false, present: false, notes: "" };
-const EMPTY_SPEAKER = { firstName: "", lastName: "", role: "athlete", status: "idea", title: "", email: "", phone: "", notes: "" };
+const EMPTY_SPEAKER = { firstName: "", lastName: "", role: "athlete", status: "idea", title: "", titleEn: "", email: "", phone: "", notes: "" };
 const BATCH_SIZE = 400;
 
 const newId = () => doc(collection(db, WORK_CONFERENCE_GUESTS_COLLECTION)).id;
 const byName = (a, b) => a.lastName.localeCompare(b.lastName, "fr") || a.firstName.localeCompare(b.firstName, "fr");
-const safeUrl = (value) => (/^https?:\/\//i.test(value) ? value : "");
 
 function Field({ label, size = "", children }) {
   return <label className={`aaw-field ${size}`}><span>{label}</span>{children}</label>;
 }
 
-function AthleteAtWorkPage() {
+function AthleteAtWorkPage({ loadMailQueueModule }) {
   const tr = useTr();
   const { activeEditionId, loading, error } = useActiveEdition();
   if (loading) return <p className="panel-note">{tr("Chargement…", "Loading…")}</p>;
   // Sans édition connue, on n'affiche rien : les saisies iraient dans la mauvaise édition.
   if (error) return <p className="form-error">{tr("Édition impossible à charger. Recharge la page.", "The edition could not be loaded. Reload the page.")}</p>;
-  return <ConferenceWorkspace key={activeEditionId} editionId={activeEditionId} />;
+  return <ConferenceWorkspace key={activeEditionId} editionId={activeEditionId} loadMailQueueModule={loadMailQueueModule} />;
 }
 
-function ConferenceWorkspace({ editionId }) {
+function ConferenceWorkspace({ editionId, loadMailQueueModule }) {
   const tr = useTr();
   const { language } = useLanguage();
   const { editions } = useMeetingEditions();
@@ -123,6 +123,7 @@ function ConferenceWorkspace({ editionId }) {
   const full = info.capacity && counts.registered > info.capacity;
   const tabs = [
     ["guests", "Participants", counts.registered],
+    ["invitations", "Invitations", null],
     ["speakers", tr("Intervenants", "Speakers"), speakers.length],
     ["info", tr("Infos & déroulé", "Info & programme"), null],
   ];
@@ -152,14 +153,15 @@ function ConferenceWorkspace({ editionId }) {
         {message ? <span role="status" className={message.type === "ok" ? "aaw-ok" : "aaw-error"}>{message.text}</span> : null}
       </div>
 
-      {tab === "guests" ? <GuestsTab editionId={editionId} guests={guests} run={run} setMessage={setMessage} registrationUrl={safeUrl(info.registrationUrl)} /> : null}
+      {tab === "guests" ? <GuestsTab editionId={editionId} guests={guests} run={run} setMessage={setMessage} /> : null}
+      {tab === "invitations" ? <InvitationsTab editionId={editionId} info={info} speakers={speakers} guests={guests} run={run} setMessage={setMessage} infoIsDraft={Boolean(infoDraft)} loadMailQueueModule={loadMailQueueModule} /> : null}
       {tab === "speakers" ? <SpeakersTab speakers={speakers} writeSpeaker={writeSpeaker} /> : null}
       {tab === "info" ? <InfoTab editionId={editionId} info={info} draft={infoDraft} setDraft={setInfoDraft} run={run} isNew={!stored.infoUpdatedAt} /> : null}
     </section>
   );
 }
 
-function GuestsTab({ editionId, guests, run, setMessage, registrationUrl }) {
+function GuestsTab({ editionId, guests, run, setMessage }) {
   const tr = useTr();
   const [form, setForm] = useState(null); // null : fermé ; { id?, ...champs }
   const [search, setSearch] = useState("");
@@ -216,7 +218,7 @@ function GuestsTab({ editionId, guests, run, setMessage, registrationUrl }) {
       setPendingImport({ name: file.name, ...parsed });
     } catch (failure) {
       console.error("Athlete@Work import failed", failure);
-      setMessage({ type: "error", text: tr("Fichier illisible. Il faut l'export Excel du formulaire.", "Unreadable file. Use the Excel export of the form.") });
+      setMessage({ type: "error", text: tr("Fichier illisible. Il faut un Excel avec les colonnes Nom et Prénom.", "Unreadable file. Use an Excel file with Last name and First name columns.") });
     }
   }
 
@@ -269,9 +271,8 @@ function GuestsTab({ editionId, guests, run, setMessage, registrationUrl }) {
         </select>
         <span className="aaw-muted">{visible.length} / {guests.length}</span>
         <span className="aaw-spacer" />
-        {registrationUrl ? <a className="aaw-link" href={registrationUrl} target="_blank" rel="noreferrer">{tr("Formulaire d'inscription ↗", "Registration form ↗")}</a> : null}
         <label className="aaw-btn">
-          {tr("Importer l'Excel Forms", "Import Forms Excel")}
+          {tr("Importer un Excel", "Import Excel")}
           <input type="file" accept=".xlsx,.xls,.csv" onChange={readFile} />
         </label>
         <button type="button" className="aaw-btn" disabled={!visible.length} onClick={exportExcel}>{tr("Exporter", "Export")}</button>
@@ -320,7 +321,7 @@ function GuestsTab({ editionId, guests, run, setMessage, registrationUrl }) {
                 <td>{guest.company || "—"}</td>
                 <td>{guest.email ? <a className="aaw-link" href={`mailto:${guest.email}`}>{guest.email}</a> : "—"}</td>
                 <td><input type="checkbox" checked={guest.lunch} disabled={guest.cancelled} onChange={(event) => patch(guest, { lunch: event.target.checked })} aria-label={`Lunch : ${guest.firstName} ${guest.lastName}`} /></td>
-                <td className="aaw-muted">{[guest.cancelled && tr("Annulé", "Cancelled"), guest.notes].filter(Boolean).join(" · ")}</td>
+                <td className="aaw-muted">{[guest.cancelled && tr("Annulé", "Cancelled"), !guest.cancelled && guests.some((other) => other.id !== guest.id && !other.cancelled && isSameGuest(guest, other)) && tr("Doublon ?", "Duplicate?"), guest.notes].filter(Boolean).join(" · ")}</td>
                 <td className="aaw-rowactions">
                   <button type="button" className="aaw-link" onClick={() => setForm(guest)}>{tr("Modifier", "Edit")}</button>
                   <button type="button" className="aaw-link aaw-link--danger" onClick={async () => {
@@ -330,7 +331,7 @@ function GuestsTab({ editionId, guests, run, setMessage, registrationUrl }) {
                 </td>
               </tr>
             ))}
-            {!visible.length ? <tr><td colSpan={8} className="aaw-muted">{guests.length ? tr("Personne ne correspond.", "No match.") : tr("Aucun participant. Importe l'export Excel du formulaire ou ajoute une personne.", "No participants yet. Import the Excel export of the form or add someone.")}</td></tr> : null}
+            {!visible.length ? <tr><td colSpan={8} className="aaw-muted">{guests.length ? tr("Personne ne correspond.", "No match.") : tr("Aucun participant. Les inscriptions de la page d'invitation arrivent ici.", "No participants yet. Registrations from the invitation page arrive here.")}</td></tr> : null}
           </tbody>
         </table>
       </div>
@@ -372,6 +373,7 @@ function SpeakersTab({ speakers, writeSpeaker }) {
           <Field label={tr("Rôle", "Role")} size="is-small"><select value={form.role} onChange={set("role")}>{options(SPEAKER_ROLES)}</select></Field>
           <Field label={tr("Statut", "Status")} size="is-small"><select value={form.status} onChange={set("status")}>{options(SPEAKER_STATUSES)}</select></Field>
           <Field label={tr("Présentation", "Introduction")} size="is-wide"><input value={form.title} onChange={set("title")} placeholder={tr("Fonction, palmarès…", "Position, achievements…")} /></Field>
+          <Field label={tr("Présentation en anglais", "Introduction in English")} size="is-wide"><input value={form.titleEn} onChange={set("titleEn")} /></Field>
           <Field label="E-mail"><input type="email" value={form.email} onChange={set("email")} /></Field>
           <Field label={tr("Téléphone", "Phone")} size="is-small"><input type="tel" value={form.phone} onChange={set("phone")} /></Field>
           <Field label={tr("Remarque", "Note")} size="is-wide"><input value={form.notes} onChange={set("notes")} /></Field>
@@ -438,24 +440,26 @@ function InfoTab({ editionId, info, draft, setDraft, run, isNew }) {
       {isNew ? <p className="aaw-band">{tr("Date, horaires et déroulé sont une proposition (accueil 10:45 comme en 2026, 11:00–12:30 comme dans le plan com) : à vérifier puis enregistrer.", "Date, times and programme are a suggestion (welcome 10:45 as in 2026, 11:00–12:30 as in the comms plan): check, then save.")}</p> : null}
       <div className="aaw-form">
         <Field label={tr("Thème", "Theme")} size="is-wide">{input("theme")}</Field>
+        <Field label={tr("Thème en anglais", "Theme in English")} size="is-wide">{input("themeEn")}</Field>
         <Field label="Date" size="is-small">{input("date", { type: "date" })}</Field>
         <Field label={tr("Début", "Start")} size="is-time">{input("start", { type: "time" })}</Field>
         <Field label={tr("Fin", "End")} size="is-time">{input("end", { type: "time" })}</Field>
         <Field label={tr("Salle", "Room")}>{input("room")}</Field>
         <Field label={tr("Places", "Seats")} size="is-time">{input("capacity", { type: "number", min: 1 })}</Field>
-        <Field label={tr("Lien du formulaire d'inscription", "Registration form link")} size="is-wide">{input("registrationUrl", { type: "url", placeholder: "https://…" })}</Field>
+        <label className="aaw-check"><input type="checkbox" checked={shown.lunchOffered} onChange={(event) => change({ lunchOffered: event.target.checked })} /> {tr("Lunch offert (demandé à l'inscription)", "Lunch offered (asked at registration)")}</label>
         <Field label={tr("Notes internes (catering, technique…)", "Internal notes (catering, technical…)")} size="is-full">
           <textarea rows={3} value={shown.notes} onChange={(event) => change({ notes: event.target.value })} />
         </Field>
       </div>
       <div className="aaw-scroll">
         <table className="aaw-programme">
-          <thead><tr><th>{tr("Heure", "Time")}</th><th>{tr("Déroulé", "Programme")}</th><th>{tr("Qui", "Who")}</th><th /></tr></thead>
+          <thead><tr><th>{tr("Heure", "Time")}</th><th>{tr("Déroulé", "Programme")}</th><th>{tr("En anglais", "In English")}</th><th>{tr("Qui (interne)", "Who (internal)")}</th><th /></tr></thead>
           <tbody>
             {shown.programme.map((row) => (
               <tr key={row.id}>
                 <td><input type="time" value={row.time} aria-label={tr("Heure", "Time")} onChange={(event) => changeRow(row.id, { time: event.target.value })} /></td>
                 <td><input value={row.title} aria-label={tr("Étape", "Item")} onChange={(event) => changeRow(row.id, { title: event.target.value })} /></td>
+                <td><input value={row.titleEn} aria-label={tr("Étape en anglais", "Item in English")} onChange={(event) => changeRow(row.id, { titleEn: event.target.value })} /></td>
                 <td><input value={row.who} aria-label={tr("Qui", "Who")} onChange={(event) => changeRow(row.id, { who: event.target.value })} /></td>
                 <td className="aaw-rowactions"><button type="button" className="aaw-link aaw-link--danger" onClick={() => change({ programme: shown.programme.filter((item) => item.id !== row.id) })}>{tr("Retirer", "Remove")}</button></td>
               </tr>
@@ -464,7 +468,7 @@ function InfoTab({ editionId, info, draft, setDraft, run, isNew }) {
         </table>
       </div>
       <div className="aaw-toolbar aaw-toolbar--bottom">
-        <button type="button" className="aaw-btn" onClick={() => change({ programme: [...shown.programme, { id: newId(), time: "", title: "", who: "" }] })}>+ {tr("Ligne", "Row")}</button>
+        <button type="button" className="aaw-btn" onClick={() => change({ programme: [...shown.programme, { id: newId(), time: "", title: "", titleEn: "", who: "" }] })}>+ {tr("Ligne", "Row")}</button>
         <span className="aaw-spacer" />
         {draft ? <button type="button" className="aaw-btn" disabled={busy} onClick={() => setDraft(null)}>{tr("Annuler", "Cancel")}</button> : null}
         <button type="submit" className="aaw-btn aaw-btn--primary" disabled={busy || (!draft && !isNew)}>{tr("Enregistrer", "Save")}</button>
