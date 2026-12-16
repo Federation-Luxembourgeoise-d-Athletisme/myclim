@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { collection, collectionGroup, onSnapshot } from "firebase/firestore";
 import { db } from "../services/firebase";
-import { buildAccreditationUsers, getConfirmedAccreditationRoleNames } from "./accreditation-helpers";
+import { buildAccreditationUsers, getInformedAccreditationRoleNames } from "./accreditation-helpers";
 import { useJudgeRoster, useTeamConfiguration } from "./config-hooks";
 import { useOrganisationTeams } from "./organisation-hooks";
 import { listOrganisationBadgeHolders } from "./organisation-teams";
@@ -94,10 +94,10 @@ function useAppCounts(editionId, enabled) {
     // LOC : membres des équipes organisation qui ont un badge.
     const loc = listOrganisationBadgeHolders(teams);
     const locEmails = new Set(loc.map((holder) => emailKey(holder.email)).filter(Boolean));
-    // Bénévoles : affectation confirmée ; une personne aussi au LOC n'est comptée qu'au LOC.
+    // Bénévoles : e-mail d'affectation envoyé ; une personne aussi au LOC n'est comptée qu'au LOC.
     const volunteers = buildAccreditationUsers(users.rows, teamAssignments).filter(
       (volunteer) =>
-        getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0 && !locEmails.has(emailKey(volunteer.email)),
+        getInformedAccreditationRoleNames(volunteer, normalizeComparableValue).length > 0 && !locEmails.has(emailKey(volunteer.email)),
     );
     const vip = doorEntries.filter((entry) => entry.isVip);
     const lists = doorEntries.filter((entry) => !entry.isVip);
@@ -201,7 +201,7 @@ export function FinalCount({ year, latestSold, coque, previousYear, previous, tr
               title={coque?.note}
             />
             <Row label={tr("Guichets — listes de la caisse", "Box office — cash desk lists")} sub={listsSub} value={app?.lists.planned} admitted={app?.lists.admitted} previous={null} />
-            <Row label={tr("Bénévoles", "Volunteers")} sub={tr("affectation confirmée", "confirmed assignment")} value={app?.volunteers} previous={prevDay?.volunteers} />
+            <Row label={tr("Bénévoles", "Volunteers")} sub={tr("e-mail d'affectation envoyé", "assignment e-mail sent")} value={app?.volunteers} previous={prevDay?.volunteers} />
             <Row label="LOC" sub={tr("équipes organisation avec badge", "organisation teams with a badge")} value={app?.loc} previous={prevDay?.loc} />
             <Row label="VIP" sub={tr("inscriptions VIP et accompagnants", "VIP registrations and companions")} value={app?.vip.planned} admitted={app?.vip.admitted} previous={prevDay?.vip} />
             <Row label={tr("Juges", "Judges")} value={app?.judges} previous={prevDay?.judges} />

@@ -198,7 +198,6 @@ const volunteerWorkflowStatusOptions = [
   "Candidature reçue",
   "Affecté",
   "Informé",
-  "Confirmé",
   "Annulé",
 ];
 // Autour du meeting (Margot, 08/12/2026) : deux tâches seulement, surtout

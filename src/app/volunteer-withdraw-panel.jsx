@@ -1,10 +1,9 @@
 // Encadré « Me désister » de l'espace bénévole. Un bénévole qui ne peut plus
-// venir n'avait aucun moyen de le dire (ni bouton, ni contact) : il envoie ici
-// une demande, enregistrée sur sa fiche (withdrawalRequestedAt / Reason). Les
-// admins reçoivent une notification et voient la demande dans la liste des
-// bénévoles, où ils confirment avec « Désister ».
+// venir le dit ici (withdrawalRequestedAt / Reason sur sa fiche). Le serveur
+// (functions/src/volunteer-withdrawal.js) le retire aussitôt de ses équipes et
+// prévient l'organisation : remplaçant à trouver, badge à récupérer.
 import { useState } from "react";
-import { deleteField, doc, serverTimestamp, updateDoc } from "firebase/firestore";
+import { doc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { useAuth } from "../context/auth-context";
 import { useLinksPageSettings } from "../site/site-hooks";
@@ -59,14 +58,14 @@ export function VolunteerWithdrawPanel() {
       <div className="volunteer-withdraw__head">
         <h2>{tr("Vous ne pouvez plus venir ?", "Can't make it anymore?")}</h2>
         {cancelled ? (
-          <p className="volunteer-withdraw__text">{tr("Votre désistement est enregistré. Merci de nous avoir prévenus.", "Your withdrawal is recorded. Thank you for letting us know.")}</p>
+          <p className="volunteer-withdraw__text">{tr("Votre désistement est enregistré et vous n'êtes plus dans une équipe. Merci de nous avoir prévenus. Si finalement vous pouvez venir, écrivez-nous.", "Your withdrawal is recorded and you are no longer in a team. Thank you for letting us know. If you can come after all, please email us.")}</p>
         ) : requested ? (
           <p className="volunteer-withdraw__text">
-            {tr("Votre demande de désistement a été envoyée à l'organisation. Elle sera confirmée sous peu.", "Your withdrawal request was sent to the organisers. It will be confirmed shortly.")}
+            {tr("Votre désistement est envoyé à l'organisation.", "Your withdrawal has been sent to the organisers.")}
           </p>
         ) : (
           <p className="volunteer-withdraw__text">
-            {tr("Prévenez-nous dès que possible : nous pourrons vous remplacer dans votre équipe.", "Let us know as soon as possible so we can replace you in your team.")}
+            {tr("Prévenez-nous dès que possible : vous serez retiré(e) de votre équipe et nous chercherons un remplaçant.", "Let us know as soon as possible: you will be removed from your team and we will look for a replacement.")}
           </p>
         )}
       </div>
@@ -97,17 +96,6 @@ export function VolunteerWithdrawPanel() {
             </button>
           </div>
         </div>
-      ) : null}
-
-      {!cancelled && requested ? (
-        <button
-          className="button button--secondary button--small"
-          type="button"
-          disabled={busy}
-          onClick={() => save({ withdrawalRequestedAt: deleteField(), withdrawalReason: deleteField() })}
-        >
-          {tr("Finalement je viens : annuler ma demande", "I can come after all: cancel my request")}
-        </button>
       ) : null}
 
       {error ? <p className="form-error">{error}</p> : null}

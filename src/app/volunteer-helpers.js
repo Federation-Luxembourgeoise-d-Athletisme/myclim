@@ -206,12 +206,13 @@ function buildVolunteerApplicationPayload({ currentUser, formData, status }) {
 
 function deriveVolunteerWorkflowStatus(application = {}) {
   const explicitWorkflowStatus = String(application?.workflowStatus || "").trim();
+  // « Confirmé » n'existe plus (Margot, 16/12/2026) : ancien dossier = informé.
+  if (normalizeRole(explicitWorkflowStatus) === "confirme") return "Informé";
   if (explicitWorkflowStatus) return explicitWorkflowStatus;
 
   const normalizedStatus = normalizeRole(application?.status);
   if (normalizedStatus === "annule") return "Annulé";
-  if (normalizedStatus === "confirme") return "Confirmé";
-  if (normalizedStatus === "informe") return "Informé";
+  if (["confirme", "informe"].includes(normalizedStatus)) return "Informé";
   if (normalizedStatus === "affecte") return "Affecté";
 
   const assignedRoles = normalizeSubRoleList(

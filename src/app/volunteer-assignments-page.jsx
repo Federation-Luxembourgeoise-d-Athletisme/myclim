@@ -5,7 +5,7 @@ import { db } from "../services/firebase";
 import { TEAM_CONFIGURATION_DOC_PATH, VOLUNTEER_ALERT_LOG_DOC_PATH, platformRoleOptions } from "./seed-data";
 import { defaultTeamRoles, getAvailableTeamRoles, normalizeTeamConfigurationPayload } from "./team-config";
 import { mapVolunteerApplicationToAdminVolunteer } from "./volunteer-helpers";
-import { useVolunteerApplicationsList } from "./volunteer-hooks";
+import { useVolunteerAlertLog, useVolunteerApplicationsList } from "./volunteer-hooks";
 import { useAuth } from "../context/auth-context";
 import { getVolunteerRoleOptionNames, useActiveEdition, useVolunteerRoleOptions } from "./edition";
 import { getActiveRoles } from "./navigation";
@@ -35,6 +35,7 @@ import {
   getAssignedTeams,
   getMemberRole,
   getStatusAfterInform,
+  listReplacementsNeeded,
   needsInforming,
   sameName,
   wasInformedOfTeam,
@@ -202,6 +203,9 @@ export function VolunteerAssignmentsPage({
   );
   const activeVolunteers = useMemo(() => volunteers.filter((volunteer) => volunteer.workflowStatus !== "Annulé"), [volunteers]);
   const toInform = useMemo(() => activeVolunteers.filter(needsInforming), [activeVolunteers]);
+  // Désistements dont la place est encore vide : à remplacer.
+  const { entries: alertEntries } = useVolunteerAlertLog(true);
+  const replacementsNeeded = useMemo(() => listReplacementsNeeded(alertEntries, board, volunteers), [alertEntries, board, volunteers]);
   const totals = useMemo(
     () =>
       board
@@ -702,6 +706,19 @@ export function VolunteerAssignmentsPage({
           {sending ? tr("Envoi…", "Sending…") : tr(`Envoyer tous les e-mails (${toInform.length})`, `Send all e-mails (${toInform.length})`)}
         </button>
       </div>
+
+      {replacementsNeeded.length ? (
+        <div className="assign-status assign-status--error" role="alert">
+          <strong>{tr(`Remplaçant à trouver (${replacementsNeeded.length})`, `Replacement needed (${replacementsNeeded.length})`)}</strong>
+          {replacementsNeeded.map((item) => (
+            <div key={item.key}>
+              {item.name} {tr("s'est désisté(e) :", "withdrew:")}{" "}
+              <button className="tw-link" type="button" onClick={() => selectTeam(item.teamId)}>{item.teamName}</button>
+              {item.wasLead ? tr(" (chef d'équipe)", " (team lead)") : ""}
+            </div>
+          ))}
+        </div>
+      ) : null}
 
       {status ? <p className={`assign-status assign-status--${status.tone}`}>{status.text}</p> : null}
 

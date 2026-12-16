@@ -169,6 +169,27 @@ function buildTeamBoard(teams = [], volunteers = []) {
   });
 }
 
+// Désistements encore à remplacer (Margot, 16/12/2026) : lus dans le journal
+// d'alertes, une ligne par équipe quittée. La ligne disparaît d'elle-même quand
+// l'équipe est de nouveau complète (chef compris si c'était un chef) ou si la
+// personne est revenue.
+function listReplacementsNeeded(alertEntries = [], board = [], volunteers = []) {
+  const cancelledIds = new Set(volunteers.filter(isCancelled).map((volunteer) => volunteer.id));
+  const seen = new Set();
+  return alertEntries
+    .filter((alert) => alert.alertType === "withdrawal" && cancelledIds.has(alert.volunteerId))
+    .flatMap((alert) =>
+      (alert.previousRoles || []).flatMap((teamName) => {
+        const entry = board.find((item) => sameName(item.team.roleName, teamName));
+        const key = `${alert.volunteerId}|${entry?.team.id}`;
+        const wasLead = getMemberRole({ teamRoleAssignments: alert.previousTeamRoleAssignments }, teamName) === TEAM_LEAD_ROLE;
+        if (!entry || seen.has(key) || !(entry.missing > 0 || (wasLead && entry.missingLead))) return [];
+        seen.add(key);
+        return [{ key, name: alert.volunteerName, teamId: entry.team.id, teamName: entry.team.roleName, wasLead }];
+      }),
+    );
+}
+
 // Équipes suggérées pour un bénévole : préférence exprimée (+2), toutes les
 // langues demandées par l'équipe parlées (+1), place encore libre (+1). Les
 // équipes où il est déjà sont exclues ; une équipe qui ne correspond ni aux
@@ -226,6 +247,7 @@ export {
   getAssignedTeams,
   getMemberRole,
   getStatusAfterInform,
+  listReplacementsNeeded,
   sameName,
   needsInforming,
   suggestTeams,

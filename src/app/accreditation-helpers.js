@@ -44,10 +44,23 @@ function getAccreditationFinalZoneIds({ assignedRoles, roles, zones, roleZoneAss
     });
 }
 
-function buildAccreditationUsers(users, teamAssignments) {
-  const usersById = new Map();
+const personKey = (person) => [person?.email, person?.lastName].map((value) => String(value || "").trim().toLowerCase()).join("|");
 
-  users.forEach((user) => {
+// applications (facultatif) : fiches bénévoles ; celles sans compte MyCLIM
+// donnent aussi un badge, et restent connues une fois retirées de leur équipe
+// (badge imprimé à récupérer).
+function buildAccreditationUsers(users, teamAssignments, applications = []) {
+  const usersById = new Map();
+  const accountless = applications
+    .filter((application) => !application?.uid)
+    .map((application) => ({
+      ...application,
+      uid: application.id,
+      userTypes: ["benevole"],
+      assignedTeams: Array.isArray(application.assignedRoles) ? application.assignedRoles : [application.assignedRole].filter(Boolean),
+    }));
+
+  [...users, ...accountless].forEach((user) => {
     const assignedRoles = normalizeSubRoles(
       Array.isArray(user?.assignedTeams) ? user.assignedTeams : user?.assignedRole ? [user.assignedRole] : [],
     );
@@ -77,8 +90,14 @@ function buildAccreditationUsers(users, teamAssignments) {
   });
 
   teamAssignments.forEach((assignment) => {
-    const userId = String(assignment?.id || "").trim();
-    if (!userId) return;
+    const assignmentId = String(assignment?.id || "").trim();
+    if (!assignmentId) return;
+    // Compte activé après l'affectation : l'équipe garde encore l'ancien
+    // identifiant de la fiche. Même e-mail et même nom : une seule personne.
+    const sameUser = usersById.has(assignmentId)
+      ? null
+      : [...usersById.values()].find((user) => assignment.email && personKey(user) === personKey(assignment));
+    const userId = sameUser?.id || assignmentId;
 
     const existing = usersById.get(userId) ?? {
       id: userId,
@@ -91,7 +110,7 @@ function buildAccreditationUsers(users, teamAssignments) {
       assignedRoles: [],
       assignedRole: "",
       assignmentStatus: "Proposé",
-      workflowStatus: "",
+      workflowStatus: String(assignment?.workflowStatus || ""),
       teamRole: "Bénévole",
       teamRoleAssignments: {},
     };
@@ -101,6 +120,7 @@ function buildAccreditationUsers(users, teamAssignments) {
 
     usersById.set(userId, {
       ...existing,
+      workflowStatus: sameUser ? String(assignment?.workflowStatus || existing.workflowStatus) : existing.workflowStatus,
       assignedRoles: nextAssignedRoles,
       assignedRole: nextAssignedRole,
       assignmentStatus:
@@ -133,14 +153,18 @@ function buildAccreditationRoleLabel(roleNames = []) {
   return `${roleNames.slice(0, -1).join(", ")} et ${roleNames[roleNames.length - 1]}`;
 }
 
-function isAccreditationRoleConfirmed(volunteer, normalizeComparableValue) {
+// Margot, 16/12/2026 : plus de confirmation à la main. Le badge est à imprimer
+// dès que l'e-mail d'affectation est parti (« Informé »). « Confirmé » reste
+// accepté : anciens dossiers et personnes ajoutées directement à une équipe.
+function isAccreditationRoleInformed(volunteer, normalizeComparableValue) {
   const assignmentStatus = normalizeComparableValue(volunteer?.assignmentStatus);
   const workflowStatus = normalizeComparableValue(volunteer?.workflowStatus);
-  return assignmentStatus === "confirme" || workflowStatus === "confirme";
+  if (workflowStatus === "annule") return false;
+  return assignmentStatus === "confirme" || ["informe", "confirme"].includes(workflowStatus);
 }
 
-function getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue) {
-  return isAccreditationRoleConfirmed(volunteer, normalizeComparableValue)
+function getInformedAccreditationRoleNames(volunteer, normalizeComparableValue) {
+  return isAccreditationRoleInformed(volunteer, normalizeComparableValue)
     ? normalizeSubRoles(volunteer?.assignedRoles || [volunteer?.assignedRole].filter(Boolean))
     : [];
 }
@@ -149,7 +173,7 @@ function getBadgeRoleLabel(volunteer, override, normalizeComparableValue) {
   const manualLabel = String(override?.badgeLabel || "").trim();
   if (manualLabel) return manualLabel;
 
-  const confirmedRoles = getConfirmedAccreditationRoleNames(volunteer, normalizeComparableValue);
+  const confirmedRoles = getInformedAccreditationRoleNames(volunteer, normalizeComparableValue);
   if (confirmedRoles.length) return buildAccreditationRoleLabel(confirmedRoles);
 
   const assignedRoles = normalizeSubRoles(volunteer?.assignedRoles || [volunteer?.assignedRole].filter(Boolean));
@@ -718,7 +742,7 @@ export {
   getAccreditationFinalZoneIds,
   getAccreditationStatusClass,
   getBadgeRoleLabel,
-  getConfirmedAccreditationRoleNames,
+  getInformedAccreditationRoleNames,
   sortAccreditationZones,
   toggleIdInList,
 };

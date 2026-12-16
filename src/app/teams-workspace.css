@@ -229,3 +229,6 @@
 .tw-panel.tw-main > :first-child { border-top-left-radius: 12px; border-top-right-radius: 12px; }
 .tw-panel.tw-main > :last-child { border-bottom-left-radius: 12px; border-bottom-right-radius: 12px; }
 .tw-add .assign-pick { position: relative; z-index: 30; }
+
+/* Équipe citée dans l'alerte « Remplaçant à trouver » : clic = ouvrir l'équipe. */
+.tw-link { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
