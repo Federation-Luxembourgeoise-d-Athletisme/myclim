@@ -38,7 +38,7 @@ const INITIAL_INFO_BY_EDITION = {
 };
 
 // Intervenants connus avant la mise en ligne de la page (Margot, 16/12/2026) :
-// seul Charel Grethen est confirmé, donc seul visible du public.
+// seuls les confirmés (Charel Grethen, et Margot à l'animation) sont publics.
 // Affichés tant que la liste de l'édition n'a jamais été modifiée à l'écran.
 const INITIAL_SPEAKERS_BY_EDITION = {
   2027: {
@@ -68,6 +68,15 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       title: "Directeur marketing, CMCM",
       titleEn: "Marketing director, CMCM",
       createdAt: 3,
+    },
+    "margot-laporte": {
+      firstName: "Margot",
+      lastName: "Laporte",
+      role: "moderator",
+      status: "confirmed",
+      title: "Communication Manager FLA et Meeting Manager CMCM Luxembourg Indoor Meeting",
+      titleEn: "Communication Manager FLA and Meeting Manager CMCM Luxembourg Indoor Meeting",
+      createdAt: 4,
     },
   },
 };
@@ -197,6 +206,8 @@ function countGuests(guests) {
 
 /** Contenu public de la page d'invitation : intervenants confirmés seulement. */
 function buildPublicConferencePage({ editionId, info, speakers, open }) {
+  const confirmed = speakers.filter((speaker) => speaker.status === "confirmed");
+  const toPublic = (speaker) => ({ name: [speaker.firstName, speaker.lastName].filter(Boolean).join(" "), title: speaker.title, titleEn: speaker.titleEn });
   return {
     editionId,
     open: open === true,
@@ -210,9 +221,8 @@ function buildPublicConferencePage({ editionId, info, speakers, open }) {
     room: info.room,
     lunchOffered: info.lunchOffered,
     programme: info.programme.filter((row) => row.title).map(({ time, title, titleEn }) => ({ time, title, titleEn })),
-    speakers: speakers
-      .filter((speaker) => speaker.status === "confirmed")
-      .map((speaker) => ({ name: [speaker.firstName, speaker.lastName].filter(Boolean).join(" "), title: speaker.title, titleEn: speaker.titleEn })),
+    speakers: confirmed.filter((speaker) => speaker.role !== "moderator").map(toPublic),
+    moderators: confirmed.filter((speaker) => speaker.role === "moderator").map(toPublic),
   };
 }
 

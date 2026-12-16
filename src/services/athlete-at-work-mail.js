@@ -11,6 +11,10 @@ const isEnglish = (language) => String(language || "fr").trim().toLowerCase() !=
 
 function conferenceFacts(page, en) {
   const language = en ? "en" : "fr";
+  const people = (list) => (list || []).map((person) => {
+    const title = pickConferenceText(person, "title", language);
+    return title ? `${person.name} (${title})` : person.name;
+  });
   return {
     theme: pickConferenceText(page, "theme", language),
     date: formatConferenceDate(page.date, language),
@@ -18,10 +22,8 @@ function conferenceFacts(page, en) {
       ? `${formatConferenceTime(page.start, "en")} to ${formatConferenceTime(page.end, "en")}`
       : `de ${formatConferenceTime(page.start, "fr")} à ${formatConferenceTime(page.end, "fr")}`,
     place: getConferencePlace(page),
-    speakers: (page.speakers || []).map((speaker) => {
-      const title = pickConferenceText(speaker, "title", language);
-      return title ? `${speaker.name} (${title})` : speaker.name;
-    }),
+    speakers: people(page.speakers),
+    moderators: people(page.moderators),
   };
 }
 
@@ -31,13 +33,14 @@ function factLines(facts, en) {
     ["Date", `${facts.date}, ${facts.time}`],
     [en ? "Venue" : "Lieu", facts.place],
     facts.speakers.length ? [en ? "With" : "Avec", facts.speakers.join(", ")] : null,
+    facts.moderators.length ? [en ? "Moderator" : "Animation", facts.moderators.join(", ")] : null,
   ].filter(Boolean);
 }
 
 const factsHtml = (lines) => `
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;border-collapse:collapse;background:#f6f9fc;border:1px solid #dbe4f0;">
     ${lines.map(([label, value]) => `<tr>
-      <td style="padding:8px 8px 8px 16px;width:70px;vertical-align:top;font-size:14px;line-height:1.6;color:#5d6b82;">${label}</td>
+      <td style="padding:8px 8px 8px 16px;width:84px;vertical-align:top;font-size:14px;line-height:1.6;color:#5d6b82;">${label}</td>
       <td style="padding:8px 16px 8px 8px;font-size:15px;line-height:1.6;font-weight:700;">${escapeMailHtml(value)}</td>
     </tr>`).join("")}
   </table>`;

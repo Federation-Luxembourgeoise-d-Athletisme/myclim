@@ -33,6 +33,7 @@ const COPY = {
     time: "Horaire",
     place: "Lieu",
     speakers: "Intervenants",
+    moderator: "Animation",
     programme: "Programme",
     formTitle: "Je m'inscris",
     formNote: "Une inscription par personne. * obligatoire",
@@ -69,6 +70,7 @@ const COPY = {
     time: "Time",
     place: "Venue",
     speakers: "Speakers",
+    moderator: "Moderator",
     programme: "Programme",
     formTitle: "Register",
     formNote: "One registration per person. * required",
@@ -154,7 +156,7 @@ function Notice({ title, body }) {
 
 function ConferenceIntro({ page, lang, copy }) {
   const theme = pickConferenceText(page, "theme", lang);
-  const speakers = page.speakers || [];
+  const people = [[copy.speakers, page.speakers], [copy.moderator, page.moderators]].filter(([, list]) => list?.length);
   const programme = page.programme || [];
   return (
     <section className="vipp-card aawp-intro">
@@ -171,17 +173,17 @@ function ConferenceIntro({ page, lang, copy }) {
           <div><dt>{copy.time}</dt><dd>{formatConferenceTime(page.start, lang)} – {formatConferenceTime(page.end, lang)}</dd></div>
           <div><dt>{copy.place}</dt><dd>{getConferencePlace(page)}</dd></div>
         </dl>
-        {speakers.length ? (
-          <>
-            <h3>{copy.speakers}</h3>
+        {people.map(([label, list]) => (
+          <div key={label}>
+            <h3>{label}</h3>
             <ul className="aawp-speakers">
-              {speakers.map((speaker) => {
+              {list.map((speaker) => {
                 const title = pickConferenceText(speaker, "title", lang);
                 return <li key={speaker.name}><strong>{speaker.name}</strong>{title ? <span>{title}</span> : null}</li>;
               })}
             </ul>
-          </>
-        ) : null}
+          </div>
+        ))}
         {programme.length ? (
           <>
             <h3>{copy.programme}</h3>

@@ -58,7 +58,7 @@ test('counts leave cancelled guests out, speakers keep their creation order', ()
 });
 
 test('speakers confirmed beforehand show until the list is edited, then only the stored list counts', () => {
-  assert.deepEqual(listSpeakers(pendingInitialSpeakers({}, '2027')).map((s) => [s.lastName, s.status]), [['Grethen', 'confirmed'], ['Simons', 'asked'], ['Seyler', 'asked']]);
+  assert.deepEqual(listSpeakers(pendingInitialSpeakers({}, '2027')).map((s) => [s.lastName, s.status]), [['Grethen', 'confirmed'], ['Simons', 'asked'], ['Seyler', 'asked'], ['Laporte', 'confirmed']]);
   assert.deepEqual(pendingInitialSpeakers({ speakersSaved: true }, '2027'), {});
   assert.deepEqual(pendingInitialSpeakers({}, '2028'), {});
 });
@@ -73,9 +73,10 @@ test('theme is proposed until the info is saved, and can be emptied afterwards',
 
 test('public page shows confirmed speakers only, without private fields', () => {
   const info = normalizeConferenceInfo({ theme: 'T', notes: 'secret', programme: [{ time: '11:00', title: 'Talk', who: 'Jane' }, { time: '12:00' }] }, { date: '2027-01-15' });
-  const speakers = listSpeakers({ a: { firstName: 'A', lastName: 'B', status: 'confirmed', email: 'a@b.test', notes: 'secret' }, c: { firstName: 'C', status: 'asked' } });
+  const speakers = listSpeakers({ a: { firstName: 'A', lastName: 'B', status: 'confirmed', email: 'a@b.test', notes: 'secret' }, c: { firstName: 'C', status: 'asked' }, m: { firstName: 'M', role: 'moderator', status: 'confirmed' } });
   const page = buildPublicConferencePage({ editionId: '2027', info, speakers, open: true });
   assert.deepEqual(page.speakers, [{ name: 'A B', title: '', titleEn: '' }]);
+  assert.deepEqual(page.moderators, [{ name: 'M', title: '', titleEn: '' }]);
   assert.deepEqual(page.programme, [{ time: '11:00', title: 'Talk', titleEn: '' }]);
   assert.doesNotMatch(JSON.stringify(page), /secret|a@b\.test|Jane/);
   assert.equal(samePublicPage({ ...page, speakers: [{ titleEn: '', title: '', name: 'A B' }], updatedAt: 1 }, page), true);
