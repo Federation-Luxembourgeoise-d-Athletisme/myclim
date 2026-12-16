@@ -1,0 +1,36 @@
+/* Guide des bénévoles (/volunteer-roadbook) : habillage de la page liens. */
+.vg-note { margin: 0 0 12px; padding: 14px 16px; font-size: 15px; }
+.vg-note--draft { background: #fff6e0; color: #6b4a00; font-size: 14px; }
+
+.vg-mine a { display: grid; gap: 2px; padding: 14px 16px; border-radius: 12px; background: #10253d; color: #fff; text-decoration: none; }
+.vg-mine a b { font-size: 17px; }
+.vg-mine a span { font-size: 14px; color: #d5dee7; }
+.vg-mine p { margin: 8px 2px 0; font-size: 14px; color: #4a5d6c; }
+
+.vg-section h2 { margin: 12px 2px 8px; font-size: 19px; line-height: 1.25; color: #10253d; }
+.vg-section--urgent h2 { color: #c8102e; }
+.vg-card { display: block; margin: 0; padding: 0 16px; list-style: none; }
+.vg-card > * + * { border-top: 1px solid #e3e8ec; }
+.vg-card li { display: grid; grid-template-columns: 48px minmax(0, 1fr); gap: 10px; padding: 12px 0; }
+.vg-card time { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; color: #c8102e; line-height: 1.4; }
+.vg-icon { font-size: 22px; line-height: 1.2; }
+.vg-card b { font-size: 16px; line-height: 1.35; color: #10253d; }
+.vg-card p { margin: 3px 0 0; font-size: 15px; line-height: 1.45; color: #3c4c5a; overflow-wrap: anywhere; }
+
+.vg-urgent summary { display: flex; align-items: center; gap: 12px; min-height: 52px; cursor: pointer; list-style: none; }
+.vg-urgent summary::-webkit-details-marker { display: none; }
+.vg-urgent summary > span { font-size: 22px; }
+.vg-urgent summary::after { content: "+"; margin-left: auto; font-size: 22px; color: #4a5d6c; }
+.vg-urgent[open] summary::after { content: "–"; }
+.vg-urgent > div { padding: 0 0 14px 34px; }
+
+.vg-link { display: inline-flex; align-items: center; min-height: 36px; margin-top: 4px; font-size: 15px; font-weight: 700; color: #c8102e; }
+.vg-link--call { min-height: 44px; margin-top: 10px; padding: 0 18px; border-radius: 8px; background: #c8102e; color: #fff; text-decoration: none; }
+
+/* Étiquettes réduites (zoom) : à taille normale elles se chevauchent sur téléphone. */
+.vg-map__plan { display: block; padding: 10px 30px 10px 10px; }
+.vg-map__plan > * { zoom: .72; }
+.vg-map__legend { display: block; margin-top: 8px; padding: 0 16px; }
+.vg-map__legend summary { padding: 12px 0; font-size: 15px; font-weight: 700; color: #10253d; cursor: pointer; }
+.vg-map__legend[open] { padding-bottom: 14px; }
+.vg-thanks { margin: 24px 0 8px; text-align: center; font-size: 16px; font-weight: 700; color: #10253d; }

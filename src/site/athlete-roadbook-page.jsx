@@ -624,8 +624,13 @@ function AthleteRoadbookPage() {
               {edition?.venue ? <span>📍 {edition.venue}</span> : null}
               {roadbook.hotel ? <span>🏨 {roadbook.hotel}</span> : null}
             </div>
-            {/* Accès directs aux réservations (kiné, places invités, places en plus). */}
+            {/* Accès directs : résultats (badges athlètes imprimés sans ce QR), puis réservations. */}
             <div className="rb-quick">
+              {liveResultsUrl ? (
+                <a className="rb-quick__btn rb-quick__btn--primary" href={liveResultsUrl} target="_blank" rel="noreferrer">
+                  ⏱️ {labels.liveResults}
+                </a>
+              ) : null}
               <a className="rb-quick__btn rb-quick__btn--primary" href="#physio">💆 {labels.quickPhysio}</a>
               <a className="rb-quick__btn" href="#tickets">🎟️ {labels.quickTickets}</a>
               {extraTicketsUrl ? (

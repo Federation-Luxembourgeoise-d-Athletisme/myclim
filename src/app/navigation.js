@@ -10,6 +10,7 @@ const APP_ROUTES = {
   documents: "/app/documents",
   applications: "/app/candidatures",
   teams: "/app/equipes",
+  volunteerGuide: "/app/guide-benevoles",
   entries: "/app/athletes",
   transport: "/app/transport",
   roadbook: "/app/roadbook",
@@ -156,6 +157,7 @@ const LINKS = {
   documents: () => makeLink(APP_ROUTES.documents, "navDocuments", "Documents", "folder"),
   applications: () => makeLink(APP_ROUTES.applications, "navApplications", "Candidatures", "users"),
   teams: () => makeLink(APP_ROUTES.teams, "navTeamsAssignments", "Équipes & affectations", "grid"),
+  volunteerGuide: () => makeLink(APP_ROUTES.volunteerGuide, "navVolunteerGuide", "Guide des bénévoles", "folder"),
   entries: () => makeLink(APP_ROUTES.entries, "navEntries", "Engagés", "users"),
   transport: () => makeLink(APP_ROUTES.transport, "navAthleteTransport", "Transport", "pin"),
   roadbook: () => makeLink(APP_ROUTES.roadbook, "navRoadbook", "Roadbook", "folder"),
@@ -272,7 +274,7 @@ function buildNavigationFromRoles(roles, options = {}) {
       LINKS.home(),
       section("mySpace", [options.hasOrganisationTeams && "myPlanning", "myExpenseClaims"]),
       section("steering", ["edition", "planning", "ticketSales", "budget", "expenseClaims", "documents"]),
-      section("volunteers", ["applications", "teams"]),
+      section("volunteers", ["applications", "teams", "volunteerGuide"]),
       section("athletes", ["entries", "transport", "roadbook", "visaLetters", "physio", "results"]),
       section("animation", ["animation"]),
       section("preprogram", ["u14", "nationalRaces", "businessRace", "celebrityRace", "athleteAtWork"]),
@@ -288,7 +290,7 @@ function buildNavigationFromRoles(roles, options = {}) {
       LINKS.home(),
       section("mySpace", personalLinkKeys(roles, options)),
       section("steering", [has("gestionnaire_site") && "edition", "planning", "ticketSales", has("budget") && "budget", has("budget") && "expenseClaims", "documents"]),
-      section("volunteers", ["applications", "teams"]),
+      section("volunteers", ["applications", "teams", "volunteerGuide"]),
       // Engagés en lecture seule (modifs et imports : admin / meeting director).
       section("athletes", [
         "entries",

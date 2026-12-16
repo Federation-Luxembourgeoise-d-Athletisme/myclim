@@ -1,0 +1,18 @@
+/* Admin « Guide des bénévoles » : lignes compactes FR | EN. */
+.vga-section h3 { margin: 18px 0 4px; font-size: 14px; color: #10253d; }
+.vga-section h3 button { margin-left: 10px; padding: 2px 6px; font: inherit; font-size: 12px; font-weight: 600; color: #4a5d6c; background: none; border: 0; cursor: pointer; }
+.vga-section h3 button:hover { color: #10253d; text-decoration: underline; }
+.vga-row { display: grid; grid-template-columns: 62px minmax(0, 1fr) minmax(0, 1fr) 170px; gap: 8px; padding: 8px 0; border-top: 1px solid #e3e5ea; }
+.vga-row__text { display: grid; gap: 4px; align-content: start; }
+.vga .vga-row input,
+.vga .vga-row textarea { width: 100%; min-height: 0; margin: 0; padding: 4px 8px; font: inherit; font-size: 13px; line-height: 1.4; color: #10253d; background: #fff; border: 1px solid #cfd8df; border-radius: 5px; box-shadow: none; }
+.vga .vga-row input { height: 30px; }
+.vga .vga-row__text input { font-weight: 600; }
+.vga .vga-row textarea { resize: vertical; field-sizing: content; }
+.vga-row__end span { display: flex; }
+.vga-row__end em { font-size: 12px; font-style: normal; font-weight: 600; color: #9a5b00; }
+.vga .bma-remove:disabled { opacity: .3; cursor: default; }
+@media (max-width: 800px) {
+  .vga-row { grid-template-columns: 62px minmax(0, 1fr); }
+  .vga-row > :nth-child(n + 3) { grid-column: 2; }
+}
