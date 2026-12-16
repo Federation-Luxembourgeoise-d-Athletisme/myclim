@@ -111,3 +111,10 @@
 .ctl-map h4 small { font-weight: 500; color: #8a9aa7; margin-left: 4px; }
 .ctl-map .coque-plan { border: 1px solid #e3e9ee; border-radius: 6px; }
 .ctl-map .coque-plan__el[data-id^="ctrl"] { cursor: pointer; }
+
+/* Lots VIP déjà imprimés (Badges › VIP) : ouvrir = liste des invités du lot. */
+.acc-vip-lot { border-top: 1px solid #e3e8ee; padding: 6px 0; font-size: 0.85rem; }
+.acc-vip-lot summary { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; cursor: pointer; }
+.acc-vip-lot summary .button { margin-left: auto; }
+.acc-vip-lot ul { list-style: none; margin: 6px 0 0; padding: 0 0 0 12px; }
+.acc-vip-lot li { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 2px 0; }
