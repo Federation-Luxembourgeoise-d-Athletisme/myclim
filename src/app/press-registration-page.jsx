@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { useState } from "react";
 import { addDoc, collection, serverTimestamp } from "firebase/firestore";
 import { NavLink } from "react-router-dom";
@@ -163,7 +164,7 @@ function PressRegistrationPage({ loadMailQueueModule }) {
           : ["zone-mixed"];
 
       await addDoc(collection(db, "pressRegistrations"), {
-        firstName: String(formData.firstName).trim(),
+        firstName: capitalizeFirstName(formData.firstName),
         lastName: String(formData.lastName).trim(),
         media: String(formData.media).trim(),
         role: String(formData.role).trim(),
@@ -193,7 +194,7 @@ function PressRegistrationPage({ loadMailQueueModule }) {
           await enqueueTransactionalMail(
             buildPressRegistrationConfirmationMail({
               email: emailAddress,
-              firstName: formData.firstName,
+              firstName: capitalizeFirstName(formData.firstName),
               requestType: formData.requestType,
             }),
           );

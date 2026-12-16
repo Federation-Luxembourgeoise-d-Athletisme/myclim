@@ -1,3 +1,5 @@
+import { capitalizeFirstName } from "./first-name.js";
+
 const VIP_TOUR_OPTIONS = [
   {
     value: "coque",
@@ -59,7 +61,7 @@ function normalizeVipChildren(children, max = VIP_MAX_CHILDREN) {
   if (!Array.isArray(children)) return [];
   return children
     .map((child) => ({
-      firstName: normalizeVipText(child?.firstName),
+      firstName: capitalizeFirstName(child?.firstName),
       lastName: normalizeVipText(child?.lastName),
       birthYear: normalizeVipText(child?.birthYear).replace(/\D/g, "").slice(0, 4),
     }))
@@ -147,13 +149,13 @@ function findMatchingVipInvitation(invitations = [], registration = {}) {
 
 function buildVipRegistrationPayload(formData = {}, overrides = {}) {
   return {
-    firstName: normalizeVipText(formData.firstName),
+    firstName: capitalizeFirstName(formData.firstName),
     lastName: normalizeVipText(formData.lastName),
     organization: normalizeVipText(formData.organization),
     email: normalizeVipText(formData.email).toLowerCase(),
     phone: normalizeVipText(formData.phone),
     vipTourChoice: normalizeVipText(formData.vipTourChoice) || "coque",
-    guestFirstName: normalizeVipText(formData.guestFirstName),
+    guestFirstName: capitalizeFirstName(formData.guestFirstName),
     guestLastName: normalizeVipText(formData.guestLastName),
     guestEmail: normalizeVipText(formData.guestEmail).toLowerCase(),
     // Accompagnant annoncé, même sans nom (« + 1 »).

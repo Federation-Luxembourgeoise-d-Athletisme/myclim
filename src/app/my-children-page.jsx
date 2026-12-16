@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { useState } from "react";
 import { doc, getDoc, serverTimestamp, updateDoc } from "firebase/firestore";
 import { AuthFormField } from "./form-components";
@@ -121,7 +122,7 @@ function MyChildrenPage(props) {
         parentEmail: currentUser?.email || "",
         bibNumber: childForm.bibNumber.trim(),
         club: childForm.club,
-        firstName: childForm.firstName.trim(),
+        firstName: capitalizeFirstName(childForm.firstName),
         lastName: childForm.lastName.trim(),
         notes: childForm.notes.trim(),
       });

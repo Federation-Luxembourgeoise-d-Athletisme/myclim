@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { useEffect, useState } from "react";
 import { createUserWithEmailAndPassword } from "firebase/auth";
 import {
@@ -82,7 +83,7 @@ export function InvitePage() {
       const profile = {
         uid,
         email: invitation.email,
-        firstName: firstName.trim(),
+        firstName: capitalizeFirstName(firstName),
         lastName: lastName.trim(),
         userTypes: roles.length ? roles : ["benevole"],
         // Les règles Firestore vérifient les rôles accordés contre cette invitation.
@@ -109,7 +110,7 @@ export function InvitePage() {
         createdAt: serverTimestamp(),
         updatedAt: serverTimestamp(),
         searchTokens: buildUserSearchTokens({
-          firstName: firstName.trim(),
+          firstName: capitalizeFirstName(firstName),
           lastName: lastName.trim(),
           email: invitation.email,
         }),

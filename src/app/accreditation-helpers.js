@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import accreditationPlanUrl from "../assets/accreditation-plan.png";
 import accreditationQrPhotosUrl from "../assets/accreditation-qr-photos.png";
 import accreditationQrResultsLiveAthleteUrl from "../assets/accreditation-qr-results-live-athlete.png";
@@ -74,7 +75,7 @@ function buildAccreditationUsers(users, teamAssignments, applications = []) {
     usersById.set(String(user.id || user.uid || "").trim(), {
       id: String(user.id || user.uid || "").trim(),
       uid: String(user.uid || user.id || "").trim(),
-      firstName: String(user.firstName || ""),
+      firstName: capitalizeFirstName(user.firstName),
       lastName: String(user.lastName || ""),
       email: String(user.email || ""),
       phone: String(user.phone || ""),
@@ -102,7 +103,7 @@ function buildAccreditationUsers(users, teamAssignments, applications = []) {
     const existing = usersById.get(userId) ?? {
       id: userId,
       uid: userId,
-      firstName: String(assignment?.firstName || ""),
+      firstName: capitalizeFirstName(assignment?.firstName),
       lastName: String(assignment?.lastName || ""),
       email: String(assignment?.email || ""),
       phone: String(assignment?.phone || ""),
