@@ -129,6 +129,8 @@ const WebsiteEditionPageScreen = lazyNamed(() => import("./app/website-admin-pag
 const WebsiteEmagazinePageScreen = lazyNamed(() => import("./app/website-emagazine-page"), "WebsiteEmagazinePage");
 const WebsiteLinksPageScreen = lazyNamed(() => import("./app/website-links-page"), "WebsiteLinksPage");
 const WebsiteQuizPageScreen = lazyNamed(() => import("./app/website-quiz-page"), "WebsiteQuizPage");
+const VolunteerGuidePage = lazyNamed(() => import("./site/volunteer-guide-page"), "VolunteerGuidePage");
+const VolunteerGuideAdminPageScreen = lazyNamed(() => import("./app/volunteer-guide-admin-page"), "VolunteerGuideAdminPage");
 const SiteBarMenu = lazyNamed(() => import("./site/site-bar-menu"), "SiteBarMenu");
 const BarMenuAdminPageScreen = lazyNamed(() => import("./app/bar-menu-admin-page"), "BarMenuAdminPage");
 const LiveResultsRedirect = lazyNamed(() => import("./site/live-results-redirect"), "LiveResultsRedirect");
@@ -556,6 +558,10 @@ function EditionPage() {
   );
 }
 
+function VolunteerGuideAdminPage() {
+  return <VolunteerGuideAdminPageScreen Panel={Panel} />;
+}
+
 function BarMenuAdminPage() {
   return <BarMenuAdminPageScreen Panel={Panel} />;
 }
@@ -714,6 +720,8 @@ export default function App() {
           <Route path="/links" element={<SiteLinks />} />
           {/* QR « Live results » des badges : adresse imprimée, ne pas la renommer. */}
           <Route path="/live-results" element={<LiveResultsRedirect />} />
+          {/* QR « Volunteer roadbook » des badges : adresse imprimée, ne pas la renommer. */}
+          <Route path="/volunteer-roadbook" element={<VolunteerGuidePage />} />
           <Route path="/menu" element={<SiteBarMenu />} />
           <Route path="/e-magazine/frame" element={<SiteEmagazineFrame />} />
           <Route path="/login" element={<LoginPage />} />
@@ -775,6 +783,7 @@ export default function App() {
                 <Route path="exports-urgence" element={<DocumentsPage view="emergency" />} />
                 <Route path="vip" element={<VipPage />} />
                 <Route path="roadbook" element={<AthleteRoadbookAdminPage />} />
+                <Route path="guide-benevoles" element={<VolunteerGuideAdminPage />} />
                 <Route path="caisse" element={<CashDeskAdminPage />} />
                 {/* Questionnaire spectateurs + feedback live (écran TV) : design/spectator-survey/. */}
                 <Route path="durabilite" element={<TabbedPage eyebrowKey="navSectionAccessDay" titleKey="navSustainability" title="Durabilité" tabs={[]} />}>

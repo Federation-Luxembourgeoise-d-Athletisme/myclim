@@ -14,6 +14,7 @@ import { useLanguage } from "./language-context";
 import { MyMeetingDayProgramme } from "./my-meeting-day-programme";
 import { VolunteerWithdrawPanel } from "./volunteer-withdraw-panel";
 import { useAuth } from "../context/auth-context";
+import { useVolunteerGuide } from "../site/volunteer-guide-hooks";
 
 const VIP_TOUR_GUIDE_TEAM_NAME = "Guides VIP";
 
@@ -23,6 +24,7 @@ function MyAssignmentsPage(props) {
   const { currentUser, userProfile } = useAuth();
   const { roles, teamAssignments, loading, error } = useTeamConfiguration();
   const { documents } = useDocumentsCollection(true);
+  const { guide: volunteerGuide } = useVolunteerGuide();
   const userIdentitySet = useMemo(
     () => buildUserIdentitySet(userProfile, currentUser),
     [buildUserIdentitySet, currentUser, userProfile],
@@ -155,6 +157,9 @@ function MyAssignmentsPage(props) {
           <p className="eyebrow">{t("assignmentsEyebrow")}</p>
           <h1>{t("assignmentsTitle")}</h1>
           <p>{t("assignmentsSubtitle")}</p>
+          {volunteerGuide.status === "published" ? (
+            <a className="button button--secondary button-link" href="/volunteer-roadbook">{t("navVolunteerGuide")}</a>
+          ) : null}
         </div>
       </section>
       {error ? <p className="status-note">{error}</p> : null}
