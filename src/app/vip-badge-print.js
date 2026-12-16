@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import meetingLogoPrincipalUrl from "../assets/accreditation-meeting-principal.png";
 import qrEmagazineUrl from "../assets/accreditation-qr-emagazine-athlete.png";
 import qrResultsLiveUrl from "../assets/accreditation-qr-results-live-athlete.png";
@@ -52,11 +53,11 @@ function buildVipBadgeItems(registrations = []) {
       {
         registrationId: registration.id,
         company,
-        firstName: String(registration.firstName || "").trim(),
+        firstName: capitalizeFirstName(registration.firstName),
         lastName: String(registration.lastName || "").trim(),
       },
     ];
-    const guestFirstName = String(registration.guestFirstName || "").trim();
+    const guestFirstName = capitalizeFirstName(registration.guestFirstName);
     const guestLastName = String(registration.guestLastName || "").trim();
     if (guestFirstName || guestLastName || registration.hasCompanion) {
       items.push({
@@ -69,13 +70,31 @@ function buildVipBadgeItems(registrations = []) {
     }
     // Enfants inscrits (formulaire /vip ou ajoutés par l'équipe) : un badge nominatif chacun.
     (Array.isArray(registration.children) ? registration.children : []).forEach((child) => {
-      const firstName = String(child?.firstName || "").trim();
+      const firstName = capitalizeFirstName(child?.firstName);
       const lastName = String(child?.lastName || "").trim();
       if (!firstName && !lastName) return;
       items.push({ registrationId: registration.id, company, firstName, lastName, isGuest: true });
     });
     return items;
   });
+}
+
+// Lots déjà imprimés, retrouvés par leur heure d'impression (badgePrintedAt,
+// la même pour tout le lot) : le plus récent d'abord. Sert à remettre en file
+// un lot raté, même imprimé avant que les lots VIP soient dans l'historique.
+function groupPrintedVipLots(registrations = []) {
+  const lots = new Map();
+  registrations
+    .filter((registration) => registration.badgePrintStatus === "imprime")
+    .forEach((registration) => {
+      const printedAt = String(registration.badgePrintedAt || "");
+      const lot = lots.get(printedAt) || { printedAt, printedBy: registration.badgePrintedBy || "", registrations: [] };
+      lot.registrations.push(registration);
+      lots.set(printedAt, lot);
+    });
+  return [...lots.values()]
+    .map((lot) => ({ ...lot, badgeCount: buildVipBadgeItems(lot.registrations).length }))
+    .sort((left, right) => right.printedAt.localeCompare(left.printedAt));
 }
 
 function renderVipBadge(item, editionYear) {
@@ -169,4 +188,4 @@ function buildVipBadgePrintMarkup(items, { editionYear = "" } = {}) {
   </html>`;
 }
 
-export { buildVipBadgeItems, buildVipBadgePrintMarkup };
+export { buildVipBadgeItems, buildVipBadgePrintMarkup, groupPrintedVipLots };

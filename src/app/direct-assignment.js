@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { addDoc, collection, doc, getDocs, limit, query, serverTimestamp, setDoc, where } from "firebase/firestore";
 import { db } from "../services/firebase";
 import { getAppBaseUrl } from "../services/app-url";
@@ -39,7 +40,7 @@ async function createDirectMember(
   const application = {
     editionId,
     uid: user?.id || "",
-    firstName: firstName.trim(),
+    firstName: capitalizeFirstName(firstName),
     lastName: lastName.trim(),
     email: normalizedEmail,
     phone: "",

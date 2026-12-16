@@ -1,3 +1,4 @@
+import { withCapitalizedFirstNames } from "../app/first-name";
 import { useEffect, useState } from "react";
 import {
   browserLocalPersistence,
@@ -385,7 +386,8 @@ export function AuthProvider({ children }) {
     return response?.data || null;
   }
 
-  async function createVolunteerApplication(formData) {
+  async function createVolunteerApplication(rawFormData) {
+    const formData = withCapitalizedFirstNames(rawFormData);
     const activeEditionId = await resolveActiveEditionId();
     const age = calculateAgeFromBirthDate(formData.birthDate);
 
@@ -514,7 +516,8 @@ export function AuthProvider({ children }) {
     return credential;
   }
 
-  async function createU14PreProgramRegistration(formData) {
+  async function createU14PreProgramRegistration(rawFormData) {
+    let formData = withCapitalizedFirstNames(rawFormData);
     const activeEditionId = await resolveActiveEditionId();
     // Déjà connecté (athlète, bénévole…) : on ajoute le rôle parent au compte
     // existant au lieu d'en créer un second avec la même adresse.
@@ -657,7 +660,8 @@ export function AuthProvider({ children }) {
   // Inscription aux courses nationales du pré-programme. Sans session, le
   // compte athlète est créé ; avec une session existante (bénévole, parent…),
   // on ajoute simplement le rôle athlète au profil. Une demande par épreuve.
-  async function createNationalRaceRegistration(formData) {
+  async function createNationalRaceRegistration(rawFormData) {
+    const formData = withCapitalizedFirstNames(rawFormData);
     const activeEditionId = await resolveActiveEditionId();
     const existingUser = auth.currentUser && !isTechnicalSessionUid(auth.currentUser.uid) ? auth.currentUser : null;
     const credential = existingUser
@@ -787,7 +791,8 @@ export function AuthProvider({ children }) {
     return credential;
   }
 
-  async function addU14ChildRegistration(formData) {
+  async function addU14ChildRegistration(rawFormData) {
+    const formData = withCapitalizedFirstNames(rawFormData);
     const parentUserId = auth.currentUser?.uid;
 
     if (!parentUserId) {

@@ -43,7 +43,7 @@ import { useActiveEdition } from "./edition";
 import { useMeetingEditions } from "./meeting-history-hooks";
 import { useLinksPageSettings } from "../site/site-hooks";
 import { PUBLIC_SITE_URL } from "./qr-link-sources";
-import { buildVipBadgeItems, buildVipBadgePrintMarkup } from "./vip-badge-print";
+import { buildVipBadgeItems, buildVipBadgePrintMarkup, groupPrintedVipLots } from "./vip-badge-print";
 import { getVipRegistrationDocRef, useVipRegistrations } from "./vip-registrations-hooks";
 import { db } from "../services/firebase";
 import { CoquePlanEditor } from "./coque-plan/coque-plan-editor";
@@ -1778,16 +1778,44 @@ function AccreditationsPage(props) {
     }
   }
 
+  function requeueVip(registrations) {
+    return updateVipBadgeStatus(registrations, "en_file", { badgePrintedAt: null, badgePrintedBy: null });
+  }
+
   async function finalizeVipPrintQueue() {
     if (!queuedVip.length) return;
     if (!reservePrintWindow()) return;
+    const printedAt = new Date().toISOString();
+    const badgeItems = buildVipBadgeItems(queuedVip);
+    // Le lot va aussi dans l'historique (Margot, 16/12/2026 : impression VIP
+    // ratée, aucun lot à annuler). volunteerId = fiche de l'invité.
+    const historyEntries = badgeItems.map((item, index) => ({
+      id: `${item.registrationId}-vip-${Date.now()}-${index}`,
+      volunteerId: item.registrationId,
+      name: `${item.firstName} ${item.lastName}`.trim() || "+1",
+      roleLabel: ["VIP", item.company].filter(Boolean).join(" · "),
+      roleNames: [],
+      zoneLabels: [],
+      printedAt,
+      generatedBy: getCurrentOperatorLabel(),
+      reviewStatus: "",
+      reviewComment: "",
+    }));
+    if (
+      !(await commitPrintBatch(
+        null,
+        { id: `vip-batch-${Date.now()}`, printedAt, generatedBy: getCurrentOperatorLabel(), items: historyEntries },
+        tr(`${badgeItems.length} badge(s) VIP imprimé(s).`, `${badgeItems.length} VIP badge(s) printed.`),
+      ))
+    )
+      return;
     openPrintWindow(
-      buildVipBadgePrintMarkup(buildVipBadgeItems(queuedVip), {
-        editionYear: /^d{4}$/.test(activeEditionId) ? activeEditionId : "",
+      buildVipBadgePrintMarkup(badgeItems, {
+        editionYear: /^\d{4}$/.test(activeEditionId) ? activeEditionId : "",
       }),
     );
     await updateVipBadgeStatus(queuedVip, "imprime", {
-      badgePrintedAt: new Date().toISOString(),
+      badgePrintedAt: printedAt,
       badgePrintedBy: getCurrentOperatorLabel(),
     });
   }
@@ -1911,6 +1939,7 @@ function AccreditationsPage(props) {
   const unprintedVip = vipRegistrations.filter(
     (registration) => (registration.badgePrintStatus || "non_imprime") === "non_imprime",
   );
+  const printedVipLots = groupPrintedVipLots(vipRegistrations);
   const queuedVipBadgeCount = buildVipBadgeItems(queuedVip).length;
   const selectedNonNominativeZoneLabels = selectedNonNominativeTemplate
     ? sortedZones
@@ -2211,6 +2240,12 @@ function AccreditationsPage(props) {
         ),
       );
       count += pressItems.length;
+      // VIP : statut gardé dans la fiche de l'invité ; retour dans la file.
+      const vipItems = vipRegistrations.filter(
+        (registration) => keys.has(registration.id) && registration.badgePrintStatus === "imprime" && registration.badgePrintedAt === batch.printedAt,
+      );
+      if (vipItems.length) await updateVipBadgeStatus(vipItems, "en_file", { badgePrintedAt: null, badgePrintedBy: null });
+      count += vipItems.length;
       setAccreditationStatus(tr(`${count} badge(s) repassé(s) « à imprimer ».`, `${count} badge(s) back to “to print”.`));
     } catch (error) {
       console.error("Annulation du lot impossible.", error);
@@ -4003,6 +4038,52 @@ function AccreditationsPage(props) {
                 {tr("Générer le PDF", "Generate the PDF")} ({queuedVipBadgeCount} badge{queuedVipBadgeCount > 1 ? "s" : ""})
               </button>
             </div>
+
+            {printedVipLots.length ? (
+              <>
+                <h3 className="acc-subtitle">{tr("Déjà imprimés", "Already printed")}</h3>
+                <p className="acc-people-muted">
+                  {tr(
+                    "Impression ratée ? Remettez le lot en file, ou ouvrez-le pour n'en reprendre qu'une partie, puis « Générer le PDF ».",
+                    "Failed print? Put the batch back in the queue, or open it to take only some of them, then “Generate the PDF”.",
+                  )}
+                </p>
+                {printedVipLots.map((lot) => (
+                  <details className="acc-vip-lot" key={lot.printedAt || "sans-date"}>
+                    <summary>
+                      <strong>{lot.printedAt ? formatDateTimeForDisplay(lot.printedAt) : tr("Sans date", "No date")}</strong>
+                      <span className="acc-people-muted">
+                        {tr(`${lot.badgeCount} badge(s) · ${lot.registrations.length} invité(s)`, `${lot.badgeCount} badge(s) · ${lot.registrations.length} guest(s)`)}
+                        {lot.printedBy ? ` · ${lot.printedBy}` : ""}
+                      </span>
+                      <button
+                        className="button button--secondary button--small"
+                        type="button"
+                        onClick={(event) => {
+                          event.preventDefault();
+                          requeueVip(lot.registrations);
+                        }}
+                      >
+                        {tr("Remettre tout le lot en file", "Put the whole batch back in the queue")}
+                      </button>
+                    </summary>
+                    <ul>
+                      {lot.registrations.map((registration) => (
+                        <li key={`${registration.sourceCollection}-${registration.id}`}>
+                          <span>
+                            {`${registration.firstName || ""} ${registration.lastName || ""}`.trim() || "—"}
+                            {registration.organization ? <span className="acc-people-muted"> · {registration.organization}</span> : null}
+                          </span>
+                          <button className="button button--ghost button--small" type="button" onClick={() => requeueVip([registration])}>
+                            {tr("Remettre en file", "Back to the queue")}
+                          </button>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ))}
+              </>
+            ) : null}
 
             <h3 className="acc-subtitle">{tr("Équipes organisation au badge VIP", "Organisation teams with a VIP badge")}</h3>
             <p className="acc-people-muted">

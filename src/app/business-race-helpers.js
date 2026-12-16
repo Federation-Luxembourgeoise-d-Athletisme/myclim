@@ -1,3 +1,5 @@
+import { capitalizeFirstName } from "./first-name.js";
+
 // Business Race (pré-programme) : chaque entreprise inscrite a un portail
 // partenaire (vipPartnerPortals/{id}) marqué businessRace, avec un nombre
 // d'équipes réglé par l'organisation. Ses invités VIP / normaux passent par
@@ -76,7 +78,7 @@ function createEmptyBusinessRaceRunner(overrides = {}) {
 
 function normalizeBusinessRaceRunner(runner = {}) {
   return {
-    firstName: cleanText(runner.firstName),
+    firstName: capitalizeFirstName(cleanText(runner.firstName)),
     lastName: cleanText(runner.lastName),
     gender: normalizeGender(runner.gender),
     // L'entreprise peut donner une de ses invitations VIP à un coureur :

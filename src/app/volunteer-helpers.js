@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { serverTimestamp } from "firebase/firestore";
 import { platformRoleOptions } from "./seed-data";
 import {
@@ -159,7 +160,7 @@ function buildVolunteerApplicationPayload({ currentUser, formData, status }) {
     legalGuardianRequired,
     applicationPayload: {
       uid: currentUser.uid,
-      firstName: formData.firstName.trim(),
+      firstName: capitalizeFirstName(formData.firstName),
       lastName: formData.lastName.trim(),
       email: currentUser.email || "",
       phone: formData.phone.trim(),
@@ -191,7 +192,7 @@ function buildVolunteerApplicationPayload({ currentUser, formData, status }) {
       legalGuardianRequired,
       legalGuardian: legalGuardianRequired
         ? {
-            firstName: formData.guardianFirstName.trim(),
+            firstName: capitalizeFirstName(formData.guardianFirstName),
             lastName: formData.guardianLastName.trim(),
             email: formData.guardianEmail.trim(),
             phone: formData.guardianPhone.trim(),

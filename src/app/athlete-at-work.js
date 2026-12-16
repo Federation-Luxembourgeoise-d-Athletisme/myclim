@@ -1,3 +1,5 @@
+import { capitalizeFirstName } from "./first-name.js";
+
 // Conférence Athlete@Work (le vendredi du meeting) : infos et déroulé,
 // intervenants, participants. Logique pure, testée dans tests/athlete-at-work.test.js.
 //
@@ -163,7 +165,7 @@ function listSpeakers(map) {
 
 function normalizeGuest(data) {
   return {
-    firstName: text(data?.firstName),
+    firstName: capitalizeFirstName(text(data?.firstName)),
     lastName: text(data?.lastName),
     company: text(data?.company),
     email: text(data?.email).toLowerCase(),

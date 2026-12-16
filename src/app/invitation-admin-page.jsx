@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { useEffect, useRef, useState } from "react";
 import {
   collection,
@@ -81,7 +82,7 @@ function InviteForm({ onSaved, onCancel }) {
 
       await setDoc(invitationRef, {
         email: email.trim().toLowerCase(),
-        firstName: firstName.trim(),
+        firstName: capitalizeFirstName(firstName),
         lastName: lastName.trim(),
         roles,
         roleLabels: roles.map((r) => ROLE_LABEL[r] || r),
@@ -98,7 +99,7 @@ function InviteForm({ onSaved, onCancel }) {
         const { enqueueTransactionalMail, buildInvitationMail } = await import("../services/mailQueue");
         await enqueueTransactionalMail(buildInvitationMail({
           email: email.trim().toLowerCase(),
-          firstName: firstName.trim(),
+          firstName: capitalizeFirstName(firstName),
           roles: roles.map((r) => ROLE_LABEL[r] || r),
           activationUrl,
         }));

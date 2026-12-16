@@ -1,6 +1,8 @@
+import { capitalizeFirstName } from "./first-name.js";
+import { buildUserSearchTokens } from "./invite-helpers";
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { NavLink } from "react-router-dom";
-import { arrayUnion, doc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
+import { arrayUnion, doc, getDoc, onSnapshot, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
 import { getWorkflowStatusClass } from "./common-helpers";
 import {
   TEAM_CONFIGURATION_DOC_PATH,
@@ -84,6 +86,7 @@ function VolunteersPage(props) {
   // Correction du contact d'une fiche (faute de frappe dans l'e-mail…) : { id, email, phone }.
   const [contactDraft, setContactDraft] = useState(null);
   const [contactSaving, setContactSaving] = useState(false);
+  const [fixingNames, setFixingNames] = useState(false);
   const [visibleListCountByKey, setVisibleListCountByKey] = useState({});
   const {
     applications: volunteerApplications,
@@ -507,6 +510,42 @@ function VolunteersPage(props) {
     }
   }
 
+  // Prénom / nom corrigés partout : candidature, équipe et compte MyCLIM.
+  async function renameVolunteer(volunteer, patch) {
+    const next = await persistVolunteerPatch(volunteer.id, patch);
+    if (getVolunteerAssignedRoles(volunteer).length) await syncVolunteerAssignmentsToTeamConfiguration(next);
+    if (!volunteer.uid) return;
+    const userRef = doc(db, "users", volunteer.uid);
+    const userSnapshot = await getDoc(userRef);
+    if (!userSnapshot.exists()) return;
+    const { firstName, lastName } = next;
+    await updateDoc(userRef, {
+      firstName,
+      lastName,
+      searchTokens: buildUserSearchTokens({ firstName, lastName, email: userSnapshot.data().email }),
+      updatedAt: serverTimestamp(),
+    });
+  }
+
+  const namesToFix = volunteers.filter((volunteer) => capitalizeFirstName(volunteer.firstName) !== volunteer.firstName);
+
+  async function fixFirstNames() {
+    const list = namesToFix.map((volunteer) => ({ volunteer, firstName: capitalizeFirstName(volunteer.firstName) }));
+    const preview = list.map(({ volunteer, firstName }) => `${volunteer.firstName} → ${firstName} ${volunteer.lastName}`).join("\n");
+    if (!list.length || !window.confirm(`${t("fixFirstNamesConfirm")}\n\n${preview}`)) return;
+    clearVolunteerActionStatus();
+    setFixingNames(true);
+    try {
+      // L'un après l'autre : chaque correction réécrit la liste des équipes.
+      for (const { volunteer, firstName } of list) await renameVolunteer(volunteer, { firstName });
+      setVolunteerActionStatus({ tone: "success", message: t("fixFirstNamesDone").replace("{count}", list.length) });
+    } catch (error) {
+      setVolunteerErrorStatus(t("volunteerContactSaveError"), getActionErrorDetail(error));
+    } finally {
+      setFixingNames(false);
+    }
+  }
+
   async function saveContactDraft(event) {
     event.preventDefault();
     if (!contactDraft) return;
@@ -514,7 +553,13 @@ function VolunteersPage(props) {
     const phone = contactDraft.phone.trim();
     setContactSaving(true);
     try {
-      await persistVolunteerPatch(contactDraft.id, { email, phone });
+      const volunteer = volunteers.find((entry) => entry.id === contactDraft.id);
+      const firstName = capitalizeFirstName(contactDraft.firstName);
+      const lastName = contactDraft.lastName.trim();
+      const renamed = volunteer && (firstName !== volunteer.firstName || lastName !== volunteer.lastName);
+      const patch = { email, phone, ...(renamed ? { firstName, lastName } : {}) };
+      if (renamed) await renameVolunteer(volunteer, patch);
+      else await persistVolunteerPatch(contactDraft.id, patch);
       setContactDraft(null);
       setVolunteerActionStatus({ tone: "success", message: t("volunteerContactSaved") });
     } catch (error) {
@@ -906,6 +951,11 @@ function VolunteersPage(props) {
                   </button>
                 ) : null}
               </span>
+              {namesToFix.length ? (
+                <button className="button button--secondary button--small" type="button" disabled={fixingNames} onClick={fixFirstNames}>
+                  {t("fixFirstNamesButton").replace("{count}", namesToFix.length)}
+                </button>
+              ) : null}
               <NavLink className="sheet-toolbar-link" to="/app/equipes">
                 {t("editInAssignments")}
               </NavLink>
@@ -967,12 +1017,26 @@ function VolunteersPage(props) {
                 {contactDraft && contactDraft.id === selectedVolunteer.id ? (
                   <form className="volunteer-contact-edit" onSubmit={saveContactDraft}>
                     <input
+                      required
+                      value={contactDraft.firstName}
+                      onChange={(event) => setContactDraft((current) => ({ ...current, firstName: event.target.value }))}
+                      aria-label={t("fieldFirstName")}
+                      placeholder={t("fieldFirstName")}
+                      autoFocus
+                    />
+                    <input
+                      required
+                      value={contactDraft.lastName}
+                      onChange={(event) => setContactDraft((current) => ({ ...current, lastName: event.target.value }))}
+                      aria-label={t("fieldLastName")}
+                      placeholder={t("fieldLastName")}
+                    />
+                    <input
                       type="email"
                       required
                       value={contactDraft.email}
                       onChange={(event) => setContactDraft((current) => ({ ...current, email: event.target.value }))}
                       aria-label={t("colEmail")}
-                      autoFocus
                     />
                     <input
                       type="tel"
@@ -1008,6 +1072,8 @@ function VolunteersPage(props) {
                       onClick={() =>
                         setContactDraft({
                           id: selectedVolunteer.id,
+                          firstName: selectedVolunteer.firstName || "",
+                          lastName: selectedVolunteer.lastName || "",
                           email: selectedVolunteer.email || "",
                           phone: selectedVolunteer.phone || "",
                         })

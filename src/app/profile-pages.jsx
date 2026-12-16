@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { useEffect, useMemo, useState } from "react";
 import { EmailAuthProvider, reauthenticateWithCredential, updatePassword } from "firebase/auth";
 import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc } from "firebase/firestore";
@@ -176,7 +177,7 @@ function VolunteerProfilePage(props) {
       await setDoc(
         doc(db, "users", currentUser.uid),
         {
-          firstName: formData.firstName.trim(),
+          firstName: capitalizeFirstName(formData.firstName),
           lastName: formData.lastName.trim(),
           phone: formData.phone.trim(),
           birthDate: formData.birthDate,
@@ -186,7 +187,7 @@ function VolunteerProfilePage(props) {
           legalGuardianRequired,
           userTypes: normalizedRoles,
           searchTokens: buildUserSearchTokens({
-            firstName: formData.firstName.trim(),
+            firstName: capitalizeFirstName(formData.firstName),
             lastName: formData.lastName.trim(),
             email: currentUser.email || "",
           }),
@@ -212,7 +213,7 @@ function VolunteerProfilePage(props) {
         await enqueueTransactionalMail(
           buildVolunteerModuleCompletedMail({
             email: currentUser.email,
-            firstName: formData.firstName,
+            firstName: capitalizeFirstName(formData.firstName),
             missionPreferences: applicationPayload.missionPreferences,
             availability: applicationPayload.availability,
             status: applicationStatus,
@@ -645,7 +646,7 @@ function ProfilePage(props) {
 
     try {
       await updateDoc(doc(db, "users", currentUser.uid), {
-        firstName: formData.firstName.trim(),
+        firstName: capitalizeFirstName(formData.firstName),
         lastName: formData.lastName.trim(),
         phone: formData.phone.trim(),
         updatedAt: serverTimestamp(),

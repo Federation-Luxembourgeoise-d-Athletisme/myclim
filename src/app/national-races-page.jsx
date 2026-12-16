@@ -1,3 +1,4 @@
+import { capitalizeFirstName } from "./first-name.js";
 import { Fragment, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { addDoc, collection, doc, serverTimestamp, setDoc, updateDoc, writeBatch } from "firebase/firestore";
@@ -86,7 +87,7 @@ function requestToForm(request) {
 function formToRequestFields(form) {
   const isLux = form.isLuxLicensed === "oui";
   return {
-    firstName: form.firstName.trim(),
+    firstName: capitalizeFirstName(form.firstName),
     lastName: form.lastName.trim(),
     email: form.email.trim(),
     phone: form.phone.trim(),
