@@ -1,0 +1,61 @@
+/* Conférence Athlete@Work : écran compact, champs serrés, tableau dense. */
+.aaw { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; color: #10253d; font-size: 13px; }
+.aaw-muted { color: #667085; font-size: 12px; }
+.aaw-ok { color: #157f3b; }
+.aaw-error { color: #c8102e; }
+.aaw-strip { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; justify-content: space-between; padding: 10px 14px; background: #fff; border: 1px solid #e3e8ef; border-radius: 8px; }
+.aaw-strip__main { display: grid; gap: 2px; }
+.aaw-strip__main strong { font-size: 15px; }
+.aaw-kpis { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 0; }
+.aaw-kpis dt { font-size: 11px; color: #667085; }
+.aaw-kpis dd { margin: 0; font-size: 17px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.aaw-kpis small { font-size: 12px; font-weight: 500; color: #667085; }
+.aaw-kpis .is-over dd { color: #c8102e; }
+.aaw-tabs { display: flex; flex-wrap: wrap; gap: 4px 18px; align-items: center; border-bottom: 1px solid #e3e8ef; }
+.aaw-tabs button { padding: 6px 0; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; font: inherit; font-weight: 600; color: #667085; cursor: pointer; }
+.aaw-tabs button.is-active { color: #10253d; border-bottom-color: #10253d; }
+.aaw-tabs [role="status"] { margin-left: auto; }
+.aaw-sheet { background: #fff; border: 1px solid #e3e8ef; border-radius: 8px; overflow: hidden; }
+.aaw-toolbar { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px; }
+.aaw-toolbar--bottom { border-top: 1px solid #e3e8ef; }
+.aaw-spacer { flex: 1; }
+.aaw-band { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin: 0; padding: 8px 12px; background: #f5f7fa; border-top: 1px solid #e3e8ef; }
+.aaw-form { display: flex; flex-wrap: wrap; gap: 8px 10px; align-items: flex-end; padding: 10px 12px; background: #f5f7fa; border-top: 1px solid #e3e8ef; }
+.aaw-field { display: grid; gap: 3px; flex: 1 1 150px; min-width: 120px; margin: 0; }
+.aaw-field.is-small { flex: 0 1 140px; }
+.aaw-field.is-time { flex: 0 0 96px; min-width: 96px; }
+.aaw-field.is-wide { flex: 2 1 280px; }
+.aaw-field.is-full { flex: 1 1 100%; }
+.aaw-field > span { font-size: 11px; font-weight: 600; color: #667085; }
+.aaw .aaw-field input, .aaw .aaw-field select, .aaw .aaw-field textarea, .aaw .aaw-toolbar > input, .aaw .aaw-toolbar > select, .aaw .aaw-programme input {
+  width: 100%; height: 30px; min-height: 0; margin: 0; padding: 3px 8px; font: inherit; font-size: 13px; font-weight: 400; color: #10253d; background-color: #fff; border: 1px solid #d0d7e2; border-radius: 5px; box-shadow: none;
+}
+.aaw .aaw-field textarea { height: auto; resize: vertical; }
+.aaw .aaw-toolbar > .aaw-search { width: 210px; }
+.aaw .aaw-toolbar > select { width: auto; padding-right: 26px; }
+.aaw input[type="checkbox"] { width: 16px; height: 16px; min-height: 0; margin: 0; padding: 0; }
+.aaw-check { display: flex; gap: 6px; align-items: center; height: 30px; margin: 0; white-space: nowrap; font-weight: 500; }
+.aaw-btn { position: relative; display: inline-flex; align-items: center; height: 30px; margin: 0; padding: 0 12px; font: inherit; font-weight: 600; color: #10253d; background: #fff; border: 1px solid #d0d7e2; border-radius: 5px; cursor: pointer; white-space: nowrap; }
+.aaw-btn--primary { color: #fff; background: #10253d; border-color: #10253d; }
+.aaw-btn:disabled { opacity: .45; cursor: default; }
+.aaw .aaw-btn input[type="file"] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; border: 0; opacity: 0; }
+.aaw-btn:focus-within { outline: 2px solid #1a4aa1; outline-offset: 1px; }
+.aaw-link { padding: 0; border: 0; background: none; font: inherit; color: #1a4aa1; text-decoration: none; cursor: pointer; }
+.aaw-link:hover { text-decoration: underline; }
+.aaw-link--danger { color: #c8102e; }
+.aaw-scroll { overflow-x: auto; border-top: 1px solid #e3e8ef; }
+.aaw-scroll table { width: 100%; border-collapse: collapse; }
+.aaw-scroll th { padding: 6px 12px; text-align: left; font-size: 11px; font-weight: 600; color: #667085; white-space: nowrap; border-bottom: 1px solid #e3e8ef; }
+.aaw-scroll td { padding: 6px 12px; border-bottom: 1px solid #eef1f5; vertical-align: middle; }
+.aaw-scroll tr:last-child td { border-bottom: 0; }
+.aaw-scroll tr.is-active td { background: #eef3fb; }
+.aaw-scroll tr.is-cancelled td { color: #98a2b3; }
+.aaw-scroll tr.is-cancelled .aaw-name { text-decoration: line-through; }
+.aaw-name { font-weight: 600; white-space: nowrap; }
+.aaw-rowactions { text-align: right; white-space: nowrap; }
+.aaw-rowactions .aaw-link + .aaw-link { margin-left: 12px; }
+.aaw-programme td:first-child { width: 110px; }
+.aaw .aaw-status { width: auto; height: 26px; min-height: 0; margin: 0; padding: 0 24px 0 8px; font: inherit; font-size: 12px; font-weight: 600; color: #667085; background-color: #fff; border: 1px solid #d0d7e2; border-radius: 5px; }
+.aaw .aaw-status.is-asked { color: #9a5b00; }
+.aaw .aaw-status.is-confirmed { color: #157f3b; }
+.aaw .aaw-status.is-declined { color: #c8102e; }
