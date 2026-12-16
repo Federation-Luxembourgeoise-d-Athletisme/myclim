@@ -58,7 +58,7 @@ test('counts leave cancelled guests out, speakers keep their creation order', ()
 });
 
 test('speakers confirmed beforehand show until the list is edited, then only the stored list counts', () => {
-  assert.deepEqual(listSpeakers(pendingInitialSpeakers({}, '2027')).map((s) => [s.lastName, s.status]), [['Grethen', 'confirmed'], ['Simons', 'asked'], ['Seyler', 'asked'], ['Laporte', 'confirmed']]);
+  assert.deepEqual(listSpeakers(pendingInitialSpeakers({}, '2027')).map((s) => [s.lastName, s.status]), [['Grethen', 'confirmed'], ['Seyler', 'asked'], ['Laporte', 'confirmed']]);
   assert.deepEqual(pendingInitialSpeakers({ speakersSaved: true }, '2027'), {});
   assert.deepEqual(pendingInitialSpeakers({}, '2028'), {});
 });

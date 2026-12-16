@@ -51,15 +51,6 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       titleEn: "1500 m, national record holder",
       createdAt: 1,
     },
-    "lina-simons": {
-      firstName: "Lina",
-      lastName: "Simons",
-      role: "expert",
-      status: "asked",
-      title: "Agent de Patrizia Van der Weken",
-      titleEn: "Athlete representative of Patrizia Van der Weken",
-      createdAt: 2,
-    },
     "bob-seyler": {
       firstName: "Bob",
       lastName: "Seyler",
