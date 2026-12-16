@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import {
   getNowOnTrack,
+  resolveLiveResultsTarget,
   isLiveDay,
   normalizeLinksPage,
   parseTimeToMinutes,
@@ -71,4 +72,17 @@ test("resolvePhotos prefers this year's gallery with its credit", () => {
     credit: "@x - Sprintshot",
   });
   assert.equal(resolvePhotos({}), null);
+});
+
+test('/live-results leads to the results link of the site edition, otherwise to /links', () => {
+  const editions = [
+    { id: '2028', year: 2028, resultsUrl: 'https://results.test/2028' },
+    { id: '2027', year: 2027, resultsUrl: ' https://results.test/2027 ' },
+    { id: '2026', year: 2026, resultsUrl: '' },
+  ];
+  assert.equal(resolveLiveResultsTarget(editions, 2027), 'https://results.test/2027');
+  assert.equal(resolveLiveResultsTarget(editions, 2026), '/links');
+  assert.equal(resolveLiveResultsTarget(editions, 2025), '/links');
+  assert.equal(resolveLiveResultsTarget([{ id: '2027', resultsUrl: 'javascript:alert(1)' }], 2027), '/links');
+  assert.equal(resolveLiveResultsTarget([], null), '/links');
 });
