@@ -22,6 +22,7 @@ import {
   normalizeSpeaker,
   parseRegistrationRows,
   pendingInitialSpeakers,
+  INITIAL_THEME_BY_EDITION,
   planGuestImport,
 } from "./athlete-at-work";
 import { InvitationsTab } from "./athlete-at-work-invitations";
@@ -85,7 +86,7 @@ function ConferenceWorkspace({ editionId, loadMailQueueModule }) {
   );
 
   const meetingDate = editions.find((item) => String(item.year || item.id) === String(editionId))?.date;
-  const info = useMemo(() => normalizeConferenceInfo(stored, { date: fridayBefore(meetingDate) }), [stored, meetingDate]);
+  const info = useMemo(() => normalizeConferenceInfo(stored, { date: fridayBefore(meetingDate), theme: INITIAL_THEME_BY_EDITION[editionId] }), [stored, meetingDate, editionId]);
   const initialSpeakers = pendingInitialSpeakers(stored, editionId);
   const speakers = listSpeakers({ ...initialSpeakers, ...stored?.speakers });
 

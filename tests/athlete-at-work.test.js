@@ -58,9 +58,14 @@ test('counts leave cancelled guests out, speakers keep their creation order', ()
 });
 
 test('speakers confirmed beforehand show until the list is edited, then only the stored list counts', () => {
-  assert.deepEqual(listSpeakers(pendingInitialSpeakers({}, '2027')).map((s) => [s.lastName, s.status]), [['Grethen', 'confirmed']]);
+  assert.deepEqual(listSpeakers(pendingInitialSpeakers({}, '2027')).map((s) => [s.lastName, s.status]), [['Grethen', 'confirmed'], ['Simons', 'idea'], ['Seyler', 'idea']]);
   assert.deepEqual(pendingInitialSpeakers({ speakersSaved: true }, '2027'), {});
   assert.deepEqual(pendingInitialSpeakers({}, '2028'), {});
+});
+
+test('theme is proposed until the info is saved, and can be emptied afterwards', () => {
+  assert.equal(normalizeConferenceInfo({}, { theme: 'T' }).theme, 'T');
+  assert.equal(normalizeConferenceInfo({ theme: '' }, { theme: 'T' }).theme, '');
 });
 
 test('public page shows confirmed speakers only, without private fields', () => {

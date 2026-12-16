@@ -27,7 +27,12 @@ const SPEAKER_ROLES = [
   { id: "moderator", fr: "Animation", en: "Moderator" },
 ];
 
-// Déjà confirmés avant la mise en ligne de la page (Margot, 16/12/2026).
+// Thème décidé par Margot (16/12/2026), proposé tant que les infos de
+// l'édition n'ont jamais été enregistrées.
+const INITIAL_THEME_BY_EDITION = { 2027: "Athlete as a Brand" };
+
+// Intervenants connus avant la mise en ligne de la page (Margot, 16/12/2026) :
+// seul Charel Grethen est confirmé, donc seul visible du public.
 // Affichés tant que la liste de l'édition n'a jamais été modifiée à l'écran.
 const INITIAL_SPEAKERS_BY_EDITION = {
   2027: {
@@ -39,6 +44,24 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       title: "1500 m, recordman national",
       titleEn: "1500 m, national record holder",
       createdAt: 1,
+    },
+    "lina-simons": {
+      firstName: "Lina",
+      lastName: "Simons",
+      role: "expert",
+      status: "idea",
+      title: "Agent de Patrizia Van der Weken",
+      titleEn: "Athlete representative of Patrizia Van der Weken",
+      createdAt: 2,
+    },
+    "bob-seyler": {
+      firstName: "Bob",
+      lastName: "Seyler",
+      role: "company",
+      status: "idea",
+      title: "Directeur marketing, CMCM",
+      titleEn: "Marketing director, CMCM",
+      createdAt: 3,
     },
   },
 };
@@ -75,7 +98,7 @@ function normalizeConferenceInfo(data, defaults = {}) {
   const source = data || {};
   const capacity = Number.parseInt(source.capacity, 10);
   return {
-    theme: text(source.theme),
+    theme: text(source.theme ?? defaults.theme),
     themeEn: text(source.themeEn),
     date: text(source.date) || text(defaults.date),
     start: text(source.start) || "11:00",
@@ -287,6 +310,7 @@ function planGuestImport(imported, existing) {
 }
 
 export {
+  INITIAL_THEME_BY_EDITION,
   SPEAKER_ROLES,
   SPEAKER_STATUSES,
   WORK_CONFERENCE_COLLECTION,
