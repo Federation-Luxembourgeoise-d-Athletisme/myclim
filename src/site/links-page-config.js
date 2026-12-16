@@ -114,6 +114,16 @@ function normalizeLinksPage(stored = {}) {
   };
 }
 
+// Destination de /live-results (QR des badges) : lien des résultats de
+// l'édition du site, sinon la page liens. Jamais celui d'une autre année.
+function resolveLiveResultsTarget(editions = [], siteEditionYear = null) {
+  const edition = siteEditionYear
+    ? editions.find((item) => Number(item.year || item.id) === Number(siteEditionYear))
+    : editions[0];
+  const url = text(edition?.resultsUrl);
+  return /^https?:\/\//i.test(url) ? url : "/links";
+}
+
 function toDate(value) {
   if (!value) return null;
   const date = value?.toDate ? value.toDate() : new Date(value);
@@ -177,6 +187,7 @@ function resolvePhotos(photos) {
 }
 
 export {
+  resolveLiveResultsTarget,
   DEFAULT_LINKS_PAGE,
   LINKS_PAGE_BLOCKS,
   LINKS_PAGE_DOC_ID,

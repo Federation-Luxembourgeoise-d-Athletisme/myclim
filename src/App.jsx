@@ -131,6 +131,7 @@ const WebsiteLinksPageScreen = lazyNamed(() => import("./app/website-links-page"
 const WebsiteQuizPageScreen = lazyNamed(() => import("./app/website-quiz-page"), "WebsiteQuizPage");
 const SiteBarMenu = lazyNamed(() => import("./site/site-bar-menu"), "SiteBarMenu");
 const BarMenuAdminPageScreen = lazyNamed(() => import("./app/bar-menu-admin-page"), "BarMenuAdminPage");
+const LiveResultsRedirect = lazyNamed(() => import("./site/live-results-redirect"), "LiveResultsRedirect");
 const SiteLinks = lazyNamed(() => import("./site/site-links"), "SiteLinks");
 const InvitationAdminPageScreen = lazyNamed(() => import("./app/invitation-admin-page"), "InvitationAdminPage");
 const InvitePage = lazyNamed(() => import("./app/invite-page"), "InvitePage");
@@ -711,6 +712,8 @@ export default function App() {
           <Route path="/feedback" element={<LiveFeedbackPage />} />
           <Route path="/feedback/tv" element={<LiveFeedbackTvPage />} />
           <Route path="/links" element={<SiteLinks />} />
+          {/* QR « Live results » des badges : adresse imprimée, ne pas la renommer. */}
+          <Route path="/live-results" element={<LiveResultsRedirect />} />
           <Route path="/menu" element={<SiteBarMenu />} />
           <Route path="/e-magazine/frame" element={<SiteEmagazineFrame />} />
           <Route path="/login" element={<LoginPage />} />
