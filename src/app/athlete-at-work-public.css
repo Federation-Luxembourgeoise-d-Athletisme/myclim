@@ -10,7 +10,11 @@
 .aawp-facts dd { margin: 0; font-weight: 700; }
 .aawp-facts dd::first-letter { text-transform: uppercase; }
 .aawp-speakers, .aawp-programme { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.aawp-speakers span { margin-left: 8px; color: #5d6b82; }
+.aawp-speakers { gap: 14px; }
+.aawp-speakers span { display: block; color: #5d6b82; }
+.aawp-speakers p { margin: 4px 0 0; line-height: 1.55; }
+.aawp-topics { display: grid; gap: 5px; margin: 0; padding-left: 18px; }
+.aawp-topics li::marker { color: #c8102e; }
 .aawp-programme li { display: grid; grid-template-columns: 78px 1fr; }
 .aawp-programme b { color: #c8102e; font-variant-numeric: tabular-nums; }
 .aawp .vipp-form { gap: 10px; }

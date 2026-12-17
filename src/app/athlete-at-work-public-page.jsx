@@ -8,7 +8,7 @@ import {
   WORK_CONFERENCE_PUBLIC_DOC,
   formatConferenceDate,
   formatConferenceTime,
-  getConferencePlace,
+  getConferencePlace, listConferenceTopics,
   normalizeGuest,
   pickConferenceText,
 } from "./athlete-at-work";
@@ -32,7 +32,7 @@ const COPY = {
     date: "Date",
     time: "Horaire",
     place: "Lieu",
-    speakers: "Intervenants",
+    topics: "Ce que vous allez entendre",    speakers: "Intervenants",
     moderator: "Animation",
     programme: "Programme",
     formTitle: "Je m'inscris",
@@ -69,7 +69,7 @@ const COPY = {
     date: "Date",
     time: "Time",
     place: "Venue",
-    speakers: "Speakers",
+    topics: "What you will hear",    speakers: "Speakers",
     moderator: "Moderator",
     programme: "Programme",
     formTitle: "Register",
@@ -158,6 +158,7 @@ function ConferenceIntro({ page, lang, copy }) {
   const theme = pickConferenceText(page, "theme", lang);
   const people = [[copy.speakers, page.speakers], [copy.moderator, page.moderators]].filter(([, list]) => list?.length);
   const programme = page.programme || [];
+  const topics = listConferenceTopics(page, lang);
   return (
     <section className="vipp-card aawp-intro">
       <figure>
@@ -173,13 +174,20 @@ function ConferenceIntro({ page, lang, copy }) {
           <div><dt>{copy.time}</dt><dd>{formatConferenceTime(page.start, lang)} – {formatConferenceTime(page.end, lang)}</dd></div>
           <div><dt>{copy.place}</dt><dd>{getConferencePlace(page)}</dd></div>
         </dl>
+        {topics.length ? (
+          <>
+            <h3>{copy.topics}</h3>
+            <ul className="aawp-topics">{topics.map((topic) => <li key={topic}>{topic}</li>)}</ul>
+          </>
+        ) : null}
         {people.map(([label, list]) => (
           <div key={label}>
             <h3>{label}</h3>
             <ul className="aawp-speakers">
               {list.map((speaker) => {
                 const title = pickConferenceText(speaker, "title", lang);
-                return <li key={speaker.name}><strong>{speaker.name}</strong>{title ? <span>{title}</span> : null}</li>;
+                const bio = pickConferenceText(speaker, "bio", lang);
+                return <li key={speaker.name}><strong>{speaker.name}</strong>{title ? <span>{title}</span> : null}{bio ? <p>{bio}</p> : null}</li>;
               })}
             </ul>
           </div>

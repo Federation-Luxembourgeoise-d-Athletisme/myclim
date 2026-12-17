@@ -36,6 +36,21 @@ const INITIAL_INFO_BY_EDITION = {
     theme: "Athlete as a Brand",
     intro: "Pourquoi reconnaît-on un athlète avant même le départ ? Et pourquoi fait-on confiance à une entreprise plutôt qu'à une autre ? Athlètes et entreprises construisent leur image avec les mêmes questions. Le 15 janvier, la conférence Athlete@Work les réunit sur scène pour comparer leurs chemins.",
     introEn: "Why do we recognise an athlete before the race has even started? And why do we trust one company more than another? Athletes and companies build their image by asking the same questions. On 15 January, the Athlete@Work conference brings them together on stage to compare their paths.",
+    // Une ligne par sujet : les thèmes de la trame de la conférence.
+    topics: [
+      "Comment naît une image : ce qui se décide, et ce qui se fait tout seul",
+      "Ce qu'un athlète choisit de montrer, et ce qu'il garde pour lui",
+      "Ce qu'une entreprise et un athlète s'apportent quand ils s'associent",
+      "Comment garder la confiance du public quand les résultats ne suivent plus",
+      "Un vote du public, puis un temps pour vos questions",
+    ].join("\n"),
+    topicsEn: [
+      "How an image is born: what is decided, and what simply happens",
+      "What an athlete chooses to show, and what stays private",
+      "What a company and an athlete bring each other when they team up",
+      "How to keep the public's trust when results no longer follow",
+      "An audience vote, then time for your questions",
+    ].join("\n"),
   },
 };
 
@@ -49,8 +64,10 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       lastName: "Grethen",
       role: "athlete",
       status: "confirmed",
-      title: "1500 m, recordman national",
-      titleEn: "1500 m, national record holder",
+      title: "Finaliste olympique et recordman national du 1500 m",
+      titleEn: "Olympic finalist and national record holder over 1500 m",
+      bio: "Premier athlète du Luxembourg à avoir eu un agent et des contrats professionnels. À Tokyo, il atteint la finale olympique du 1500 m et établit le record national, 3:32,86. Il a aussi gagné le 1500 m de notre meeting en 2021. Il racontera comment un athlète devient une marque : ce qu'il faut construire, et ce qui vient tout seul.",
+      bioEn: "The first track and field athlete in Luxembourg to have an agent and professional contracts. In Tokyo he reached the Olympic 1500 m final and set the national record, 3:32.86. He also won the 1500 m at our meeting in 2021. He will explain how an athlete becomes a brand: what has to be built, and what comes by itself.",
       createdAt: 1,
     },
     "lina-simons": {
@@ -58,8 +75,10 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       lastName: "Simons",
       role: "expert",
       status: "confirmed",
-      title: "Agent de Patrizia Van der Weken et de Romell Glave, champion d'Europe 2026 du 100 m ; dans l'organisation du meeting depuis plusieurs années, elle accueille les athlètes",
-      titleEn: "Athlete representative of Patrizia Van der Weken and Romell Glave, 2026 European 100 m champion; on the meeting's organising team for several years, welcoming the athletes",
+      title: "Agent d'athlètes, fondatrice d'Athlete Management by Lina",
+      titleEn: "Athlete representative, founder of Athlete Management by Lina",
+      bio: "Agent enregistré auprès de World Athletics, elle accompagne notamment Patrizia Van der Weken, médaillée de bronze mondiale en salle sur 60 m en 2025, et Romell Glave, champion d'Europe 2026 du 100 m. Depuis plusieurs années, elle fait aussi partie de l'organisation du meeting et accueille les athlètes. Elle parlera des coulisses : ce qui fait grandir l'image d'un athlète, et les erreurs à éviter.",
+      bioEn: "Registered with World Athletics, she represents athletes including Patrizia Van der Weken, 2025 world indoor bronze medallist over 60 m, and Romell Glave, 2026 European 100 m champion. For several years she has also been on the meeting's organising team, welcoming the athletes. She will take you behind the scenes: what makes an athlete's image grow, and the mistakes to avoid.",
       createdAt: 2,
     },
     "bob-seyler": {
@@ -119,6 +138,9 @@ function normalizeConferenceInfo(data, defaults = {}) {
     themeEn: text(source.themeEn),
     intro: text(source.intro ?? defaults.intro),
     introEn: text(source.introEn ?? defaults.introEn),
+    // Ce que le public va entendre : un sujet par ligne.
+    topics: text(source.topics ?? defaults.topics),
+    topicsEn: text(source.topicsEn ?? defaults.topicsEn),
     date: text(source.date) || text(defaults.date),
     start: text(source.start) || "11:00",
     end: text(source.end) || "12:30",
@@ -152,6 +174,8 @@ function normalizeSpeaker(data) {
     status: known(SPEAKER_STATUSES, data?.status, "idea"),
     title: text(data?.title),
     titleEn: text(data?.titleEn),
+    bio: text(data?.bio),
+    bioEn: text(data?.bioEn),
     email: text(data?.email),
     phone: text(data?.phone),
     notes: text(data?.notes),
@@ -209,7 +233,7 @@ function countGuests(guests) {
 /** Contenu public de la page d'invitation : intervenants confirmés seulement. */
 function buildPublicConferencePage({ editionId, info, speakers, open }) {
   const confirmed = speakers.filter((speaker) => speaker.status === "confirmed");
-  const toPublic = (speaker) => ({ name: [speaker.firstName, speaker.lastName].filter(Boolean).join(" "), title: speaker.title, titleEn: speaker.titleEn });
+  const toPublic = (speaker) => ({ name: [speaker.firstName, speaker.lastName].filter(Boolean).join(" "), title: speaker.title, titleEn: speaker.titleEn, bio: speaker.bio, bioEn: speaker.bioEn });
   return {
     editionId,
     open: open === true,
@@ -217,6 +241,8 @@ function buildPublicConferencePage({ editionId, info, speakers, open }) {
     themeEn: info.themeEn,
     intro: info.intro,
     introEn: info.introEn,
+    topics: info.topics,
+    topicsEn: info.topicsEn,
     date: info.date,
     start: info.start,
     end: info.end,
@@ -241,6 +267,11 @@ function samePublicPage(online, next) {
 /** Texte dans la langue demandée, en français si la traduction manque. */
 function pickConferenceText(source, key, language) {
   return (language !== "fr" && source?.[`${key}En`]) || source?.[key] || "";
+}
+
+/** Les sujets annoncés, un par ligne dans le formulaire. */
+function listConferenceTopics(page, language) {
+  return pickConferenceText(page, "topics", language).split("\n").map(text).filter(Boolean);
 }
 
 function formatConferenceDate(iso, language) {
@@ -348,6 +379,7 @@ export {
   fridayBefore,
   getConferencePlace,
   isSameGuest,
+  listConferenceTopics,
   listSpeakers,
   normalizeConferenceInfo,
   normalizeGuest,

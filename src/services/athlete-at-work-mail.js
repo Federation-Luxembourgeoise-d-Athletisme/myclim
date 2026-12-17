@@ -1,6 +1,6 @@
 import { buildBrandedEmailShell, escapeMailHtml } from "./mailQueue";
 import { buildVipGreeting } from "./vip-greeting";
-import { formatConferenceDate, formatConferenceTime, getConferencePlace, pickConferenceText } from "../app/athlete-at-work";
+import { formatConferenceDate, formatConferenceTime, getConferencePlace, listConferenceTopics, pickConferenceText } from "../app/athlete-at-work";
 
 // E-mails de la conférence Athlete@Work : invitation (envoyée aux invités VIP)
 // et confirmation d'inscription. page : la version en ligne de la page
@@ -37,6 +37,32 @@ function factLines(facts, en) {
   ].filter(Boolean);
 }
 
+// Invitation seulement : les sujets, puis chaque intervenant avec son parcours.
+function presentation(page, en) {
+  const language = en ? "en" : "fr";
+  const topics = listConferenceTopics(page, language);
+  const speakers = (page.speakers || []).map((speaker) => ({
+    name: speaker.name,
+    title: pickConferenceText(speaker, "title", language),
+    bio: pickConferenceText(speaker, "bio", language),
+  }));
+  const topicsTitle = en ? "What you will hear" : "Ce que vous allez entendre";
+  const speakersTitle = en ? "On stage" : "Sur scène";
+  const heading = (value) => `<h2 style="margin:0 0 10px 0;font-size:18px;line-height:1.4;color:#10233f;">${value}</h2>`;
+  return {
+    text: [
+      topics.length ? `${topicsTitle}\n${topics.map((topic) => `- ${topic}`).join("\n")}` : "",
+      speakers.length ? `${speakersTitle}\n\n${speakers.map(({ name, title, bio }) => [title ? `${name}, ${title}` : name, bio].filter(Boolean).join("\n")).join("\n\n")}` : "",
+    ].filter(Boolean),
+    html: [
+      topics.length ? `${heading(topicsTitle)}
+        <ul style="margin:0 0 22px 0;padding-left:20px;font-size:16px;line-height:1.6;">${topics.map((topic) => `<li style="margin:0 0 6px 0;">${escapeMailHtml(topic)}</li>`).join("")}</ul>` : "",
+      speakers.length ? `${heading(speakersTitle)}${speakers.map(({ name, title, bio }) => `
+        <p style="margin:0 0 16px 0;font-size:15px;line-height:1.65;"><strong style="font-size:16px;">${escapeMailHtml(name)}</strong>${title ? `<br /><span style="color:#5d6b82;">${escapeMailHtml(title)}</span>` : ""}${bio ? `<br />${escapeMailHtml(bio)}` : ""}</p>`).join("")}` : "",
+    ].join(""),
+  };
+}
+
 const factsHtml = (lines) => `
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;border-collapse:collapse;background:#f6f9fc;border:1px solid #dbe4f0;">
     ${lines.map(([label, value]) => `<tr>
@@ -50,7 +76,9 @@ const factsText = (lines, en) => lines.map(([label, value]) => `${label}${en ? "
 export function buildConferenceInvitationMail({ page, invitation, url }) {
   const en = isEnglish(invitation.invitationMailLanguage);
   const facts = conferenceFacts(page, en);
-  const lines = factLines(facts, en);
+  // Les intervenants ont leur propre bloc dans l'invitation.
+  const lines = factLines({ ...facts, speakers: [] }, en);
+  const details = presentation(page, en);
   const greeting = buildVipGreeting({
     civility: invitation.civility,
     firstName: invitation.firstName,
@@ -78,7 +106,7 @@ export function buildConferenceInvitationMail({ page, invitation, url }) {
     type: "athlete-at-work-invitation",
     to: String(invitation.email || "").trim(),
     subject: en ? `Invitation: Athlete@Work conference, ${facts.date}` : `Invitation : conférence Athlete@Work, ${facts.date}`,
-    body: [greeting, intro, about, factsText(lines, en), lunch, `${action}${en ? "" : " "}: ${url}`, `${question} events@fla.lu`, `${closing}\n${team}`].filter(Boolean).join("\n\n"),
+    body: [greeting, intro, about, factsText(lines, en), ...details.text, lunch, `${action}${en ? "" : " "}: ${url}`, `${question} events@fla.lu`, `${closing}\n${team}`].filter(Boolean).join("\n\n"),
     html: buildBrandedEmailShell({
       hidePlatformFooter: true,
       title: en ? "Athlete@Work conference" : "Conférence Athlete@Work",
@@ -88,6 +116,7 @@ export function buildConferenceInvitationMail({ page, invitation, url }) {
         <p ${P}>${intro}</p>
         <p ${P}>${escapeMailHtml(about)}</p>
         ${factsHtml(lines)}
+        ${details.html}
         ${lunch ? `<p ${P}>${lunch}</p>` : ""}
         <p style="margin:0 0 28px 0;">
           <a href="${url}" style="display:inline-block;background:#e30d25;color:#ffffff;text-decoration:none;padding:14px 24px;border-radius:999px;font-weight:700;">${action}</a>

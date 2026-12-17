@@ -32,7 +32,7 @@ import "./athlete-at-work.css";
 // lunch, pointage à l'accueil), invitations, intervenants, infos et déroulé.
 
 const EMPTY_GUEST = { firstName: "", lastName: "", company: "", email: "", lunch: false, cancelled: false, present: false, notes: "" };
-const EMPTY_SPEAKER = { firstName: "", lastName: "", role: "athlete", status: "idea", title: "", titleEn: "", email: "", phone: "", notes: "" };
+const EMPTY_SPEAKER = { firstName: "", lastName: "", role: "athlete", status: "idea", title: "", titleEn: "", bio: "", bioEn: "", email: "", phone: "", notes: "" };
 const BATCH_SIZE = 400;
 
 const newId = () => doc(collection(db, WORK_CONFERENCE_GUESTS_COLLECTION)).id;
@@ -375,6 +375,8 @@ function SpeakersTab({ speakers, writeSpeaker }) {
           <Field label={tr("Statut", "Status")} size="is-small"><select value={form.status} onChange={set("status")}>{options(SPEAKER_STATUSES)}</select></Field>
           <Field label={tr("Présentation", "Introduction")} size="is-wide"><input value={form.title} onChange={set("title")} placeholder={tr("Fonction, palmarès…", "Position, achievements…")} /></Field>
           <Field label={tr("Présentation en anglais", "Introduction in English")} size="is-wide"><input value={form.titleEn} onChange={set("titleEn")} /></Field>
+          <Field label={tr("Parcours et sujet (page et e-mail d'invitation)", "Background and topic (page and invitation e-mail)")} size="is-full"><textarea rows={3} value={form.bio} onChange={set("bio")} /></Field>
+          <Field label={tr("Parcours et sujet en anglais", "Background and topic in English")} size="is-full"><textarea rows={3} value={form.bioEn} onChange={set("bioEn")} /></Field>
           <Field label="E-mail"><input type="email" value={form.email} onChange={set("email")} /></Field>
           <Field label={tr("Téléphone", "Phone")} size="is-small"><input type="tel" value={form.phone} onChange={set("phone")} /></Field>
           <Field label={tr("Remarque", "Note")} size="is-wide"><input value={form.notes} onChange={set("notes")} /></Field>
@@ -453,6 +455,12 @@ function InfoTab({ editionId, info, draft, setDraft, run, isNew }) {
         </Field>
         <Field label={tr("Texte d'introduction en anglais", "Introduction text in English")} size="is-full">
           <textarea rows={3} value={shown.introEn} onChange={(event) => change({ introEn: event.target.value })} />
+        </Field>
+        <Field label={tr("Ce que le public va entendre (un sujet par ligne)", "What the audience will hear (one topic per line)")} size="is-full">
+          <textarea rows={5} value={shown.topics} onChange={(event) => change({ topics: event.target.value })} />
+        </Field>
+        <Field label={tr("Ce que le public va entendre, en anglais", "What the audience will hear, in English")} size="is-full">
+          <textarea rows={5} value={shown.topicsEn} onChange={(event) => change({ topicsEn: event.target.value })} />
         </Field>
         <Field label={tr("Notes internes (catering, technique…)", "Internal notes (catering, technical…)")} size="is-full">
           <textarea rows={3} value={shown.notes} onChange={(event) => change({ notes: event.target.value })} />
