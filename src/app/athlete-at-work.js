@@ -58,8 +58,8 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       lastName: "Simons",
       role: "expert",
       status: "confirmed",
-      title: "Agent de Patrizia Van der Weken et de Romell Glave, champion d'Europe 2026 du 100 m ; participe au meeting depuis plusieurs années",
-      titleEn: "Athlete representative of Patrizia Van der Weken and Romell Glave, 2026 European 100 m champion; part of the meeting for several years",
+      title: "Agent de Patrizia Van der Weken et de Romell Glave, champion d'Europe 2026 du 100 m ; dans l'organisation du meeting depuis plusieurs années, elle accueille les athlètes",
+      titleEn: "Athlete representative of Patrizia Van der Weken and Romell Glave, 2026 European 100 m champion; on the meeting's organising team for several years, welcoming the athletes",
       createdAt: 2,
     },
     "bob-seyler": {
