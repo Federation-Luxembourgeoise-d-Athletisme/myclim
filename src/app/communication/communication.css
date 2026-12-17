@@ -756,7 +756,7 @@
 
 .com-toast {
   position: fixed;
-  bottom: 20px;
+  bottom: calc(var(--tabbar-h, 0px) + 20px);
   left: 50%;
   z-index: 60;
   transform: translateX(-50%);

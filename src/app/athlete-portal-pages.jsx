@@ -4186,6 +4186,9 @@ function AthletePortalSettingsPage({ Panel }) {
         <section className="panel-grid panel-grid--1">
           <Panel title="Champs visibles par rôle" subtitle="Colonnes que chaque rôle voit dans la liste des athlètes.">
 
+            {/* Sur téléphone, la grille défile dans son cadre. */}
+            <div className="table-wrap">
+            <div style={{ minWidth: 220 + activeRoles.length * 90 }}>
             {/* Sticky role header */}
             <div style={{ ...visGrid, borderBottom: "2px solid var(--color-border, #e0e0e0)", paddingBottom: "0.5rem", marginBottom: "0.25rem" }}>
               <div style={{ fontSize: "0.75rem", color: "#888", textTransform: "uppercase", letterSpacing: "0.05em" }}>Champ</div>
@@ -4252,6 +4255,8 @@ function AthletePortalSettingsPage({ Panel }) {
                 </div>
               );
             })}
+            </div>
+            </div>
 
             <div style={{ marginTop: "1.5rem", paddingTop: "1rem", borderTop: "1px solid var(--color-border, #e0e0e0)", display: "flex", gap: "1rem", alignItems: "center" }}>
               <button className="button button--primary" type="submit" disabled={saving}>

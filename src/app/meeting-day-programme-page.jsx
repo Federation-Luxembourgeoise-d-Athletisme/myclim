@@ -711,7 +711,10 @@ export function MeetingDayProgrammePage() {
   const year = siteEditionYear || editions[0]?.year || null;
   const edition = editions.find((item) => Number(item.year || item.id) === Number(year)) || null;
   const allDays = useAllDayProgrammes(year);
-  const [dayKey, setDayKey] = useState("sunday");
+  // Pendant la semaine du meeting, on arrive sur le jour même ; sinon le dimanche.
+  const [pickedDayKey, setDayKey] = useState(null);
+  const todayKey = PLANNING_DAYS.find((day) => getPlanningDayDate(edition?.date, day.key)?.toDateString() === new Date().toDateString())?.key;
+  const dayKey = pickedDayKey || todayKey || "sunday";
   // Téléphone : le jour choisi reste visible dans la bande des jours.
   useEffect(() => {
     document.querySelector(".mdp-days .mdp-day--on")?.scrollIntoView({ inline: "center", block: "nearest" });

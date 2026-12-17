@@ -1789,6 +1789,7 @@ textarea {
 
 .content {
   position: relative;
+  min-width: 0;
   padding: 20px 24px;
 }
 
@@ -3802,6 +3803,8 @@ tr.row--warning > td {
 
 .stat-list dt,
 .detail-list dt {
+  flex: 0 0 auto;
+  max-width: 55%;
   color: #5f727b;
 }
 
@@ -4953,6 +4956,8 @@ tr.row--warning > td {
 
 .stat-list dd,
 .detail-list dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-weight: 700;
   color: #102a35;
@@ -5009,18 +5014,48 @@ tr.row--warning > td {
     position: fixed;
     inset: 0 auto 0 0;
     width: min(320px, calc(100vw - 28px));
-    height: 100vh;
+    /* Calé en haut et en bas de l'écran : 100vh est faux sur iPhone (barre
+       d'adresse, page dézoomée). Tout le menu défile d'un bloc, sinon la carte
+       du compte ne laisse plus de place aux pages de la section ouverte. */
+    height: auto;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     box-shadow: 0 24px 60px rgba(7, 32, 47, 0.24);
   }
 
+  .sidebar-main,
+  .sidebar-main .sidebar-nav {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  /* Un tableau large défile dans son cadre au lieu d'élargir toute la page
+     (le téléphone dézoomait et le menu ne couvrait plus l'écran). */
+  .shell,
   .shell--sidebar-closed {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :where(.content, .content .stacked-entry, .content .tabbed-page, .content .tabbed-page__body, .content .panel, .content .panel > div, .content .auth-form) > :where(*) {
+    min-width: 0;
+  }
+
+  .documents-admin-grid,
+  .documents-admin-grid--no-invoice {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .shell--sidebar-open .sidebar {
     transform: translateX(0);
     opacity: 1;
     pointer-events: auto;
+  }
+
+  /* Menu ouvert : la cloche passe dessous, elle cachait « Replier ». */
+  .shell--sidebar-open .shell-header .notif-bell {
+    z-index: 1;
   }
 
   .shell--sidebar-open .sidebar-backdrop {
@@ -5118,6 +5153,97 @@ tr.row--warning > td {
 
   .content {
     padding: 18px;
+  }
+}
+
+/* Barre du bas (téléphone) : Accueil, deux pages selon le rôle, Menu. Le menu
+   ouvert s'arrête au-dessus d'elle : le bouton Menu reste toujours visible. */
+.shell-tabbar {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .shell {
+    --tabbar-h: calc(58px + env(safe-area-inset-bottom));
+  }
+
+  .shell-tabbar {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 13;
+    display: grid;
+    grid-auto-columns: minmax(0, 1fr);
+    grid-auto-flow: column;
+    height: var(--tabbar-h);
+    padding: 4px 4px env(safe-area-inset-bottom);
+    border-top: 1px solid #dbe3ea;
+    background: #fff;
+  }
+
+  .shell-tabbar__item {
+    display: grid;
+    place-content: center;
+    justify-items: center;
+    gap: 1px;
+    min-width: 0;
+    margin: 0 2px 4px;
+    padding: 0;
+    border: 0;
+    border-radius: 10px;
+    background: none;
+    color: #5b6f80;
+    font: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  .shell-tabbar__item.is-active {
+    background: #eaf1fb;
+    color: #1a4aa1;
+  }
+
+  .shell-tabbar__item .nav-link__icon {
+    width: 24px;
+    height: 24px;
+    border: 0;
+    background: none;
+    color: inherit;
+  }
+
+  .shell-tabbar__item .nav-link__icon svg {
+    width: 22px;
+    height: 22px;
+  }
+
+  .shell-tabbar__label {
+    max-width: 100%;
+    overflow: hidden;
+    font-size: 0.7rem;
+    font-weight: 600;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .shell .shell-mobile-bar {
+    display: none;
+  }
+
+  .shell .sidebar {
+    bottom: var(--tabbar-h);
+  }
+
+  .shell > .content {
+    padding-bottom: calc(var(--tabbar-h) + 18px);
+  }
+}
+
+@media print {
+  .shell-tabbar {
+    display: none;
   }
 }
 
@@ -7160,7 +7286,7 @@ tr.row--warning > td {
 
 .access-savebar {
   position: sticky;
-  bottom: 12px;
+  bottom: calc(var(--tabbar-h, 0px) + 12px);
   z-index: 5;
   display: flex;
   flex-wrap: wrap;
@@ -10564,11 +10690,39 @@ button.xc-card:hover { border-color: #9fb3c8; }
 @media (max-width: 760px) {
   .vip-admin-kpis {
     width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   .vip-admin-kpis > div {
-    flex: 1;
     padding: 6px 10px;
+  }
+
+  .vip-admin-kpis > div:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .vip-admin-kpis > div:nth-child(n + 3) {
+    border-top: 1px solid var(--vip-line);
+  }
+
+  .vip-admin-kpis dt {
+    white-space: normal;
+  }
+
+  /* Onglets et listes : on fait glisser du doigt dans leur cadre. */
+  .vip-admin-tabs {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .vip-admin-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .vip-admin .data-table--vip {
+    min-width: 640px;
   }
 }
 
@@ -12820,8 +12974,8 @@ body.mdp-body--full { overflow: hidden; }
 /* Liste d'invitation : barre de filtres (09/12/2026). */
 .vip-admin .vip-filterbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
 .vip-admin .vip-filterbar__search { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 6px; font-size: 0.85rem; }
-.vip-filterbar__chips { display: inline-flex; padding: 2px; border: 1px solid #d1d9e2; border-radius: 8px; background: #f8fafc; }
-.vip-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #475569; font: 500 0.8rem/1 sans-serif; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.vip-filterbar__chips { display: inline-flex; max-width: 100%; overflow-x: auto; padding: 2px; border: 1px solid #d1d9e2; border-radius: 8px; background: #f8fafc; }
+.vip-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #475569; font: 500 0.8rem/1 sans-serif; font-family: inherit; white-space: nowrap; cursor: pointer; }
 .vip-chip:hover { color: #0f172a; }
 .vip-chip.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
 .vip-chip__count { padding: 1px 6px; border-radius: 999px; background: #e2e8f0; color: #475569; font-size: 0.72rem; }

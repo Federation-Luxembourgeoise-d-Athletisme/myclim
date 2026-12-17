@@ -8,7 +8,7 @@ import {
   normalizeEditionId,
   useActiveEdition,
 } from "./edition";
-import { APP_ROUTES, buildNavigationFromRoles, getActiveRoles, getDefaultRouteByRoles, getPrimaryRole } from "./navigation";
+import { APP_ROUTES, buildNavigationFromRoles, getActiveRoles, getDefaultRouteByRoles, getPrimaryRole, getQuickLinks } from "./navigation";
 import { canAccessAthletePortal, canImportAthletes, useAthletePortalSettings } from "./athlete-portal-hooks";
 import { useTeamConfiguration } from "./config-hooks";
 import { useDocumentsCollection } from "./documents-hooks";
@@ -73,6 +73,7 @@ function NavIcon({ icon }) {
     grid: "M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z",
     calendar: "M7 3.5V6m10-2.5V6M4.5 8.5h15M6 5h12a1.5 1.5 0 0 1 1.5 1.5v11A1.5 1.5 0 0 1 18 19H6A1.5 1.5 0 0 1 4.5 17.5v-11A1.5 1.5 0 0 1 6 5Z",
     star: "m12 3 2.7 5.5 6 0.9-4.3 4.2 1 6-5.4-2.9-5.4 2.9 1-6-4.3-4.2 6-0.9z",
+    menu: "M4 7h16M4 12h16M4 17h16",
     trophy: "M8 4h8v2.5A4 4 0 0 1 12 10.5 4 4 0 0 1 8 6.5zm-3 1h3v1.5A5.5 5.5 0 0 1 5 12a2.5 2.5 0 0 1 0-5Zm14 0h-3v1.5A5.5 5.5 0 0 0 19 12a2.5 2.5 0 0 0 0-5ZM9 20h6M10 16h4v4h-4z",
   };
 
@@ -102,6 +103,44 @@ const VIEW_AS_ROLES = {
   gestionnaire_site: ["gestionnaire_site"],
   meeting_director: ["meeting_director"],
 };
+
+// Libellés raccourcis pour tenir sous une icône de la barre du bas.
+const TAB_BAR_SHORT_LABELS = {
+  navTeamAttendance: ["Présences", "Attendance"],
+  navMyAssignments: ["Missions", "Missions"],
+  navMyDocuments: ["Documents", "Documents"],
+  navNationalRaces: ["Courses", "Races"],
+  navVisaLetters: ["Lettres", "Letters"],
+  navWebsiteLinks: ["Page liens", "Links"],
+  navMyTransports: ["Transports", "Transport"],
+  navMyExpenseClaims: ["Décomptes", "Expenses"],
+  navExpenseClaims: ["Décomptes", "Expenses"],
+};
+
+// Barre du bas, sur téléphone seulement : Accueil, deux pages selon le rôle,
+// et toujours « Menu » en dernier (il reste visible quand le menu est ouvert).
+function MobileTabBar({ links, isMenuOpen, linkLabel, onNavigate, onToggleMenu, pathname }) {
+  const { t } = useLanguage();
+  const tr = useTr();
+  return (
+    <nav className="shell-tabbar" aria-label={tr("Accès rapides", "Quick access")}>
+      {links.map((link) => {
+        const active = !isMenuOpen && isRouteMatch(pathname, link.to);
+        const short = TAB_BAR_SHORT_LABELS[link.labelKey];
+        return (
+          <NavLink key={link.to} className={`shell-tabbar__item${active ? " is-active" : ""}`} to={link.to} end={link.to === "/app"} onClick={onNavigate}>
+            <NavIcon icon={link.icon} />
+            <span className="shell-tabbar__label">{short ? tr(...short) : linkLabel(link)}</span>
+          </NavLink>
+        );
+      })}
+      <button className={`shell-tabbar__item${isMenuOpen ? " is-active" : ""}`} type="button" aria-expanded={isMenuOpen} onClick={onToggleMenu}>
+        <NavIcon icon="menu" />
+        <span className="shell-tabbar__label">{t("shellMenuLabel")}</span>
+      </button>
+    </nav>
+  );
+}
 
 function getInitials(name) {
   return String(name || "")
@@ -157,6 +196,10 @@ function AppShell(props) {
   );
   const linkLabel = (link) => (t(link.labelKey) || link.label).replace("{edition}", activeEditionId || "");
   const flatNavigation = useMemo(() => flattenNavigationItems(navigation), [navigation]);
+  const tabBarLinks = useMemo(
+    () => [...flatNavigation.filter((link) => link.to === APP_ROUTES.home), ...getQuickLinks(effectiveRoles, navigation)],
+    [effectiveRoles, flatNavigation, navigation],
+  );
   const [openSections, setOpenSections] = useState({});
   const displayName = getDisplayName(userProfile, currentUser?.email);
   const currentRouteLink =
@@ -396,6 +439,14 @@ function AppShell(props) {
           }}
         />
       </main>
+      <MobileTabBar
+        isMenuOpen={isSidebarOpen}
+        linkLabel={linkLabel}
+        links={tabBarLinks}
+        onNavigate={() => setIsSidebarOpen(false)}
+        onToggleMenu={() => setIsSidebarOpen((current) => !current)}
+        pathname={location.pathname}
+      />
     </div>
   );
 }

@@ -7276,3 +7276,17 @@
 .site-quiz-result__rank strong { color: var(--site-red); font-size: 1.15rem; }
 .site-quiz-result__rank small { display: block; margin-top: 4px; font-size: 0.78rem; color: var(--site-text-muted); }
 .site-quiz-result__rank.is-loading { color: var(--site-text-muted); font-size: 0.85rem; }
+
+/* Téléphone : un long nom de partenaire ne pousse plus le bloc hors du cadre. */
+@media (max-width: 720px) {
+  .site-main-partner-section,
+  .site-main-partner-section--media-left {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .site-main-partner-section__content > *,
+  .site-main-partner-section__header > * {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+}
