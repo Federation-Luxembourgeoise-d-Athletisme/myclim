@@ -53,6 +53,15 @@ const INITIAL_SPEAKERS_BY_EDITION = {
       titleEn: "1500 m, national record holder",
       createdAt: 1,
     },
+    "lina-simons": {
+      firstName: "Lina",
+      lastName: "Simons",
+      role: "expert",
+      status: "confirmed",
+      title: "Agent de Patrizia Van der Weken et de Romell Glave, champion d'Europe 2026 du 100 m ; participe au meeting depuis plusieurs années",
+      titleEn: "Athlete representative of Patrizia Van der Weken and Romell Glave, 2026 European 100 m champion; part of the meeting for several years",
+      createdAt: 2,
+    },
     "bob-seyler": {
       firstName: "Bob",
       lastName: "Seyler",
