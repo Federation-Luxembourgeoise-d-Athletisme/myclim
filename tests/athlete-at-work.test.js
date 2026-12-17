@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildPublicConferencePage, cleanConferenceInfo, countGuests, findInvitationGuest, formatConferenceDate, fridayBefore, samePublicPage, isSameGuest, listSpeakers, normalizeConferenceInfo, parseRegistrationRows, pendingInitialSpeakers, planGuestImport,
+  buildPublicConferencePage, cleanConferenceInfo, countGuests, findInvitationGuest, formatConferenceDate, fridayBefore, samePublicPage, isSameGuest, getSpokenLanguage, listConferenceTopics, listSpeakers, normalizeConferenceInfo, parseRegistrationRows, pendingInitialSpeakers, planGuestImport,
 } from '../src/app/athlete-at-work.js';
 
 const HEADER = ['Id', 'Heure de début', 'Heure de fin', 'Adresse de messagerie', 'Nom', 'Nom1', 'Prénom', 'Compagnie / entreprise ', 'Mail professionnel ', "Je souhaite m'inscrire à la conférence athlete@work"];
@@ -69,17 +69,21 @@ test('theme is proposed until the info is saved, and can be emptied afterwards',
   const info = normalizeConferenceInfo({}, { intro: 'Bonjour', introEn: 'Hello' });
   const page = buildPublicConferencePage({ editionId: '2027', info, speakers: [], open: true });
   assert.deepEqual([page.intro, page.introEn], ['Bonjour', 'Hello']);
+  const topics = { topics: ' Un \n\nDeux', topicsEn: '' };
+  assert.deepEqual(listConferenceTopics(topics, 'en'), ['Un', 'Deux']);
+  assert.deepEqual(listConferenceTopics({}, 'fr'), []);
+  assert.deepEqual([getSpokenLanguage(page, 'fr'), getSpokenLanguage(page, 'en'), getSpokenLanguage({}, 'fr')], ['Français', 'French', '']);
 });
 
 test('public page shows confirmed speakers only, without private fields', () => {
   const info = normalizeConferenceInfo({ theme: 'T', notes: 'secret', programme: [{ time: '11:00', title: 'Talk', who: 'Jane' }, { time: '12:00' }] }, { date: '2027-01-15' });
   const speakers = listSpeakers({ a: { firstName: 'A', lastName: 'B', status: 'confirmed', email: 'a@b.test', notes: 'secret' }, c: { firstName: 'C', status: 'asked' }, m: { firstName: 'M', role: 'moderator', status: 'confirmed' } });
   const page = buildPublicConferencePage({ editionId: '2027', info, speakers, open: true });
-  assert.deepEqual(page.speakers, [{ name: 'A B', title: '', titleEn: '' }]);
-  assert.deepEqual(page.moderators, [{ name: 'M', title: '', titleEn: '' }]);
+  assert.deepEqual(page.speakers, [{ name: 'A B', title: '', titleEn: '', bio: '', bioEn: '' }]);
+  assert.deepEqual(page.moderators, [{ name: 'M', title: '', titleEn: '', bio: '', bioEn: '' }]);
   assert.deepEqual(page.programme, [{ time: '11:00', title: 'Talk', titleEn: '' }]);
   assert.doesNotMatch(JSON.stringify(page), /secret|a@b\.test|Jane/);
-  assert.equal(samePublicPage({ ...page, speakers: [{ titleEn: '', title: '', name: 'A B' }], updatedAt: 1 }, page), true);
+  assert.equal(samePublicPage({ ...page, speakers: [{ bioEn: '', titleEn: '', title: '', bio: '', name: 'A B' }], updatedAt: 1 }, page), true);
   assert.equal(samePublicPage({ ...page, theme: 'Old' }, page), false);
 });
 
