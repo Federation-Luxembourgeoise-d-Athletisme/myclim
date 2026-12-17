@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { isAthleteShuttleTeam, isMedicalTeam, leadRoleLinkedToTeam, rolesLinkedToTeam } from "../src/app/team-linked-roles.js";
+import { isAthleteShuttleTeam, isMedicalTeam, isVipTourGuideTeam, leadRoleLinkedToTeam, rolesLinkedToTeam } from "../src/app/team-linked-roles.js";
 
 test("the medical team is recognised under its usual names", () => {
   for (const name of ["Médical team", "Medical team", "Équipe médicale", "Kinés", "Kiné", "Physio", "Médecins", "Kinésithérapeutes"]) {
@@ -40,4 +40,11 @@ test('a bare "Shuttle" is the Coque ↔ Arena minibus, not athlete transport', a
   assert.equal(isAthleteShuttleTeam('Navettes'), false);
   assert.equal(isAthleteShuttleTeam('Athlete transport'), true);
   assert.equal(isAthleteShuttleTeam('Navettes athlètes'), true);
+});
+
+test("équipe des visites VIP : nouveau et ancien nom reconnus", () => {
+  assert.equal(isVipTourGuideTeam("Tour VIP + Protocole"), true);
+  assert.equal(isVipTourGuideTeam("Guides VIP"), true);
+  assert.equal(isVipTourGuideTeam("VIP team"), false);
+  assert.deepEqual(rolesLinkedToTeam("Tour VIP + Protocole"), []);
 });

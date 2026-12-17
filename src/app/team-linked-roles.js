@@ -34,6 +34,15 @@ function isMedicalTeam(teamName) {
   return /\b(medical|medicale?|medecins?|kines?|kinesitherapeutes?|physios?|physiotherap\w*)\b/.test(normalizeTeamName(teamName));
 }
 
+// Équipe des visites VIP : ses membres voient la liste de leurs invités dans
+// leur espace. Renommée « Tour VIP + Protocole » (Margot, 17/12/2026) ;
+// l'ancien nom reste reconnu. Mêmes noms dans firestore.rules (isVipTourGuide).
+const VIP_TOUR_GUIDE_TEAM_NAMES = ["Tour VIP + Protocole", "Guides VIP"];
+
+function isVipTourGuideTeam(teamName) {
+  return VIP_TOUR_GUIDE_TEAM_NAMES.includes(teamName);
+}
+
 // Rôles qu'une équipe donne à ses membres (sans distinction chef / membre).
 function rolesLinkedToTeam(teamName) {
   if (isAthleteShuttleTeam(teamName)) return [SHUTTLE_LEAD_ROLE, "benevole_transport_athletes"];
@@ -47,4 +56,4 @@ function leadRoleLinkedToTeam(teamName) {
   return isAthleteShuttleTeam(teamName) ? SHUTTLE_LEAD_ROLE : "";
 }
 
-export { ATHLETE_SHUTTLE_TEAM_NAME, isAthleteShuttleTeam, isMedicalTeam, leadRoleLinkedToTeam, normalizeTeamName, rolesLinkedToTeam };
+export { ATHLETE_SHUTTLE_TEAM_NAME, isAthleteShuttleTeam, isMedicalTeam, isVipTourGuideTeam, leadRoleLinkedToTeam, normalizeTeamName, rolesLinkedToTeam };

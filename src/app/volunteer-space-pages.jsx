@@ -15,8 +15,7 @@ import { MyMeetingDayProgramme } from "./my-meeting-day-programme";
 import { VolunteerWithdrawPanel } from "./volunteer-withdraw-panel";
 import { useAuth } from "../context/auth-context";
 import { useVolunteerGuide } from "../site/volunteer-guide-hooks";
-
-const VIP_TOUR_GUIDE_TEAM_NAME = "Guides VIP";
+import { isVipTourGuideTeam } from "./team-linked-roles";
 
 function MyAssignmentsPage(props) {
   const { DataTable, Panel } = props;
@@ -30,7 +29,7 @@ function MyAssignmentsPage(props) {
     [buildUserIdentitySet, currentUser, userProfile],
   );
   const assignedTeamNames = useMemo(() => getAssignedTeamNames(userProfile), [getAssignedTeamNames, userProfile]);
-  const isVipTourGuide = assignedTeamNames.includes(VIP_TOUR_GUIDE_TEAM_NAME);
+  const isVipTourGuide = assignedTeamNames.some(isVipTourGuideTeam);
   const isAssignmentProvisional = !userProfile?.teamEmailSent;
   const [vipTourRegistrations, setVipTourRegistrations] = useState([]);
   const { activeEditionId: guideEditionId } = useActiveEdition(isVipTourGuide);
@@ -124,8 +123,7 @@ function MyAssignmentsPage(props) {
           )
           .sort((left, right) => right.createdAtMs - left.createdAtMs);
 
-        const isVipTourGuideAssignment =
-          (selectedRole?.roleName || assignment.assignedRole) === VIP_TOUR_GUIDE_TEAM_NAME;
+        const isVipTourGuideAssignment = isVipTourGuideTeam(selectedRole?.roleName || assignment.assignedRole);
         const vipTourGroups = isVipTourGuideAssignment
           ? VIP_TOUR_OPTIONS.filter((option) => option.value !== "none").map((option) => ({
               tourValue: option.value,

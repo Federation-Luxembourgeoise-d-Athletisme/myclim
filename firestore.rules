@@ -107,7 +107,8 @@ service cloud.firestore {
       return isAdminOrManager() || isMeetingDirector();
     }
 
-    // Bénévole/chef d'équipe affecté à l'équipe "Guides VIP" : peut lire les
+    // Bénévole/chef d'équipe affecté à l'équipe "Tour VIP + Protocole"
+    // (ancien nom : "Guides VIP") : peut lire les
     // inscriptions VIP (pas les modifier) pour retrouver ses invités à guider,
     // filtré côté client par tour (coque/coulisses) via son sous-rôle.
     // Le profil (users/{uid}) stocke l'équipe sous assignedTeams (liste) et/ou
@@ -118,10 +119,10 @@ service cloud.firestore {
     function isVipTourGuide() {
       return isSignedIn() &&
         (
-          currentUserDoc().data.assignedRole == "Guides VIP" ||
+          currentUserDoc().data.assignedRole in ["Tour VIP + Protocole", "Guides VIP"] ||
           (
             currentUserDoc().data.assignedTeams is list &&
-            "Guides VIP" in currentUserDoc().data.assignedTeams
+            currentUserDoc().data.assignedTeams.hasAny(["Tour VIP + Protocole", "Guides VIP"])
           )
         );
     }
