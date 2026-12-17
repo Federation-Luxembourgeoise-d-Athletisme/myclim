@@ -1,6 +1,6 @@
 import { buildBrandedEmailShell, escapeMailHtml } from "./mailQueue";
 import { buildVipGreeting } from "./vip-greeting";
-import { formatConferenceDate, formatConferenceTime, getConferencePlace, listConferenceTopics, pickConferenceText } from "../app/athlete-at-work";
+import { formatConferenceDate, formatConferenceTime, getConferencePlace, getSpokenLanguage, listConferenceTopics, pickConferenceText } from "../app/athlete-at-work";
 
 // E-mails de la conférence Athlete@Work : invitation (envoyée aux invités VIP)
 // et confirmation d'inscription. page : la version en ligne de la page
@@ -22,6 +22,7 @@ function conferenceFacts(page, en) {
       ? `${formatConferenceTime(page.start, "en")} to ${formatConferenceTime(page.end, "en")}`
       : `de ${formatConferenceTime(page.start, "fr")} à ${formatConferenceTime(page.end, "fr")}`,
     place: getConferencePlace(page),
+    spoken: getSpokenLanguage(page, language),
     speakers: people(page.speakers),
     moderators: people(page.moderators),
   };
@@ -32,6 +33,7 @@ function factLines(facts, en) {
     facts.theme ? [en ? "Theme" : "Thème", facts.theme] : null,
     ["Date", `${facts.date}, ${facts.time}`],
     [en ? "Venue" : "Lieu", facts.place],
+    facts.spoken ? [en ? "Language" : "Langue", facts.spoken] : null,
     facts.speakers.length ? [en ? "With" : "Avec", facts.speakers.join(", ")] : null,
     facts.moderators.length ? [en ? "Moderator" : "Animation", facts.moderators.join(", ")] : null,
   ].filter(Boolean);

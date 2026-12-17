@@ -8,7 +8,7 @@ import {
   WORK_CONFERENCE_PUBLIC_DOC,
   formatConferenceDate,
   formatConferenceTime,
-  getConferencePlace, listConferenceTopics,
+  getConferencePlace, getSpokenLanguage, listConferenceTopics,
   normalizeGuest,
   pickConferenceText,
 } from "./athlete-at-work";
@@ -32,6 +32,7 @@ const COPY = {
     date: "Date",
     time: "Horaire",
     place: "Lieu",
+    spoken: "Langue de la conférence",
     topics: "Ce que vous allez entendre",    speakers: "Intervenants",
     moderator: "Animation",
     programme: "Programme",
@@ -69,6 +70,7 @@ const COPY = {
     date: "Date",
     time: "Time",
     place: "Venue",
+    spoken: "Conference language",
     topics: "What you will hear",    speakers: "Speakers",
     moderator: "Moderator",
     programme: "Programme",
@@ -159,6 +161,7 @@ function ConferenceIntro({ page, lang, copy }) {
   const people = [[copy.speakers, page.speakers], [copy.moderator, page.moderators]].filter(([, list]) => list?.length);
   const programme = page.programme || [];
   const topics = listConferenceTopics(page, lang);
+  const spoken = getSpokenLanguage(page, lang);
   return (
     <section className="vipp-card aawp-intro">
       <figure>
@@ -173,6 +176,7 @@ function ConferenceIntro({ page, lang, copy }) {
           <div><dt>{copy.date}</dt><dd>{formatConferenceDate(page.date, lang)}</dd></div>
           <div><dt>{copy.time}</dt><dd>{formatConferenceTime(page.start, lang)} – {formatConferenceTime(page.end, lang)}</dd></div>
           <div><dt>{copy.place}</dt><dd>{getConferencePlace(page)}</dd></div>
+          {spoken ? <div><dt>{copy.spoken}</dt><dd>{spoken}</dd></div> : null}
         </dl>
         {topics.length ? (
           <>

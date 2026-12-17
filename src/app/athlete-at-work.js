@@ -29,6 +29,14 @@ const SPEAKER_ROLES = [
   { id: "moderator", fr: "Animation", en: "Moderator" },
 ];
 
+// Langue parlée sur scène, annoncée aux invités (la page et les e-mails sont en FR et EN).
+const SPOKEN_LANGUAGES = [
+  { id: "fr", fr: "Français", en: "French" },
+  { id: "en", fr: "Anglais", en: "English" },
+  { id: "lb", fr: "Luxembourgeois", en: "Luxembourgish" },
+  { id: "de", fr: "Allemand", en: "German" },
+];
+
 // Thème et texte d'introduction validés par Margot (16/12/2026), proposés tant
 // que les infos de l'édition n'ont jamais été enregistrées.
 const INITIAL_INFO_BY_EDITION = {
@@ -145,6 +153,7 @@ function normalizeConferenceInfo(data, defaults = {}) {
     start: text(source.start) || "11:00",
     end: text(source.end) || "12:30",
     room: text(source.room),
+    spokenLanguage: SPOKEN_LANGUAGES.some((item) => item.id === source.spokenLanguage) ? source.spokenLanguage : "fr",
     capacity: capacity > 0 ? capacity : null,
     // Lunch offert après la conférence (comme en 2026) : demandé dans le formulaire.
     lunchOffered: source.lunchOffered !== false,
@@ -247,6 +256,7 @@ function buildPublicConferencePage({ editionId, info, speakers, open }) {
     start: info.start,
     end: info.end,
     room: info.room,
+    spokenLanguage: info.spokenLanguage,
     lunchOffered: info.lunchOffered,
     programme: info.programme.filter((row) => row.title).map(({ time, title, titleEn }) => ({ time, title, titleEn })),
     speakers: confirmed.filter((speaker) => speaker.role !== "moderator").map(toPublic),
@@ -267,6 +277,12 @@ function samePublicPage(online, next) {
 /** Texte dans la langue demandée, en français si la traduction manque. */
 function pickConferenceText(source, key, language) {
   return (language !== "fr" && source?.[`${key}En`]) || source?.[key] || "";
+}
+
+/** « Français » / « French », vide si la page en ligne date d'avant ce champ. */
+function getSpokenLanguage(page, language) {
+  const found = SPOKEN_LANGUAGES.find((item) => item.id === page?.spokenLanguage);
+  return found ? found[language === "fr" ? "fr" : "en"] : "";
 }
 
 /** Les sujets annoncés, un par ligne dans le formulaire. */
@@ -380,6 +396,8 @@ export {
   getConferencePlace,
   isSameGuest,
   listConferenceTopics,
+  getSpokenLanguage,
+  SPOKEN_LANGUAGES,
   listSpeakers,
   normalizeConferenceInfo,
   normalizeGuest,

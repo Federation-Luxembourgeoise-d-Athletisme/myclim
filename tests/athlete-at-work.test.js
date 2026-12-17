@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildPublicConferencePage, cleanConferenceInfo, countGuests, findInvitationGuest, formatConferenceDate, fridayBefore, samePublicPage, isSameGuest, listConferenceTopics, listSpeakers, normalizeConferenceInfo, parseRegistrationRows, pendingInitialSpeakers, planGuestImport,
+  buildPublicConferencePage, cleanConferenceInfo, countGuests, findInvitationGuest, formatConferenceDate, fridayBefore, samePublicPage, isSameGuest, getSpokenLanguage, listConferenceTopics, listSpeakers, normalizeConferenceInfo, parseRegistrationRows, pendingInitialSpeakers, planGuestImport,
 } from '../src/app/athlete-at-work.js';
 
 const HEADER = ['Id', 'Heure de début', 'Heure de fin', 'Adresse de messagerie', 'Nom', 'Nom1', 'Prénom', 'Compagnie / entreprise ', 'Mail professionnel ', "Je souhaite m'inscrire à la conférence athlete@work"];
@@ -72,6 +72,7 @@ test('theme is proposed until the info is saved, and can be emptied afterwards',
   const topics = { topics: ' Un \n\nDeux', topicsEn: '' };
   assert.deepEqual(listConferenceTopics(topics, 'en'), ['Un', 'Deux']);
   assert.deepEqual(listConferenceTopics({}, 'fr'), []);
+  assert.deepEqual([getSpokenLanguage(page, 'fr'), getSpokenLanguage(page, 'en'), getSpokenLanguage({}, 'fr')], ['Français', 'French', '']);
 });
 
 test('public page shows confirmed speakers only, without private fields', () => {

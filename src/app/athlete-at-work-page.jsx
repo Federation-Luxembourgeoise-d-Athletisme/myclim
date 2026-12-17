@@ -23,6 +23,7 @@ import {
   parseRegistrationRows,
   pendingInitialSpeakers,
   INITIAL_INFO_BY_EDITION,
+  SPOKEN_LANGUAGES,
   planGuestImport,
 } from "./athlete-at-work";
 import { InvitationsTab } from "./athlete-at-work-invitations";
@@ -448,6 +449,11 @@ function InfoTab({ editionId, info, draft, setDraft, run, isNew }) {
         <Field label={tr("Début", "Start")} size="is-time">{input("start", { type: "time" })}</Field>
         <Field label={tr("Fin", "End")} size="is-time">{input("end", { type: "time" })}</Field>
         <Field label={tr("Salle", "Room")}>{input("room")}</Field>
+        <Field label={tr("Langue de la conférence", "Conference language")} size="is-small">
+          <select value={shown.spokenLanguage} onChange={(event) => change({ spokenLanguage: event.target.value })}>
+            {SPOKEN_LANGUAGES.map((item) => <option key={item.id} value={item.id}>{tr(item.fr, item.en)}</option>)}
+          </select>
+        </Field>
         <Field label={tr("Places", "Seats")} size="is-time">{input("capacity", { type: "number", min: 1 })}</Field>
         <label className="aaw-check"><input type="checkbox" checked={shown.lunchOffered} onChange={(event) => change({ lunchOffered: event.target.checked })} /> {tr("Lunch offert (demandé à l'inscription)", "Lunch offered (asked at registration)")}</label>
         <Field label={tr("Texte d'introduction (page et e-mail d'invitation)", "Introduction text (page and invitation e-mail)")} size="is-full">

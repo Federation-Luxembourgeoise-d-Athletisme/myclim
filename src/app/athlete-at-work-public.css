@@ -5,7 +5,7 @@
 .aawp-intro figcaption { position: absolute; right: 0; bottom: 0; padding: 3px 10px; font-size: 0.74rem; color: #fff; background: rgba(16, 35, 63, 0.75); }
 .aawp-intro__body { padding: 20px 22px; }
 .aawp-intro h3 { margin: 18px 0 6px; font-size: 0.95rem; }
-.aawp-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 20px; margin: 0; padding: 12px 0; border-block: 1px solid #e3e9f1; }
+.aawp-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin: 0; padding: 12px 0; border-block: 1px solid #e3e9f1; }
 .aawp-facts dt { font-size: 0.78rem; color: #5d6b82; }
 .aawp-facts dd { margin: 0; font-weight: 700; }
 .aawp-facts dd::first-letter { text-transform: uppercase; }
