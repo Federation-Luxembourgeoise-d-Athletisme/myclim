@@ -97,3 +97,4 @@ td.vip-reg-col-badge { display: grid; gap: 4px; }
 /* Colonne « Inscrit ? » de la liste d'invitation. */
 .vip-registered { color: #94a3b8; font-size: 0.8rem; white-space: nowrap; }
 .vip-registered.is-yes { padding: 2px 8px; border-radius: 999px; background: #e7f5ec; color: #1f6b3a; font-weight: 700; }
+@media (max-width: 760px) { .vipt-summary { grid-template-columns: minmax(0, 1fr); } .vipt > * { min-width: 0; } }

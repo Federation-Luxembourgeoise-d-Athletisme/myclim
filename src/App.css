@@ -3803,6 +3803,8 @@ tr.row--warning > td {
 
 .stat-list dt,
 .detail-list dt {
+  flex: 0 0 auto;
+  max-width: 55%;
   color: #5f727b;
 }
 
@@ -4954,6 +4956,8 @@ tr.row--warning > td {
 
 .stat-list dd,
 .detail-list dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
   margin: 0;
   font-weight: 700;
   color: #102a35;
@@ -5034,9 +5038,13 @@ tr.row--warning > td {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  .content > *,
-  .content .stacked-entry > * {
+  :where(.content, .content .stacked-entry, .content .tabbed-page, .content .tabbed-page__body, .content .panel, .content .panel > div, .content .auth-form) > :where(*) {
     min-width: 0;
+  }
+
+  .documents-admin-grid,
+  .documents-admin-grid--no-invoice {
+    grid-template-columns: minmax(0, 1fr);
   }
 
   .shell--sidebar-open .sidebar {
@@ -12870,8 +12878,8 @@ body.mdp-body--full { overflow: hidden; }
 /* Liste d'invitation : barre de filtres (09/12/2026). */
 .vip-admin .vip-filterbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px; margin-bottom: 8px; }
 .vip-admin .vip-filterbar__search { flex: 1 1 220px; min-width: 0; height: 32px; padding: 0 10px; border-radius: 6px; font-size: 0.85rem; }
-.vip-filterbar__chips { display: inline-flex; padding: 2px; border: 1px solid #d1d9e2; border-radius: 8px; background: #f8fafc; }
-.vip-chip { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #475569; font: 500 0.8rem/1 sans-serif; font-family: inherit; white-space: nowrap; cursor: pointer; }
+.vip-filterbar__chips { display: inline-flex; max-width: 100%; overflow-x: auto; padding: 2px; border: 1px solid #d1d9e2; border-radius: 8px; background: #f8fafc; }
+.vip-chip { flex: none; display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 10px; border: 0; border-radius: 6px; background: none; color: #475569; font: 500 0.8rem/1 sans-serif; font-family: inherit; white-space: nowrap; cursor: pointer; }
 .vip-chip:hover { color: #0f172a; }
 .vip-chip.is-active { background: #fff; color: #0f172a; box-shadow: 0 1px 2px rgba(15, 23, 42, 0.12); }
 .vip-chip__count { padding: 1px 6px; border-radius: 999px; background: #e2e8f0; color: #475569; font-size: 0.72rem; }

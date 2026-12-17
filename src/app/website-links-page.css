@@ -78,6 +78,7 @@
 }
 
 /* Grille des prix des billets (Billets) */
+.links-admin-prices { overflow-x: auto; }
 .links-admin-prices table { border-collapse: collapse; font-size: 0.85rem; }
 .links-admin-prices th { text-align: left; font-weight: 600; color: #4a5d6c; padding: 4px 10px 4px 0; white-space: nowrap; }
 .links-admin-prices thead th { font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.05em; }

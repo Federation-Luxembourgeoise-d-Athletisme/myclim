@@ -719,35 +719,37 @@ function WinnersComparisonPanel({ editions, allWinners, Panel }) {
       </div>
       {syncMsg && <p style={{ fontSize: "0.82rem", marginBottom: 12, color: syncMsg.startsWith("✅") ? "#059669" : "#dc2626" }}>{syncMsg}</p>}
       {loading ? <p style={{ color: "#6b7280", fontSize: "0.85rem" }}>{tr("Chargement…", "Loading…")}</p> : (
-        <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
-          <thead>
-            <tr style={{ background: "#f9fafb" }}>
-              {[tr("Épreuve", "Event"), "G", tr("Résultats (rang 1)", "Results (rank 1)"), tr("Perfs", "Marks"), tr("Vainqueurs (PDF)", "Winners (PDF)"), tr("Perfs", "Marks"), tr("Statut", "Status")].map((h, hi) => (
-                <th key={hi} style={{ padding: "6px 10px", textAlign: "left", fontWeight: 700, fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#6b7280", borderBottom: "1px solid #e5e7eb" }}>{h}</th>
-              ))}
-            </tr>
-          </thead>
-          <tbody>
-            {rows.length === 0
-              ? <tr><td colSpan={7} style={{ padding: "24px", textAlign: "center", color: "#6b7280" }}>{tr(`Aucune donnée pour ${year}`, `No data for ${year}`)}</td></tr>
-              : rows.map((r, i) => {
-                const bg = !r.inResults ? "#fef3c7" : !r.inWinners ? "#ecfdf5" : (r.nameMismatch || r.markMismatch) ? "#fff7ed" : "#f0fdf4";
-                const status = !r.inResults ? tr("❌ Absent des résultats", "❌ Missing from results") : !r.inWinners ? tr("➕ Nouveau dans résultats", "➕ New in results") : (r.nameMismatch || r.markMismatch) ? tr("⚠️ Divergence", "⚠️ Difference") : "✅ OK";
-                return (
-                  <tr key={i} style={{ background: bg, borderBottom: "1px solid #e5e7eb" }}>
-                    <td style={{ padding: "6px 10px", fontWeight: 600 }}>{r.disc}</td>
-                    <td style={{ padding: "6px 10px" }}><GenderTag gender={r.gender} /></td>
-                    <td style={{ padding: "6px 10px", color: r.nameMismatch ? "#b45309" : undefined, fontWeight: r.nameMismatch ? 700 : undefined }}>{r.rName ?? "—"}</td>
-                    <td style={{ padding: "6px 10px", fontStyle: "italic", color: r.markMismatch ? "#b45309" : undefined }}>{r.rMark ?? "—"}</td>
-                    <td style={{ padding: "6px 10px", color: r.nameMismatch ? "#dc2626" : undefined }}>{r.wName ?? "—"}</td>
-                    <td style={{ padding: "6px 10px", fontStyle: "italic", color: r.markMismatch ? "#dc2626" : undefined }}>{r.wMark ?? "—"}</td>
-                    <td style={{ padding: "6px 10px", fontSize: "0.75rem", whiteSpace: "nowrap" }}>{status}</td>
-                  </tr>
-                );
-              })
-            }
-          </tbody>
-        </table>
+        <div className="table-wrap">
+          <table style={{ width: "100%", borderCollapse: "collapse", fontSize: "0.82rem" }}>
+            <thead>
+              <tr style={{ background: "#f9fafb" }}>
+                {[tr("Épreuve", "Event"), "G", tr("Résultats (rang 1)", "Results (rank 1)"), tr("Perfs", "Marks"), tr("Vainqueurs (PDF)", "Winners (PDF)"), tr("Perfs", "Marks"), tr("Statut", "Status")].map((h, hi) => (
+                  <th key={hi} style={{ padding: "6px 10px", textAlign: "left", fontWeight: 700, fontSize: "0.72rem", textTransform: "uppercase", letterSpacing: "0.06em", color: "#6b7280", borderBottom: "1px solid #e5e7eb" }}>{h}</th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {rows.length === 0
+                ? <tr><td colSpan={7} style={{ padding: "24px", textAlign: "center", color: "#6b7280" }}>{tr(`Aucune donnée pour ${year}`, `No data for ${year}`)}</td></tr>
+                : rows.map((r, i) => {
+                  const bg = !r.inResults ? "#fef3c7" : !r.inWinners ? "#ecfdf5" : (r.nameMismatch || r.markMismatch) ? "#fff7ed" : "#f0fdf4";
+                  const status = !r.inResults ? tr("❌ Absent des résultats", "❌ Missing from results") : !r.inWinners ? tr("➕ Nouveau dans résultats", "➕ New in results") : (r.nameMismatch || r.markMismatch) ? tr("⚠️ Divergence", "⚠️ Difference") : "✅ OK";
+                  return (
+                    <tr key={i} style={{ background: bg, borderBottom: "1px solid #e5e7eb" }}>
+                      <td style={{ padding: "6px 10px", fontWeight: 600 }}>{r.disc}</td>
+                      <td style={{ padding: "6px 10px" }}><GenderTag gender={r.gender} /></td>
+                      <td style={{ padding: "6px 10px", color: r.nameMismatch ? "#b45309" : undefined, fontWeight: r.nameMismatch ? 700 : undefined }}>{r.rName ?? "—"}</td>
+                      <td style={{ padding: "6px 10px", fontStyle: "italic", color: r.markMismatch ? "#b45309" : undefined }}>{r.rMark ?? "—"}</td>
+                      <td style={{ padding: "6px 10px", color: r.nameMismatch ? "#dc2626" : undefined }}>{r.wName ?? "—"}</td>
+                      <td style={{ padding: "6px 10px", fontStyle: "italic", color: r.markMismatch ? "#dc2626" : undefined }}>{r.wMark ?? "—"}</td>
+                      <td style={{ padding: "6px 10px", fontSize: "0.75rem", whiteSpace: "nowrap" }}>{status}</td>
+                    </tr>
+                  );
+                })
+              }
+            </tbody>
+          </table>
+        </div>
       )}
     </Panel>
   );

@@ -118,59 +118,65 @@ export function WebsiteQuizPage({ Panel }) {
       </Panel>
 
       <Panel title="Par thème">
-        <table className="data-table data-table--admin">
-          <thead>
-            <tr><th>Thème</th><th>Parties</th><th>Score moyen</th><th>Sans faute</th></tr>
-          </thead>
-          <tbody>
-            {byTheme.map((row) => (
-              <tr key={row.themeId}>
-                <td>{THEME_LABELS[row.themeId]}</td>
-                <td>{number.format(row.plays)}</td>
-                <td>{row.plays ? `${row.averagePercent} %` : "—"}</td>
-                <td>{row.plays ? number.format(row.perfect) : "—"}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Panel>
-
-      <Panel title="Questions les plus ratées" subtitle="Taux de bonnes réponses, questions posées au moins 3 fois.">
-        {hardest.length === 0 ? <p>Pas encore assez de parties.</p> : (
+        <div className="table-wrap">
           <table className="data-table data-table--admin">
             <thead>
-              <tr><th>Question</th><th>Posée</th><th>Bonnes réponses</th></tr>
+              <tr><th>Thème</th><th>Parties</th><th>Score moyen</th><th>Sans faute</th></tr>
             </thead>
             <tbody>
-              {hardest.map((row) => (
-                <tr key={row.q}>
-                  <td>{row.q}</td>
-                  <td>{number.format(row.asked)}</td>
-                  <td>{row.rate} %</td>
+              {byTheme.map((row) => (
+                <tr key={row.themeId}>
+                  <td>{THEME_LABELS[row.themeId]}</td>
+                  <td>{number.format(row.plays)}</td>
+                  <td>{row.plays ? `${row.averagePercent} %` : "—"}</td>
+                  <td>{row.plays ? number.format(row.perfect) : "—"}</td>
                 </tr>
               ))}
             </tbody>
           </table>
+        </div>
+      </Panel>
+
+      <Panel title="Questions les plus ratées" subtitle="Taux de bonnes réponses, questions posées au moins 3 fois.">
+        {hardest.length === 0 ? <p>Pas encore assez de parties.</p> : (
+          <div className="table-wrap">
+            <table className="data-table data-table--admin">
+              <thead>
+                <tr><th>Question</th><th>Posée</th><th>Bonnes réponses</th></tr>
+              </thead>
+              <tbody>
+                {hardest.map((row) => (
+                  <tr key={row.q}>
+                    <td>{row.q}</td>
+                    <td>{number.format(row.asked)}</td>
+                    <td>{row.rate} %</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
 
       <Panel title="Dernières parties" subtitle={filtered.length > 100 ? "Les 100 plus récentes." : undefined}>
         {filtered.length === 0 ? <p>Aucune partie enregistrée pour l'instant.</p> : (
-          <table className="data-table data-table--admin">
-            <thead>
-              <tr><th>Date</th><th>Thème</th><th>Score</th><th>%</th></tr>
-            </thead>
-            <tbody>
-              {filtered.slice(0, 100).map((row) => (
-                <tr key={row.id}>
-                  <td>{formatDateTime(row.createdAt)}</td>
-                  <td>{THEME_LABELS[row.theme] || row.theme}</td>
-                  <td>{row.score} / {row.total}</td>
-                  <td>{row.percent} %</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="table-wrap">
+            <table className="data-table data-table--admin">
+              <thead>
+                <tr><th>Date</th><th>Thème</th><th>Score</th><th>%</th></tr>
+              </thead>
+              <tbody>
+                {filtered.slice(0, 100).map((row) => (
+                  <tr key={row.id}>
+                    <td>{formatDateTime(row.createdAt)}</td>
+                    <td>{THEME_LABELS[row.theme] || row.theme}</td>
+                    <td>{row.score} / {row.total}</td>
+                    <td>{row.percent} %</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         )}
       </Panel>
     </>
