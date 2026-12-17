@@ -126,5 +126,6 @@
   .sus-kpis > div:nth-child(3) { border-right: 0; }
   .sus-kpis > div:nth-child(-n + 3) { border-bottom: 1px solid var(--sus-line); }
   .sus-cols { grid-template-columns: minmax(0, 1fr); }
-  .sus-cols > * { min-width: 0; overflow-x: auto; }
+  .sus-cols > * { min-width: 0; }
+  .sus-cols .sus-table { display: block; overflow-x: auto; }
 }
