@@ -330,6 +330,39 @@ function buildNavigationFromRoles(roles, options = {}) {
   ].filter(Boolean);
 }
 
+/**
+ * Barre du bas (téléphone) : les deux pages en accès rapide entre « Accueil »
+ * et « Menu », d'après les rôles. On prend les deux premières que la personne
+ * a vraiment dans son menu (navigation = résultat de buildNavigationFromRoles).
+ */
+function getQuickLinks(roles = [], navigation = []) {
+  const has = (role) => roles.includes(role);
+  const isManager = has("admin") || has("gestionnaire");
+  const wanted = [
+    ...(isManager ? ["planning", "accreditations"] : []),
+    ...(has("budget") ? ["budget", "expenseClaims"] : []),
+    ...(has("chef_equipe") ? ["myTeam", "myTeamAttendance"] : []),
+    ...(has("chef_transport_athletes") ? ["transport"] : []),
+    ...(has("benevole_transport_athletes") ? ["myTransports"] : []),
+    ...(has("kine") ? ["physio"] : []),
+    ...(has("commission_athletes") ? ["nationalRaces"] : []),
+    ...(has("meeting_director") ? ["entries", "visaLetters"] : []),
+    ...(has("gestionnaire_site") ? ["news", "links"] : []),
+    "myPlanning",
+    "myRetroplanning",
+    "myAssignments",
+    "myDocuments",
+    "myChildren",
+    "myNationalRace",
+    "myExpenseClaims",
+  ].map((key) => APP_ROUTES[key]);
+  const available = navigation.flatMap((item) => (item.type === "section" ? item.links : [item]));
+  return [...new Set(wanted)]
+    .map((to) => available.find((link) => link.to === to))
+    .filter(Boolean)
+    .slice(0, 2);
+}
+
 // Module Statistiques (base athlètes, résultats, records, Hall of Winners) :
 // ouvert à tous les gestionnaires, en plus des admins et du meeting director.
 const STATISTICS_ACCESS_ROLES = ["admin", "meeting_director", "gestionnaire"];
@@ -355,4 +388,5 @@ export {
   getActiveRoles,
   getDefaultRouteByRoles,
   getPrimaryRole,
+  getQuickLinks,
 };
