@@ -1789,6 +1789,7 @@ textarea {
 
 .content {
   position: relative;
+  min-width: 0;
   padding: 20px 24px;
 }
 
@@ -5009,12 +5010,33 @@ tr.row--warning > td {
     position: fixed;
     inset: 0 auto 0 0;
     width: min(320px, calc(100vw - 28px));
-    height: 100vh;
+    /* Calé en haut et en bas de l'écran : 100vh est faux sur iPhone (barre
+       d'adresse, page dézoomée). Tout le menu défile d'un bloc, sinon la carte
+       du compte ne laisse plus de place aux pages de la section ouverte. */
+    height: auto;
+    grid-template-rows: auto auto auto;
+    align-content: start;
+    overflow-y: auto;
+    overscroll-behavior: contain;
     box-shadow: 0 24px 60px rgba(7, 32, 47, 0.24);
   }
 
+  .sidebar-main,
+  .sidebar-main .sidebar-nav {
+    min-height: auto;
+    overflow: visible;
+  }
+
+  /* Un tableau large défile dans son cadre au lieu d'élargir toute la page
+     (le téléphone dézoomait et le menu ne couvrait plus l'écran). */
+  .shell,
   .shell--sidebar-closed {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .content > *,
+  .content .stacked-entry > * {
+    min-width: 0;
   }
 
   .shell--sidebar-open .sidebar {
@@ -10564,11 +10586,39 @@ button.xc-card:hover { border-color: #9fb3c8; }
 @media (max-width: 760px) {
   .vip-admin-kpis {
     width: 100%;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
   }
 
   .vip-admin-kpis > div {
-    flex: 1;
     padding: 6px 10px;
+  }
+
+  .vip-admin-kpis > div:nth-child(odd) {
+    border-left: 0;
+  }
+
+  .vip-admin-kpis > div:nth-child(n + 3) {
+    border-top: 1px solid var(--vip-line);
+  }
+
+  .vip-admin-kpis dt {
+    white-space: normal;
+  }
+
+  /* Onglets et listes : on fait glisser du doigt dans leur cadre. */
+  .vip-admin-tabs {
+    overflow-x: auto;
+    overflow-y: hidden;
+  }
+
+  .vip-admin-tab {
+    flex: none;
+    white-space: nowrap;
+  }
+
+  .vip-admin .data-table--vip {
+    min-width: 640px;
   }
 }
 
