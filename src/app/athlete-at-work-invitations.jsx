@@ -6,11 +6,15 @@ import { buildAppUrl } from "../services/app-url";
 import { useTr } from "./use-tr";
 import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
 import { buildVipFullName, getInvitationCurrentEditionValue, isInvitationArchived } from "./vip-helpers";
+import { getConferenceInviteValue, listConferenceVisits } from "./conference-contacts";
+import { ContactImportPanel } from "./athlete-at-work-contact-import";
 import { WORK_CONFERENCE_PUBLIC_DOC, buildPublicConferencePage, findInvitationGuest, fold, samePublicPage } from "./athlete-at-work";
 
 // Onglet Invitations : mise en ligne de la page /athlete-at-work et envoi du
-// lien aux invités VIP de l'édition (même liste que le module VIP, jamais
-// recopiée). Le suivi est gardé à part : conferenceInvitations.{édition}.
+// lien aux invités de la conférence. Ils sont dans le carnet VIP (jamais
+// recopié), colonne Conférence (vide = comme la colonne VIP) ; les anciens
+// participants y sont ajoutés en « conférence seulement ». Le suivi des envois
+// est gardé à part : conferenceInvitations.{édition}.
 
 const PUBLIC_PATH = "/athlete-at-work";
 
@@ -25,6 +29,7 @@ function InvitationsTab({ editionId, info, speakers, guests, run, setMessage, in
   const [filter, setFilter] = useState("all");
   const [preview, setPreview] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [importing, setImporting] = useState(false);
 
   useEffect(() => onSnapshot(doc(db, ...WORK_CONFERENCE_PUBLIC_DOC), (snapshot) => setPage(snapshot.exists() ? snapshot.data() : null), () => setFailed(true)), []);
   useEffect(() => onSnapshot(
@@ -34,11 +39,13 @@ function InvitationsTab({ editionId, info, speakers, guests, run, setMessage, in
   ), []);
 
   const rows = useMemo(() => (contacts || [])
-    .filter((contact) => !isInvitationArchived(contact) && getInvitationCurrentEditionValue(contact, editionId) === "oui")
+    .filter((contact) => !isInvitationArchived(contact) && getConferenceInviteValue(contact, editionId) === "oui")
     .map((contact) => {
       const sentAt = contact.conferenceInvitations?.[editionId]?.sentAt;
       return {
         ...contact,
+        isVip: getInvitationCurrentEditionValue(contact, editionId) === "oui",
+        visits: listConferenceVisits(contact),
         // Lu par l'aperçu : le statut de CET envoi, pas celui de l'invitation VIP.
         invitationMailStatus: contact.conferenceInvitations?.[editionId] ? "sent" : "not_sent",
         conferenceSentAt: sentAt?.toDate?.() || null,
@@ -73,6 +80,9 @@ function InvitationsTab({ editionId, info, speakers, guests, run, setMessage, in
     if (filter === "todo" && (isSent(row) || row.guest || !hasEmail(row))) return false;
     if (filter === "sent" && !isSent(row)) return false;
     if (filter === "registered" && !row.guest) return false;
+    if (filter === "vip" && !row.isVip) return false;
+    if (filter === "conference" && row.isVip) return false;
+    if (filter === "came" && !row.visits.length) return false;
     if (filter === "silent" && (!isSent(row) || row.guest)) return false;
     return !needle || fold(`${buildVipFullName(row)} ${row.organization || ""} ${row.email || ""}`).includes(needle);
   });
@@ -166,7 +176,10 @@ function InvitationsTab({ editionId, info, speakers, guests, run, setMessage, in
       <div className="aaw-toolbar aaw-toolbar--bottom">
         <input type="search" className="aaw-search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder={tr("Nom, organisation…", "Name, organisation…")} aria-label={tr("Rechercher", "Search")} />
         <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label={tr("Filtrer", "Filter")}>
-          <option value="all">{tr("Tous les invités VIP", "All VIP guests")}</option>
+          <option value="all">{tr("Tous les invités", "All guests")}</option>
+          <option value="vip">{tr("Invités VIP", "VIP guests")}</option>
+          <option value="conference">{tr("Conférence seulement", "Conference only")}</option>
+          <option value="came">{tr("Déjà venus", "Came before")}</option>
           <option value="todo">{tr("À inviter", "To invite")}</option>
           <option value="sent">{tr("Déjà invités", "Already invited")}</option>
           <option value="silent">{tr("Invités sans réponse", "Invited, no reply")}</option>
@@ -174,17 +187,20 @@ function InvitationsTab({ editionId, info, speakers, guests, run, setMessage, in
         </select>
         <span className="aaw-muted">{tr(`${visible.length} / ${rows.length} · ${sentCount} invité(s)`, `${visible.length} / ${rows.length} · ${sentCount} invited`)}</span>
         <span className="aaw-spacer" />
+        <button type="button" className="aaw-btn" disabled={importing} onClick={() => setImporting(true)}>{tr("Ajouter des contacts", "Add contacts")}</button>
         {!canSend ? <span className="aaw-muted">{tr("L'envoi s'ouvre quand la page est en ligne et à jour.", "Sending opens once the page is online and up to date.")}</span> : null}
         <button type="button" className="aaw-btn aaw-btn--primary" disabled={!canSend || busy || !chosen.length} onClick={() => openPreview(chosen)}>
           {tr("Aperçu et envoi", "Preview and send")}{chosen.length ? ` (${chosen.length})` : ""}
         </button>
       </div>
 
+      {importing ? <ContactImportPanel editionId={editionId} contacts={contacts} run={run} onClose={() => setImporting(false)} /> : null}
+
       <div className="aaw-scroll">
         <table>
           <thead><tr>
             <th><input type="checkbox" aria-label={tr("Tout cocher", "Select all")} disabled={!selectable.length} checked={selectable.length > 0 && chosen.length === selectable.length} onChange={(event) => setSelected(event.target.checked ? new Set(selectable.map((row) => row.id)) : new Set())} /></th>
-            <th>{tr("Nom", "Name")}</th><th>{tr("Organisation", "Organisation")}</th><th>E-mail</th><th>{tr("Langue", "Language")}</th><th>{tr("Invitation", "Invitation")}</th><th>{tr("Réponse", "Reply")}</th>
+            <th>{tr("Nom", "Name")}</th><th>{tr("Organisation", "Organisation")}</th><th>E-mail</th><th title={tr("VIP : invité au meeting aussi. Conférence : invité à la conférence seulement.", "VIP: also invited to the meeting. Conference: conference only.")}>{tr("Liste", "List")}</th><th>{tr("Déjà venu", "Came")}</th><th>{tr("Langue", "Language")}</th><th>{tr("Invitation", "Invitation")}</th><th>{tr("Réponse", "Reply")}</th>
           </tr></thead>
           <tbody>
             {visible.map((row) => (
@@ -193,15 +209,19 @@ function InvitationsTab({ editionId, info, speakers, guests, run, setMessage, in
                 <td className="aaw-name">{buildVipFullName(row) || tr("Sans nom", "No name")}</td>
                 <td>{row.organization || "—"}</td>
                 <td>{hasEmail(row) ? row.email : <span className="aaw-muted">{tr("Pas d'e-mail", "No e-mail")}</span>}</td>
+                <td>{row.isVip ? "VIP" : <span className="aaw-muted">{tr("Conférence", "Conference")}</span>}</td>
+                <td>{row.visits.length ? row.visits.join(" · ") : <span className="aaw-muted">—</span>}</td>
                 <td>{row.invitationMailLanguage === "en" ? "EN" : "FR"}</td>
                 <td className={isSent(row) ? "aaw-ok" : "aaw-muted"}>{isSent(row) ? `${tr("Envoyée", "Sent")} ${dateLabel(row.conferenceSentAt)}` : tr("Pas envoyée", "Not sent")}</td>
                 <td className={row.guest && !row.guest.cancelled ? "aaw-ok" : "aaw-muted"}>{row.guest ? (row.guest.cancelled ? tr("Annulé", "Cancelled") : `${tr("Inscrit", "Registered")}${row.guest.lunch ? " + lunch" : ""}`) : "—"}</td>
               </tr>
             ))}
-            {!visible.length ? <tr><td colSpan={7} className="aaw-muted">{rows.length ? tr("Personne ne correspond.", "No match.") : tr("Aucun invité VIP pour cette édition. La liste vient du module VIP, onglet Invitations.", "No VIP guests for this edition. The list comes from the VIP module, Invitations tab.")}</td></tr> : null}
+            {!visible.length ? <tr><td colSpan={9} className="aaw-muted">{rows.length ? tr("Personne ne correspond.", "No match.") : tr("Aucun invité pour cette édition. Ajoute des contacts, ou coche Conférence dans VIP › Invitations.", "No guests for this edition. Add contacts, or tick Conference in VIP › Invitations.")}</td></tr> : null}
           </tbody>
         </table>
       </div>
+
+      <p className="aaw-band aaw-muted">{tr("Pour retirer quelqu'un de cette liste : VIP › Invitations, colonne Conférence → Non. L'invitation au meeting en VIP part de la page VIP.", "To remove someone from this list: VIP › Invitations, Conference column → No. The VIP meeting invitation is sent from the VIP page.")}</p>
 
       {preview ? <VipInvitationPreviewDialog invitations={preview.list} buildMail={preview.buildMail} sending={busy} onCancel={() => setPreview(null)} onSend={sendAll} /> : null}
     </div>
