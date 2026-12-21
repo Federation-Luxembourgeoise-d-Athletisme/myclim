@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  buildPublicConferencePage, cleanConferenceInfo, countGuests, findInvitationGuest, formatConferenceDate, fridayBefore, samePublicPage, isSameGuest, getSpokenLanguage, listConferenceTopics, listSpeakers, normalizeConferenceInfo, parseRegistrationRows, pendingInitialSpeakers, planGuestImport,
+  buildPublicConferencePage, cleanConferenceInfo, countGuests, findInvitationGuest, formatConferenceDate, fridayBefore, getConferenceBannerPath, samePublicPage, isSameGuest, getSpokenLanguage, listConferenceTopics, listSpeakers, normalizeConferenceInfo, parseRegistrationRows, pendingInitialSpeakers, planGuestImport,
 } from '../src/app/athlete-at-work.js';
 
 const HEADER = ['Id', 'Heure de début', 'Heure de fin', 'Adresse de messagerie', 'Nom', 'Nom1', 'Prénom', 'Compagnie / entreprise ', 'Mail professionnel ', "Je souhaite m'inscrire à la conférence athlete@work"];
@@ -94,4 +94,11 @@ test('VIP guests are matched to registrations by name, or by e-mail when they ha
   assert.equal(findInvitationGuest({ email: 'Office@demo.test' }, guests), guests[0]);
   assert.equal(formatConferenceDate('2027-01-15', 'fr'), 'vendredi 15 janvier 2027');
   assert.equal(formatConferenceDate('2027-01-15', 'en'), 'Friday 15 January 2027');
+});
+
+test('the campaign banner belongs to its edition only', () => {
+  assert.equal(getConferenceBannerPath('2027'), '/visuals/athlete-at-work-2027.jpg');
+  assert.equal(getConferenceBannerPath(2027), '/visuals/athlete-at-work-2027.jpg');
+  assert.equal(getConferenceBannerPath('2028'), '');
+  assert.equal(getConferenceBannerPath(undefined), '');
 });

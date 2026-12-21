@@ -1,8 +1,11 @@
 /* Page d'invitation /athlete-at-work : complète vip-public.css (préfixe vipp-). */
 .aawp-intro { padding: 0; overflow: hidden; }
-.aawp-intro figure { position: relative; margin: 0; }
-.aawp-intro img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; object-fit: cover; object-position: 50% 60%; }
-.aawp-intro figcaption { position: absolute; right: 0; bottom: 0; padding: 3px 10px; font-size: 0.74rem; color: #fff; background: rgba(16, 35, 63, 0.75); }
+.aawp-banner { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
+.aawp-photo { position: relative; margin: 0; }
+.aawp-photo img { display: block; width: 100%; height: auto; aspect-ratio: 16 / 8; object-fit: cover; object-position: 50% 60%; }
+.aawp-intro__body .aawp-photo img { border-radius: 8px; }
+.aawp-intro__body .aawp-photo figcaption { border-bottom-right-radius: 8px; }
+.aawp-photo figcaption { position: absolute; right: 0; bottom: 0; padding: 3px 10px; font-size: 0.74rem; color: #fff; background: rgba(16, 35, 63, 0.75); }
 .aawp-intro__body { padding: 20px 22px; }
 .aawp-intro h3 { margin: 18px 0 6px; font-size: 0.95rem; }
 .aawp-facts { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 24px; margin: 0; padding: 12px 0; border-block: 1px solid #e3e9f1; }
@@ -11,6 +14,8 @@
 .aawp-facts dd::first-letter { text-transform: uppercase; }
 .aawp-speakers, .aawp-programme { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
 .aawp-speakers { gap: 14px; }
+.aawp-speakers li.has-photo { display: grid; grid-template-columns: 72px minmax(0, 1fr); gap: 14px; align-items: start; }
+.aawp-speakers li > img { width: 72px; height: 72px; border-radius: 50%; object-fit: cover; }
 .aawp-speakers span { display: block; color: #5d6b82; }
 .aawp-speakers p { margin: 4px 0 0; line-height: 1.55; }
 .aawp-topics { display: grid; gap: 5px; margin: 0; padding-left: 18px; }

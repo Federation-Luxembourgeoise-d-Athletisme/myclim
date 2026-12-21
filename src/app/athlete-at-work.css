@@ -59,3 +59,9 @@
 .aaw .aaw-status.is-asked { color: #9a5b00; }
 .aaw .aaw-status.is-confirmed { color: #157f3b; }
 .aaw .aaw-status.is-declined { color: #c8102e; }
+.aaw-import { border-top: 1px solid #e3e8ef; }
+.aaw-import .aaw-form { border-top: 0; }
+.aaw-import__plan { display: grid; gap: 6px; padding: 8px 12px 10px; background: #f5f7fa; border-top: 1px solid #e3e8ef; }
+.aaw-import__plan summary { cursor: pointer; }
+.aaw-import__plan ul { margin: 4px 0 0; padding-left: 18px; columns: 2 320px; column-gap: 24px; color: #344054; }
+.aaw-import__plan li { break-inside: avoid; }

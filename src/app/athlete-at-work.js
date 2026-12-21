@@ -239,6 +239,17 @@ function countGuests(guests) {
   };
 }
 
+// Visuel de la campagne (agence, déc. 2026) : bannière 16:9 en haut de la page
+// d'invitation et des e-mails. Dans public/ pour avoir une adresse fixe dans les
+// e-mails. Elle porte la date et le lieu : une par édition, rien sinon.
+const CONFERENCE_BANNERS = {
+  2027: "/visuals/athlete-at-work-2027.jpg",
+};
+
+function getConferenceBannerPath(editionId) {
+  return CONFERENCE_BANNERS[String(editionId || "").trim()] || "";
+}
+
 /** Contenu public de la page d'invitation : intervenants confirmés seulement. */
 function buildPublicConferencePage({ editionId, info, speakers, open }) {
   const confirmed = speakers.filter((speaker) => speaker.status === "confirmed");
@@ -393,6 +404,7 @@ export {
   formatConferenceDate,
   formatConferenceTime,
   fridayBefore,
+  getConferenceBannerPath,
   getConferencePlace,
   isSameGuest,
   listConferenceTopics,

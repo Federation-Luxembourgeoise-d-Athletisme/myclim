@@ -54,6 +54,7 @@ import { VipInvitationPreviewDialog } from "./vip-invitation-preview-dialog";
 import { VipToursTab } from "./vip-tours-tab";
 import { VipChildrenEditor } from "./vip-children-editor";
 import { buildVipGreeting } from "../services/vip-greeting";
+import { conferenceFollowsVip, getConferenceInviteValue, listConferenceVisits } from "./conference-contacts";
 import "./vip-tours-tab.css";
 import { getBusinessRacePack, getBusinessRaceTeamCount, isBusinessRacePortal } from "./business-race-helpers";
 
@@ -135,7 +136,7 @@ function getRegistrationDocumentRef(registration) {
   return doc(db, "vipAdminRegistrations", registration.id);
 }
 
-const EMPTY_INVITATION_FILTERS = { organization: "", category: "", invited: "", match: "", language: "" };
+const EMPTY_INVITATION_FILTERS = { organization: "", category: "", invited: "", conference: "", match: "", language: "" };
 
 // Tri de la liste d'invitation. Les invités « Sans nom » sont classés par
 // organisation ; à valeur égale on garde l'ordre alphabétique des noms.
@@ -145,6 +146,7 @@ const INVITATION_SORT_VALUES = {
   organization: (invitation) => invitation.organization || "",
   email: (invitation) => invitation.email || "",
   invited: (invitation) => (invitation.invitedThisEdition === "oui" ? 0 : 1),
+  conference: (invitation) => (invitation.conferenceThisEdition === "oui" ? 0 : 1),
   matching: (invitation) => (invitation.matchedRegistration ? 0 : 1),
   // « À choisir » d'abord, pour retrouver vite les civilités manquantes.
   civility: (invitation) => ({ M: 1, Mme: 2, none: 3 })[invitation.civility] || 0,
@@ -906,7 +908,19 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
   }
 
   function handleSendSelectedInvitations() {
-    openInvitationPreview(filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id)));
+    const chosen = filteredInvitationRows.filter((invitation) => selectedInvitationIds.has(invitation.id));
+    // L'invitation VIP ne part qu'aux invités VIP de l'édition : les contacts
+    // « conférence seulement » sont invités depuis Conférence › Invitations.
+    const list = chosen.filter((invitation) => invitation.invitedThisEdition === "oui");
+    const left = chosen.length - list.length;
+    // openInvitationPreview efface les messages en commençant : le nôtre vient après.
+    if (list.length || !left) openInvitationPreview(list);
+    if (left) {
+      setStatusMessage(tr(
+        `${left} contact(s) coché(s) avec « VIP ${activeEditionId} = Non » laissé(s) de côté.`,
+        `${left} selected contact(s) with "VIP ${activeEditionId} = No" left out.`,
+      ));
+    }
   }
 
   async function handleForceRegistration(invitation) {
@@ -1163,7 +1177,9 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         { header: "Organisation", key: "organization", width: 24 },
         { header: "Langue mail", key: "invitationMailLanguage", width: 12 },
         { header: "Mail envoyé", key: "mailSent", width: 14 },
-        { header: "Invité cette édition", key: "invitedThisEdition", width: 16 },
+        { header: "Invité VIP cette édition", key: "invitedThisEdition", width: 16 },
+        { header: "Invité conférence", key: "conferenceThisEdition", width: 16 },
+        { header: "Venu à la conférence", key: "conferenceVisits", width: 16 },
         { header: "Archivé", key: "archived", width: 12 },
         { header: "Déjà inscrit", key: "registered", width: 14 },
         { header: "Notes", key: "notes", width: 30 },
@@ -1180,6 +1196,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
           invitationMailLanguage: invitation.invitationMailLanguage || "",
           mailSent: invitation.invitationMailStatus === "sent" ? "Oui" : "Non",
           invitedThisEdition: invitation.invitedThisEdition === "oui" ? "Oui" : "Non",
+          conferenceThisEdition: invitation.conferenceThisEdition === "oui" ? "Oui" : "Non",
+          conferenceVisits: invitation.conferenceVisits.join(", "),
           archived: invitation.archived ? "Oui" : "Non",
           registered: invitation.matchedRegistration ? "Oui" : "Non",
           notes: invitation.notes || "",
@@ -1205,6 +1223,10 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         .map((invitation) => ({
           ...invitation,
           invitedThisEdition: getInvitationCurrentEditionValue(invitation, activeEditionId),
+          // Conférence Athlete@Work : même carnet, sa propre colonne (vide = comme VIP).
+          conferenceThisEdition: getConferenceInviteValue(invitation, activeEditionId),
+          conferenceFollowsVip: conferenceFollowsVip(invitation, activeEditionId),
+          conferenceVisits: listConferenceVisits(invitation),
           archived: isInvitationArchived(invitation),
           matchedRegistration: findMatchingVipRegistration(allRegistrations, invitation),
         })),
@@ -1224,10 +1246,11 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
         if (invitationMailFilter === "envoyes" && invitation.invitationMailStatus !== "sent") return false;
         if (invitationMailFilter === "non_envoyes" && invitation.invitationMailStatus === "sent") return false;
       }
-      const { organization, category, invited, match, language: mailLanguage } = invitationFilters;
+      const { organization, category, invited, conference, match, language: mailLanguage } = invitationFilters;
       if (organization && normalizeVipComparableValue(invitation.organization) !== organization) return false;
       if (category && normalizeVipComparableValue(invitation.category) !== category) return false;
       if (invited && (invitation.invitedThisEdition === "oui" ? "oui" : "non") !== invited) return false;
+      if (conference && invitation.conferenceThisEdition !== conference) return false;
       if (match === "inscrit" && !invitation.matchedRegistration) return false;
       if (match === "a_rapprocher" && invitation.matchedRegistration) return false;
       if (mailLanguage && (invitation.invitationMailLanguage === "en" ? "en" : "fr") !== mailLanguage) return false;
@@ -1635,10 +1658,21 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                 </select>
               </label>
               <label className={`vip-filter${invitationFilters.invited ? " is-set" : ""}`}>
-                <span>{tr(`Invité en ${activeEditionId}`, `Invited in ${activeEditionId}`)}</span>
+                <span>{tr(`VIP ${activeEditionId}`, `VIP ${activeEditionId}`)}</span>
                 <select
                   value={invitationFilters.invited}
                   onChange={(event) => setInvitationFilters((current) => ({ ...current, invited: event.target.value }))}
+                >
+                  <option value="">{tr("Tous", "All")}</option>
+                  <option value="oui">{t("vipYes")}</option>
+                  <option value="non">{t("vipNo")}</option>
+                </select>
+              </label>
+              <label className={`vip-filter${invitationFilters.conference ? " is-set" : ""}`}>
+                <span>{tr(`Conférence ${activeEditionId}`, `Conference ${activeEditionId}`)}</span>
+                <select
+                  value={invitationFilters.conference}
+                  onChange={(event) => setInvitationFilters((current) => ({ ...current, conference: event.target.value }))}
                 >
                   <option value="">{tr("Tous", "All")}</option>
                   <option value="oui">{t("vipYes")}</option>
@@ -1721,7 +1755,8 @@ function VipAdminPage({ Panel, loadMailQueueModule }) {
                       { key: "name", label: t("vipColGuest") },
                       { key: "civility", label: tr("Civilité", "Title"), className: "vip-civility-col", tip: tr("M. / Mme / — (sans) : un clic sur le bouton change. Trier met les « ? » en premier.", "Mr / Ms / — (none): click the button to change. Sorting puts \"?\" first.") },
                       { key: "email", label: t("vipColContact") },
-                      { key: "invited", label: tr(`Invité en ${activeEditionId} ?`, `Invited in ${activeEditionId}?`) },
+                      { key: "invited", label: tr(`VIP ${activeEditionId} ?`, `VIP ${activeEditionId}?`), tip: tr("Invité au meeting en VIP : l'invitation part de cette page", "Invited to the meeting as a VIP: the invitation is sent from this page") },
+                      { key: "conference", label: tr("Conférence ?", "Conference?"), tip: tr("Invité à la conférence Athlete@Work : l'invitation part de Conférence › Invitations. « comme VIP » = pas encore choisi, suit la colonne VIP.", "Invited to the Athlete@Work conference: the invitation is sent from Conference › Invitations. \"as VIP\" = not chosen yet, follows the VIP column.") },
                       { key: "matching", label: tr("Inscrit ?", "Registered?"), tip: tr("✓ = l'invité a confirmé sa venue (formulaire, portail ou équipe)", "✓ = the guest confirmed (form, portal or team)") },
                     ].map((column) => {
                       const active = invitationSort.key === column.key;
@@ -1826,6 +1861,26 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                           </div>
                         </td>
                         <td>
+                          <div className="table-stack table-stack--tight">
+                            <label className="vip-table-inline-select" title={tr("Invité à la conférence Athlete@Work", "Invited to the Athlete@Work conference")}>
+                              <select
+                                value={invitation.conferenceThisEdition}
+                                onChange={(event) =>
+                                  handleRegistrationFieldUpdate(
+                                    { sourceCollection: "vipInvitations", id: invitation.id },
+                                    { [`conferenceByEdition.${activeEditionId}`]: event.target.value },
+                                  )
+                                }
+                              >
+                                <option value="oui">{t("vipYes")}</option>
+                                <option value="non">{t("vipNo")}</option>
+                              </select>
+                            </label>
+                            {invitation.conferenceFollowsVip ? <span className="vip-table-muted">{tr("comme VIP", "as VIP")}</span> : null}
+                            {invitation.conferenceVisits.length ? <span className="vip-table-muted">{tr("Venu", "Came")} {invitation.conferenceVisits.join(" · ")}</span> : null}
+                          </div>
+                        </td>
+                        <td>
                           {invitation.matchedRegistration ? (
                             <span
                               className="vip-registered is-yes"
@@ -1894,7 +1949,7 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                       </tr>
                       {editingInvitationId === invitation.id ? (
                         <tr className="vip-inline-editor-row">
-                          <td colSpan="7">
+                          <td colSpan="8">
                             <form className="vip-inline-editor" onSubmit={handleEditingInvitationSubmit}>
                               <input autoFocus name="firstName" required placeholder={t("vipFieldFirstName")} value={editingInvitationForm.firstName} onChange={handleEditingInvitationChange} />
                               <input name="lastName" required placeholder={t("vipFieldLastName")} value={editingInvitationForm.lastName} onChange={handleEditingInvitationChange} />
@@ -1956,7 +2011,7 @@ ${tr("Cliquer pour changer (M. → Mme → sans)", "Click to change (Mr → Ms �
                   ))}
                   {filteredInvitationRows.length === 0 ? (
                     <tr>
-                      <td colSpan="7">{t("vipNoInvitations")}</td>
+                      <td colSpan="8">{t("vipNoInvitations")}</td>
                     </tr>
                   ) : null}
                 </tbody>

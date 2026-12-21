@@ -1,6 +1,7 @@
+import { getAppBaseUrl } from "./app-url";
 import { buildBrandedEmailShell, escapeMailHtml } from "./mailQueue";
 import { buildVipGreeting } from "./vip-greeting";
-import { formatConferenceDate, formatConferenceTime, getConferencePlace, getSpokenLanguage, listConferenceTopics, pickConferenceText } from "../app/athlete-at-work";
+import { formatConferenceDate, formatConferenceTime, getConferenceBannerPath, getConferencePlace, getSpokenLanguage, listConferenceTopics, pickConferenceText } from "../app/athlete-at-work";
 
 // E-mails de la conférence Athlete@Work : invitation (envoyée aux invités VIP)
 // et confirmation d'inscription. page : la version en ligne de la page
@@ -65,6 +66,15 @@ function presentation(page, en) {
   };
 }
 
+// Bannière de la campagne en tête de l'e-mail. Le texte qui suit dit tout ce
+// qu'elle montre : beaucoup de messageries bloquent les images au départ.
+function bannerHtml(page, facts, en) {
+  const path = getConferenceBannerPath(page.editionId);
+  if (!path) return "";
+  const alt = [en ? "Athlete@Work conference" : "Conférence Athlete@Work", facts.theme, facts.date].filter(Boolean).join(" · ");
+  return `<p style="margin:0 0 24px 0;"><img src="${getAppBaseUrl()}${path}" alt="${escapeMailHtml(alt)}" width="576" style="display:block;width:100%;max-width:576px;height:auto;border:0;border-radius:12px;" /></p>`;
+}
+
 const factsHtml = (lines) => `
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:0 0 20px 0;border-collapse:collapse;background:#f6f9fc;border:1px solid #dbe4f0;">
     ${lines.map(([label, value]) => `<tr>
@@ -114,6 +124,7 @@ export function buildConferenceInvitationMail({ page, invitation, url }) {
       title: en ? "Athlete@Work conference" : "Conférence Athlete@Work",
       preheader: escapeMailHtml(`${facts.date} · ${facts.place}`),
       content: `
+        ${bannerHtml(page, facts, en)}
         <p ${P}>${escapeMailHtml(greeting)}</p>
         <p ${P}>${intro}</p>
         <p ${P}>${escapeMailHtml(about)}</p>
@@ -131,7 +142,8 @@ export function buildConferenceInvitationMail({ page, invitation, url }) {
 
 export function buildConferenceConfirmationMail({ page, guest, language }) {
   const en = isEnglish(language);
-  const lines = factLines(conferenceFacts(page, en), en);
+  const facts = conferenceFacts(page, en);
+  const lines = factLines(facts, en);
   if (page.lunchOffered) lines.push(["Lunch", guest.lunch ? (en ? "Yes" : "Oui") : (en ? "No" : "Non")]);
   const greeting = `${en ? "Dear" : "Bonjour"} ${guest.firstName} ${guest.lastName},`;
   const intro = en ? "Your registration for the Athlete@Work conference is confirmed." : "Votre inscription à la conférence Athlete@Work est confirmée.";
@@ -149,6 +161,7 @@ export function buildConferenceConfirmationMail({ page, guest, language }) {
       title: en ? "Registration confirmed" : "Inscription confirmée",
       preheader: intro,
       content: `
+        ${bannerHtml(page, facts, en)}
         <p ${P}>${escapeMailHtml(greeting)}</p>
         <p ${P}>${intro}</p>
         ${factsHtml(lines)}
