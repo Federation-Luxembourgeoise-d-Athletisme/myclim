@@ -8,11 +8,15 @@ import {
   WORK_CONFERENCE_PUBLIC_DOC,
   formatConferenceDate,
   formatConferenceTime,
+  fold,
+  getConferenceBannerPath,
   getConferencePlace, getSpokenLanguage, listConferenceTopics,
   normalizeGuest,
   pickConferenceText,
 } from "./athlete-at-work";
 import photoUrl from "../assets/site-gallery/athlete-at-work-2026.jpg";
+import charelPhoto from "../assets/site-gallery/speaker-charel-grethen.jpg";
+import linaPhoto from "../assets/site-gallery/speaker-lina-simons.jpg";
 import "./vip-public.css";
 import "./athlete-at-work-public.css";
 
@@ -29,6 +33,8 @@ const COPY = {
     lead: "La Fédération Luxembourgeoise d'Athlétisme vous invite à la conférence qui ouvre le week-end du CMCM Luxembourg Indoor Meeting : ce que les athlètes apprennent en compétition, et ce qui peut servir à chacun au travail.",
     photoAlt: "Table ronde de la conférence Athlete@Work 2026 à la Coque",
     photoCaption: "Édition 2026 à la Coque",
+    bannerAlt: "Conférence Athlete@Work : Athlete as a Brand, ou comment un athlète et une entreprise construisent leur image. Vendredi 15 janvier 2027, 11h00–12h30, Coque. Sur inscription, places limitées.",
+    lastEdition: "L'édition précédente",
     date: "Date",
     time: "Horaire",
     place: "Lieu",
@@ -67,6 +73,8 @@ const COPY = {
     lead: "The Luxembourg Athletics Federation invites you to the conference that opens the CMCM Luxembourg Indoor Meeting weekend: what athletes learn in competition, and what we can all use at work.",
     photoAlt: "Panel discussion at the 2026 Athlete@Work conference at the Coque",
     photoCaption: "2026 edition at the Coque",
+    bannerAlt: "Athlete@Work conference: Athlete as a Brand, how an athlete and a company build their image. Friday 15 January 2027, 11:00–12:30, Coque. Registration required, limited seats.",
+    lastEdition: "Last edition",
     date: "Date",
     time: "Time",
     place: "Venue",
@@ -98,6 +106,13 @@ const COPY = {
     loading: "Loading…",
     loadError: "The page could not be loaded. Reload it or write to events@fla.lu.",
   },
+};
+
+// Portraits découpés dans le visuel « Avec l'intervention de » de l'agence (2027),
+// retrouvés par le nom affiché : sans photo, l'intervenant s'affiche sans.
+const SPEAKER_PHOTOS = {
+  "charel grethen": charelPhoto,
+  "lina simons": linaPhoto,
 };
 
 const EMPTY_FORM = { firstName: "", lastName: "", company: "", email: "", lunch: "", notes: "" };
@@ -162,12 +177,18 @@ function ConferenceIntro({ page, lang, copy }) {
   const programme = page.programme || [];
   const topics = listConferenceTopics(page, lang);
   const spoken = getSpokenLanguage(page, lang);
+  const banner = getConferenceBannerPath(page.editionId);
+  const lastEdition = (
+    <figure className="aawp-photo">
+      <img src={photoUrl} alt={copy.photoAlt} width="1280" height="795" loading={banner ? "lazy" : undefined} />
+      <figcaption>{copy.photoCaption}</figcaption>
+    </figure>
+  );
   return (
     <section className="vipp-card aawp-intro">
-      <figure>
-        <img src={photoUrl} alt={copy.photoAlt} width="1280" height="795" />
-        <figcaption>{copy.photoCaption}</figcaption>
-      </figure>
+      {banner
+        ? <img className="aawp-banner" src={banner} alt={copy.bannerAlt} width="1280" height="720" />
+        : lastEdition}
       <div className="aawp-intro__body">
         <p className="vipp-eyebrow">{copy.eyebrow}</p>
         <h2 className="vipp-title">{theme || copy.title}</h2>
@@ -191,7 +212,13 @@ function ConferenceIntro({ page, lang, copy }) {
               {list.map((speaker) => {
                 const title = pickConferenceText(speaker, "title", lang);
                 const bio = pickConferenceText(speaker, "bio", lang);
-                return <li key={speaker.name}><strong>{speaker.name}</strong>{title ? <span>{title}</span> : null}{bio ? <p>{bio}</p> : null}</li>;
+                const photo = SPEAKER_PHOTOS[fold(speaker.name)];
+                return (
+                  <li key={speaker.name} className={photo ? "has-photo" : undefined}>
+                    {photo ? <img src={photo} alt="" width="240" height="240" loading="lazy" /> : null}
+                    <div><strong>{speaker.name}</strong>{title ? <span>{title}</span> : null}{bio ? <p>{bio}</p> : null}</div>
+                  </li>
+                );
               })}
             </ul>
           </div>
@@ -204,6 +231,7 @@ function ConferenceIntro({ page, lang, copy }) {
             </ol>
           </>
         ) : null}
+        {banner ? <><h3>{copy.lastEdition}</h3>{lastEdition}</> : null}
       </div>
     </section>
   );
