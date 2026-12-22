@@ -26,6 +26,8 @@ export {
 export { syncBusinessRaceLineupOnPortal, syncBusinessRaceLineupOnTeam } from "./business-race.js";
 // Places protégées U12 / U14 : inscription par lien, rappel J-2, libération (voir u14-protected.js).
 export { claimU14ProtectedInvite, u14ProtectedInvitesDaily } from "./u14-protected.js";
+// Records : recherche automatique chaque matin (voir records-watch.js).
+export { recordsDailyLookup } from "./records-watch.js";
 // Liste d'attente U12 / U14 : avance toute seule après un désistement (voir u14-allocation.js).
 export { notifyVolunteerWithdrawal } from "./volunteer-withdrawal.js";
 export { recalculateU14OnCreate, recalculateU14OnWithdrawal } from "./u14-allocation.js";

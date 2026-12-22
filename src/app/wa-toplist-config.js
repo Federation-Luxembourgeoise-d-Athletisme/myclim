@@ -1,6 +1,7 @@
 /**
  * World Athletics toplists (/app/resultats/toplists) — indoor events and
- * the WA URL slugs used by /api/wa/toplist (netlify/functions/wa-toplist.mjs).
+ * the discipline names used by /api/wa/toplist (netlify/functions/wa-toplist.mjs).
+ * `missing`: not offered in WA's new top lists (seen 2026-12-22).
  * `canonical` = canonicalDiscipline() of the event, to match meeting entries.
  */
 
@@ -12,7 +13,7 @@ export const TOPLIST_EVENTS = [
   { type: "middlelong", discipline: "1500-metres", canonical: "1500m", label: "1500 m" },
   { type: "middlelong", discipline: "one-mile", canonical: "mile", label: "Mile" },
   { type: "middlelong", discipline: "3000-metres", canonical: "3000m", label: "3000 m" },
-  { type: "hurdles", discipline: "60-metres-hurdles", canonical: "60mhurdles", label: "60 m haies", labelEn: "60 m hurdles" },
+  { type: "hurdles", discipline: "60-metres-hurdles", canonical: "60mhurdles", label: "60 m haies", labelEn: "60 m hurdles", missing: true },
   { type: "jumps", discipline: "high-jump", canonical: "highjump", label: "Hauteur", labelEn: "High jump" },
   { type: "jumps", discipline: "pole-vault", canonical: "polevault", label: "Perche", labelEn: "Pole vault" },
   { type: "jumps", discipline: "long-jump", canonical: "longjump", label: "Longueur", labelEn: "Long jump" },
@@ -36,7 +37,6 @@ export function eventKey(event) {
 export function toplistApiUrl({ event, sex, age, season, zone, indoorOnly, limit }) {
   const zoneDef = TOPLIST_ZONES.find((z) => z.value === zone) || TOPLIST_ZONES[0];
   const params = new URLSearchParams({
-    type: event.type,
     discipline: event.discipline,
     sex,
     age,

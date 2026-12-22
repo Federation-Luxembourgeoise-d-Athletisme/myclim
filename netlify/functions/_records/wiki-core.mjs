@@ -3,8 +3,8 @@
  * English Wikipedia (CC BY-SA), read through its public API. Pure parsing, no
  * fetch, so tests run on saved wikitext.
  *
- * worldathletics.org is NOT read: its terms forbid extracting records without
- * written consent.
+ * World and area records come from World Athletics first (wa-core.mjs); these
+ * pages fill what WA does not list, U23 and national records.
  */
 import { RECORD_NATIONS, findNation, normalizeNoc } from "../../../src/app/record-nations.js";
 import { isBetterMark, isFieldKey, recordEventKey, recordValue } from "../../../src/app/record-sets.js";

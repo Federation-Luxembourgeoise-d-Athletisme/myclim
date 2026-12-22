@@ -4,11 +4,14 @@
  * Route (via netlify.toml redirect):
  *   GET /api/records?scopes=world,areas,LUX,FRA,GER   (20 scopes at most)
  *
- * Luxembourg: the FLA's public records API. Everything else: Wikipedia, all
+ * Luxembourg: the FLA's public records API. World and areas: World Athletics,
+ * then Wikipedia for what WA does not list (see wa-core.mjs). Nations: Wikipedia, all
  * pages in ONE API request (Wikimedia limits the number of calls).
  * Read only: the app compares and saves what the editor accepts.
  */
 import { FLA_RECORDS_API, parseFlaRecords } from "./_records/fla-core.mjs";
+import { WA_RECORDS_PAGE, mergeSources, parseWaRecords, waTargets, waTypesForScopes } from "./_records/wa-core.mjs";
+import { callAction } from "./_wa/action.mjs";
 import { pagesForScope, parseRecordPage, wikiPageUrl } from "./_records/wiki-core.mjs";
 
 const USER_AGENT = "athletics-records-reader/1.0";
@@ -53,13 +56,23 @@ async function readWikipedia(pages) {
   });
 }
 
+async function readWorldAthletics(types) {
+  const payload = await callAction(WA_RECORDS_PAGE, "getRecordsByTypeData", waTargets(types));
+  const sets = parseWaRecords(payload, types, new Date().toISOString().slice(0, 10));
+  if (!sets.some((set) => Object.keys(set.records).length)) throw new Error("World Athletics: no records read");
+  return sets;
+}
+
 export async function lookupRecords(scopes) {
   const pages = scopes.filter((scope) => scope !== "LUX").flatMap(pagesForScope);
   const jobs = [];
   if (scopes.includes("LUX")) jobs.push(["FLA", getJson(FLA_RECORDS_API, "FLA").then(parseFlaRecords)]);
   if (pages.length) jobs.push(["Wikipedia", readWikipedia(pages)]);
+  const types = waTypesForScopes(scopes);
+  if (types.length) jobs.push(["WA", readWorldAthletics(types)]);
   const results = await Promise.allSettled(jobs.map(([, job]) => job));
-  const sets = results.flatMap((result) => (result.status === "fulfilled" ? result.value : []));
+  const read = (source) => results.flatMap((result, i) => (jobs[i][0] === source && result.status === "fulfilled" ? result.value : []));
+  const sets = [...read("FLA"), ...mergeSources(read("WA"), read("Wikipedia"))];
   return {
     sets: sets.filter((set) => Object.keys(set.records).length),
     empty: sets.filter((set) => !Object.keys(set.records).length).map((set) => set.id),

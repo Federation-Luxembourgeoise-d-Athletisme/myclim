@@ -3,7 +3,7 @@ import { useAuth } from "../context/auth-context";
 import { getActiveRoles } from "./navigation";
 import { useLanguage } from "./language-context";
 import { useSpeakerData } from "./statistics-levels-hooks";
-import { lookupRecordSets, saveRecordSets, useReferenceRecords } from "./record-hooks";
+import { lookupRecordSets, saveRecordSets, useDailyLookup, useReferenceRecords } from "./record-hooks";
 import {
   RECORD_CATEGORIES, RECORD_EVENTS, applyRecordChanges, diffRecordSets, entryNations, nationName, recordValue, setLabel,
 } from "./record-sets";
@@ -13,7 +13,8 @@ import "./records.css";
 /**
  * Animation › Records : records du monde (senior, U23, U20, U18), des
  * continents, des pays des engagés, du Luxembourg (avec MPN jeunes) et minima.
- * « Rechercher les mises à jour » lit la base de la FLA et Wikipédia
+ * « Rechercher les mises à jour » lit World Athletics, la base de la FLA et Wikipédia ;
+ * la même recherche tourne seule chaque matin (useDailyLookup).
  * (/api/records) ; rien n'est enregistré sans avoir été relu dans la liste.
  */
 
@@ -221,6 +222,7 @@ function AnimationRecordsPage() {
   const userLabel = currentUser?.email || "";
   const { sets, saved, loading, error } = useReferenceRecords();
   const { data, loading: entriesLoading } = useSpeakerData();
+  const daily = useDailyLookup(canEdit);
   const [text, setText] = useState("");
   const [event, setEvent] = useState("60m");
   const [gender, setGender] = useState("");
@@ -260,6 +262,11 @@ function AnimationRecordsPage() {
     });
   }
 
+  // Recherche du matin : ce qui diffère encore des tables et mérite une validation.
+  const dailyChanges = useMemo(() => (daily && !loading ? diffRecordSets(saved, daily.sets) : []), [daily, saved, loading]);
+  const dailyCount = dailyChanges.filter((change) => change.checked).length;
+  const dailyDate = daily?.at ? daily.at.toLocaleString(language === "fr" ? "fr-FR" : "en-GB", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit", timeZone: "Europe/Luxembourg" }) : "";
+
   const lastUpdate = saved.map((set) => set.updatedAt?.toDate?.()).filter(Boolean).sort((a, b) => b - a)[0];
 
   return (
@@ -294,6 +301,15 @@ function AnimationRecordsPage() {
       </div>
 
       {error ? <p className="notice-card notice-card--warn">{tr("Records indisponibles : ", "Records unavailable: ")}{error}</p> : null}
+      {dailyDate && !lookup.changes && !lookup.running ? (
+        <p className={dailyCount ? "notice-card records__daily" : "stats-muted stats-small"}>
+          {dailyCount
+            ? tr(`Recherche automatique du ${dailyDate} : ${dailyCount} ligne(s) à vérifier.`, `Automatic search of ${dailyDate}: ${dailyCount} row(s) to check.`)
+            : tr(`Recherche automatique du ${dailyDate} : rien de nouveau.`, `Automatic search of ${dailyDate}: nothing new.`)}
+          {daily.errors.length ? ` ${tr("Sources non lues : ", "Sources not read: ")}${daily.errors.join(" · ")}` : ""}
+          {dailyCount ? <button type="button" className="button button--secondary button--small" onClick={() => setLookup({ running: false, label: "", errors: [], empty: [], changes: dailyChanges, done: "" })}>{tr("Vérifier", "Check")}</button> : null}
+        </p>
+      ) : null}
       {lookup.errors.length ? <p className="notice-card notice-card--warn">{tr("Sources non lues : ", "Sources not read: ")}{lookup.errors.join(" · ")}</p> : null}
       {lookup.empty.length ? <p className="stats-muted stats-small">{tr("Pas de records en salle trouvés pour : ", "No indoor records found for: ")}{lookup.empty.map((id) => nationName(id.split("-")[1], language)).join(", ")}</p> : null}
       {lookup.done ? <p className="notice-card">{lookup.done}</p> : null}
@@ -335,7 +351,7 @@ function AnimationRecordsPage() {
                     <td className="sheet-nowrap">{formatDate(record.date)}</td>
                     <td>{record.place || ""}</td>
                     <td className="sheet-nowrap">
-                      {record.manual && set.kind !== "standard" ? tr("à la main", "by hand") : set.sourceUrl ? <a href={set.sourceUrl} target="_blank" rel="noreferrer">{set.source} ↗</a> : set.source}
+                      {record.manual && set.kind !== "standard" ? tr("à la main", "by hand") : (record.sourceUrl || set.sourceUrl) ? <a href={record.sourceUrl || set.sourceUrl} target="_blank" rel="noreferrer">{record.source || set.source} ↗</a> : set.source}
                     </td>
                     {canEdit ? <td><button type="button" className="stats-copy" onClick={() => setEditing({ set, key })}>{tr("Corriger", "Edit")}</button></td> : null}
                   </tr>
@@ -347,8 +363,8 @@ function AnimationRecordsPage() {
         <p className="stats-muted stats-small">
           {lastUpdate ? tr(`Dernière mise à jour : ${lastUpdate.toLocaleDateString("fr-FR")}. `, `Last update: ${lastUpdate.toLocaleDateString("en-GB")}. `) : ""}
           {tr(
-            "Records en salle, concours compris. Luxembourg : base officielle de la FLA. Monde, continents et autres pays : Wikipédia (CC BY-SA), à recouper avant une annonce importante. Haies et poids des jeunes : engins seniors quand ils sont listés.",
-            "Indoor records, field events included. Luxembourg: the FLA's official database. World, continents and other countries: Wikipedia (CC BY-SA), double-check before a big announcement. Youth hurdles and shot: senior equipment when listed.",
+            "Records en salle, concours compris. Luxembourg : base officielle de la FLA. Monde (senior, U20, U18) et continents : World Athletics. Concours en salle, U23 et autres pays : Wikipédia (CC BY-SA), à recouper avant une annonce importante. Haies et poids des jeunes : engins seniors quand ils sont listés.",
+            "Indoor records, field events included. Luxembourg: the FLA's official database. World (senior, U20, U18) and continents: World Athletics. Indoor field events, U23 and other countries: Wikipedia (CC BY-SA), double-check before a big announcement. Youth hurdles and shot: senior equipment when listed.",
           )}
         </p>
       </section>

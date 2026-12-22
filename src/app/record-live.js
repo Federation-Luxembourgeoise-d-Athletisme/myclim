@@ -6,10 +6,14 @@
 import { findNation, normalizeNoc } from "./record-nations.js";
 import { ageCategories, setLabel, sortSets } from "./record-sets.js";
 import { formatMark, markValue } from "./statistics-levels.js";
+import { inZone } from "./season-marks.js";
 import { formatPersonName } from "./statistics-compute.js";
 
 // « Peut tomber » : PB meilleur que la marque, ou à moins de 1 % (courses) / 2 % (concours).
 const REACH = { track: 0.01, field: 0.02 };
+
+// Ordre de « ce qui peut tomber » : records, puis meilleures marques de l'année, puis minima.
+const LATER = ["season", "standard"];
 
 const plain = (text) => String(text || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z]/gi, "").toLowerCase();
 
@@ -17,6 +21,7 @@ function applies(set, athlete, year) {
   const nation = findNation(athlete.nationality);
   const ageOk = set.category === "senior" || !set.category || ageCategories(athlete.birthYear, year).includes(set.category);
   if (!ageOk) return false;
+  if (set.kind === "season") return inZone(athlete, set);
   if (set.kind === "world") return true;
   if (set.kind === "area") return nation?.area === set.area;
   if (set.kind === "nation") return set.nation === normalizeNoc(athlete.nationality);
@@ -37,7 +42,7 @@ export function athleteTargets(entry, sheet, sets, year, language = "fr") {
     ...sortSets(sets).filter((set) => set.records?.[sheet.key]?.mark && applies(set, athlete, year)).map((set) => {
       const record = set.records[sheet.key];
       const name = (!fr && set.nameEn) || setLabel(set, language);
-      return { id: set.id, label: set.kind === "standard" ? name : `Record ${name}`, kind: set.kind, mark: record.mark, holder: record.athlete || "", noc: record.nation || "", when: String(record.date || "").slice(0, 4) };
+      return { id: set.id, label: ["standard", "season"].includes(set.kind) ? name : `Record ${name}`, kind: set.kind, mark: record.mark, holder: record.athlete || "", noc: record.nation || "", when: String(record.date || "").slice(0, 4) };
     }),
   ].filter(Boolean);
   return candidates.map((target) => {
@@ -66,7 +71,7 @@ export function eventThreats(sheet, sets, year, language = "fr") {
     // Le détenteur seul, loin de sa marque, n'est pas une menace.
     .map((threat) => ({ ...threat, athletes: threat.athletes.filter((a) => a.gap != null && a.gap <= threat.value * (sheet.field ? REACH.field : REACH.track)).sort((a, b) => a.gap - b.gap) }))
     .filter((threat) => threat.athletes.length)
-    .sort((a, b) => Number(a.kind === "standard") - Number(b.kind === "standard") || a.athletes[0].gap - b.athletes[0].gap);
+    .sort((a, b) => LATER.indexOf(a.kind) - LATER.indexOf(b.kind) || a.athletes[0].gap - b.athletes[0].gap);
 }
 
 /** « 0.12 s » ou « 4 cm » (toujours positif). */
@@ -109,8 +114,8 @@ export function markReference(entry, sheet, targets) {
   return entry.pbValue ?? markValue(sheet.record?.mark) ?? targets[0]?.value ?? null;
 }
 
-const PRESTIGE = { world: 0, area: 1, nation: 2, meeting: 3, standard: 5 };
-const prestige = (target) => (/-u\d+$/.test(target.id) ? 4 : PRESTIGE[target.kind] ?? 6);
+const PRESTIGE = { world: 0, area: 1, nation: 2, meeting: 3, "season-world": 4.1, "season-europe": 4.2, "season-lux": 4.3, standard: 5 };
+const prestige = (target) => (/-u\d+$/.test(target.id) ? 4 : PRESTIGE[target.id] ?? PRESTIGE[target.kind] ?? 6);
 
 /**
  * Ce que vaut un résultat. `others` = autres résultats tapés dans l'épreuve
@@ -131,7 +136,10 @@ export function resultVerdict(value, entry, sheet, sets, year, language = "fr", 
   });
   const rank = { beaten: 0, equalled: 0, surpassed: 1, missed: 2 };
   targets.sort((a, b) => rank[a.outcome] - rank[b.outcome] || (a.outcome === "missed" ? b.margin - a.margin : prestige(a) - prestige(b)));
-  return { value, targets, pb: margin(entry.pbValue), sb: margin(entry.sbValue) };
+  // Meilleure marque mondiale de l'année : inutile d'annoncer aussi l'Europe et le Luxembourg.
+  const widest = ["season-world", "season-europe"].find((id) => targets.some((target) => target.id === id && target.outcome === "beaten"));
+  const narrower = { "season-world": ["season-europe", "season-lux"], "season-europe": ["season-lux"] }[widest] || [];
+  return { value, targets: targets.filter((target) => !narrower.includes(target.id)), pb: margin(entry.pbValue), sb: margin(entry.sbValue) };
 }
 
 /** Résultats tapés d'une épreuve : [{ entry, value, at, by, pending }], marques illisibles écartées. */

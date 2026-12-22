@@ -133,6 +133,10 @@ function StatisticsToplistsPage() {
 
   useEffect(() => {
     const controller = new AbortController();
+    if (event.missing) {
+      setState({ loading: false, error: tr("World Athletics ne propose pas encore cette épreuve dans ses nouvelles listes.", "World Athletics does not offer this event in its new lists yet."), data: null });
+      return undefined;
+    }
     setState((s) => ({ ...s, loading: true, error: "" }));
     loadToplist({ event, sex, age, season, zone, indoorOnly, limit: fetchLimit }, controller.signal)
       .then((data) => setState({ loading: false, error: "", data }))
@@ -170,7 +174,7 @@ function StatisticsToplistsPage() {
   }
 
   async function exportAll() {
-    const jobs = TOPLIST_EVENTS.flatMap((e) => ["men", "women"].map((s) => ({ e, s })));
+    const jobs = TOPLIST_EVENTS.filter((e) => !e.missing).flatMap((e) => ["men", "women"].map((s) => ({ e, s })));
     setBulk({ running: true, done: 0, total: jobs.length, error: "" });
     const lists = [];
     const failed = [];
@@ -331,8 +335,8 @@ function StatisticsToplistsPage() {
         ) : null}
         <p className="stats-muted stats-small toplists__note">
           {tr(
-            "Source : toplists publiques de worldathletics.org, une perf par athlète. « Salle uniquement » garde les perfs marquées (i) et renumérote le classement. Les inscrits sont reconnus par leur WAID, sinon par prénom + nom + pays.",
-            "Source: public worldathletics.org toplists, one mark per athlete. “Indoor only” keeps marks flagged (i) and re-ranks them. Entries are matched by WAID, otherwise by first name + last name + country.",
+            "Source : toplists de World Athletics, une perf par athlète. « Salle uniquement » : liste « short track » du 200 m au 3000 m, perfs marquées (i) pour les autres épreuves. Décoché, du 200 m au 3000 m : plein air seulement. Les inscrits sont reconnus par leur WAID, sinon par prénom + nom + pays.",
+            "Source: World Athletics toplists, one mark per athlete. “Indoor only”: short track list from 200 m to 3000 m, marks flagged (i) for the other events. Unticked, 200 m to 3000 m: outdoor only. Entries are matched by WAID, otherwise by first name + last name + country.",
           )}
         </p>
       </section>

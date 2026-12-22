@@ -2,57 +2,36 @@
  * Netlify Function — World Athletics toplists (top N of a season list).
  *
  * Route (via netlify.toml redirect):
- *   GET /api/wa/toplist?type=sprints&discipline=60-metres&sex=men&age=senior
+ *   GET /api/wa/toplist?discipline=60-metres&sex=men&age=senior
  *       &season=2026&regionType=world|area|countries&region=europe|lux
- *       &limit=30&indoorOnly=1&allResults=1
+ *       &limit=30&indoorOnly=1
  *
- * Reads the public toplist pages of worldathletics.org (see _wa/toplist-core.mjs).
- * With indoorOnly, more pages are read until `limit` indoor marks are found.
+ * See _wa/toplist-core.mjs for how WA serves its lists.
  */
 
-import { PAGE_SIZE, buildToplistUrl, parseToplistHtml, readToplistQuery, selectToplistRows } from "./_wa/toplist-core.mjs";
+import { callAction } from "./_wa/action.mjs";
+import { PAGE_SIZE, TOPLISTS_PAGE, buildToplistFilters, rankRows, readToplistQuery, toplistRows } from "./_wa/toplist-core.mjs";
 
-const MAX_PAGES = 5;
+const MAX_PAGES = 6;
 
 function json(status, payload, extraHeaders = {}) {
-  return new Response(JSON.stringify(payload), {
-    status,
-    headers: {
-      "Content-Type": "application/json",
-      "Access-Control-Allow-Origin": "*",
-      "Access-Control-Allow-Headers": "Content-Type",
-      "Access-Control-Allow-Methods": "GET, OPTIONS",
-      ...extraHeaders,
-    },
-  });
-}
-
-async function fetchPage(url) {
-  const res = await fetch(url, {
-    headers: { Accept: "text/html", "User-Agent": "Mozilla/5.0 (compatible; toplist-reader)" },
-    redirect: "follow",
-    signal: AbortSignal.timeout(20_000),
-  });
-  if (!res.ok) throw new Error(`WA HTTP ${res.status} on ${url}`);
-  return res.text();
+  return new Response(JSON.stringify(payload), { status, headers: { "Content-Type": "application/json", ...extraHeaders } });
 }
 
 export async function fetchToplist(query) {
-  const rows = [];
-  const sources = [];
-  for (let page = 1; page <= MAX_PAGES; page += 1) {
-    const url = buildToplistUrl(query, page);
-    sources.push(url);
-    const pageRows = parseToplistHtml(await fetchPage(url));
-    rows.push(...pageRows);
-    const enough = query.indoorOnly ? rows.filter((r) => r.indoor).length >= query.limit : rows.length >= query.limit;
-    if (enough || pageRows.length < PAGE_SIZE) break;
+  const results = [];
+  let rows = [];
+  let page = 1;
+  for (; page <= MAX_PAGES; page += 1) {
+    const part = (await callAction(TOPLISTS_PAGE, "getTopListsData", buildToplistFilters(query, page))).data?.results || [];
+    results.push(...part);
+    rows = toplistRows(results, query);
+    if (rows.length >= query.limit || part.length < PAGE_SIZE) break;
   }
-  return { rows: selectToplistRows(rows, query), source: sources[0], pagesRead: sources.length };
+  return { rows: rankRows(rows, query), source: TOPLISTS_PAGE, pagesRead: Math.min(page, MAX_PAGES) };
 }
 
 export default async function handler(req) {
-  if (req.method === "OPTIONS") return json(204, {});
   if (req.method !== "GET") return json(405, { error: "Method not allowed." });
 
   let query;
@@ -67,7 +46,7 @@ export default async function handler(req) {
     return json(
       200,
       { ...query, source, pagesRead, fetchedAt: new Date().toISOString(), rows },
-      { "Cache-Control": "public, max-age=1800" },
+      { "Cache-Control": "public, max-age=600", "Netlify-CDN-Cache-Control": "public, s-maxage=1800, stale-while-revalidate=86400" },
     );
   } catch (err) {
     console.error("[wa-toplist]", err.message);
