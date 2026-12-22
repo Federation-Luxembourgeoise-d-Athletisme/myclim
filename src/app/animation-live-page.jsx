@@ -1,10 +1,13 @@
 import { useEffect, useState } from "react";
+import { useAuth } from "../context/auth-context";
 import { useLanguage } from "./language-context";
+import { clearLiveResults, deleteLiveResult, liveResultKey, saveLiveResult, useLiveResults } from "./live-results-hooks";
 import { editionDateYmd } from "./meeting-edition-utils";
+import { getActiveRoles } from "./navigation";
 import { nationName } from "./record-sets";
 import { normalizeNoc } from "./record-nations";
 import { useReferenceRecords } from "./record-hooks";
-import { athleteTargets, currentSheetKey, eventThreats, gapText, markReference, parseTypedMark, resultVerdict } from "./record-live";
+import { athleteTargets, currentSheetKey, eventThreats, gapText, liveHighlights, markReference, parseTypedMark, resultVerdict, typedResults } from "./record-live";
 import { formatPersonName } from "./statistics-compute";
 import { formatMark } from "./statistics-levels";
 import { useSpeakerData } from "./statistics-levels-hooks";
@@ -16,7 +19,7 @@ import "./live.css";
  * Animation › En direct (speaker et community manager, pendant la course) :
  * l'épreuve suit le programme horaire le jour du meeting ; en haut ce qui peut
  * tomber, dessous les engagés ; un appui sur un athlète donne ses records, et le
- * résultat tapé dit ce qui est battu. Résultats gardés sur l'appareil seulement.
+ * résultat tapé dit ce qui est battu. Résultats partagés en temps réel (liveResults).
  */
 
 const pbOf = (athlete) => athlete.pbIndoor || athlete.pb || athlete.waPbIndoor || "";
@@ -31,33 +34,38 @@ function useClock(ms = 30000) {
   return now;
 }
 
-// Le téléphone peut recharger la page quand on passe sur Instagram : on garde la saisie.
-const storageKey = (year) => `myclim-live-results-${year}`;
-function readResults(year) {
-  try {
-    return JSON.parse(localStorage.getItem(storageKey(year))) || {};
-  } catch {
-    return {};
-  }
-}
+const clockText = (date, language) => {
+  if (!date) return "";
+  const options = { timeZone: "Europe/Luxembourg" };
+  const day = (value) => value.toLocaleDateString("sv-SE", options);
+  const locale = language === "fr" ? "fr-FR" : "en-GB";
+  const time = date.toLocaleTimeString(locale, { ...options, hour: "2-digit", minute: "2-digit" });
+  return day(date) === day(new Date()) ? time : `${date.toLocaleDateString(locale, { ...options, day: "numeric", month: "short" })} ${time}`;
+};
 
-function useTypedResults(year) {
-  const [state, setState] = useState(() => ({ year, results: readResults(year) }));
-  const results = state.year === year ? state.results : readResults(year);
-  function save(next) {
-    setState({ year, results: next });
-    try {
-      localStorage.setItem(storageKey(year), JSON.stringify(next));
-    } catch { /* stockage refusé : la saisie reste à l'écran */ }
-  }
-  return [results, save];
-}
-
-const resultId = (sheet, athlete) => `${sheet.key}|${athlete.id}`;
-
-function typedValue(entry, sheet, sets, year, results) {
-  const text = results[resultId(sheet, entry.athlete)];
-  return text ? parseTypedMark(text, markReference(entry, sheet, athleteTargets(entry, sheet, sets, year))) : null;
+/** Temps forts de toutes les épreuves, visibles par tous dès qu'un résultat est tapé. */
+function Highlights({ rows, onOpen }) {
+  const tr = useTr();
+  const { language } = useLanguage();
+  const [all, setAll] = useState(false);
+  if (!rows.length) return null;
+  return (
+    <section className="live-feed" aria-live="polite">
+      <h3>{tr("Records tombés et minima réussis", "Records and standards achieved")}</h3>
+      <ul>
+        {(all ? rows : rows.slice(0, 3)).map((row) => (
+          <li key={`${row.sheet.key}|${row.entry.athlete.id}`}>
+            <button type="button" onClick={() => onOpen(row.sheet.key, row.entry.athlete.id)}>
+              <small>{[clockText(row.at, language), row.sheet.label].filter(Boolean).join(" · ")}</small>
+              <span><b>{formatPersonName(row.entry.athlete)}</b> <strong>{formatMark(row.value, row.sheet.field)}</strong></span>
+              <em>{row.hits.map((hit) => (hit.outcome === "equalled" && hit.kind !== "standard" ? `${hit.label} (${tr("égalé", "equalled")})` : hit.label)).join(", ")}</em>
+            </button>
+          </li>
+        ))}
+      </ul>
+      {rows.length > 3 ? <button type="button" className="live-more" onClick={() => setAll(!all)}>{all ? tr("Voir moins", "Show less") : tr(`Tout voir (${rows.length})`, `Show all (${rows.length})`)}</button> : null}
+    </section>
+  );
 }
 
 function OutcomeText({ target, field }) {
@@ -110,15 +118,28 @@ function TargetGap({ target, field }) {
   return <span className={`live-gap${target.status === "close" ? " live-gap--close" : ""}`}>{tr(`à ${text}`, `${text} away`)}</span>;
 }
 
-function AthleteCard({ entry, sheet, sets, year, text, others, onType }) {
+function AthleteCard({ entry, sheet, sets, year, row, others, onSave, onClear }) {
   const tr = useTr();
   const { language } = useLanguage();
   const { athlete, history } = entry;
   const noc = normalizeNoc(athlete.nationality);
+  // Brouillon : seule une marque complète part chez les autres.
+  const [draft, setDraft] = useState(null);
+  const text = draft ?? row?.mark ?? "";
   const goals = athleteTargets(entry, sheet, sets, year, language);
   const value = text ? parseTypedMark(text, markReference(entry, sheet, goals)) : null;
   const verdict = value == null ? null : resultVerdict(value, entry, sheet, sets, year, language, others);
   const targets = verdict ? verdict.targets : goals;
+  const onType = (next) => {
+    setDraft(next);
+    if (!next.trim()) {
+      if (row) onClear();
+    } else if (next.trim() !== row?.mark && parseTypedMark(next, markReference(entry, sheet, goals)) != null) onSave(next.trim());
+  };
+  // Fini de taper : on suit de nouveau la valeur partagée (corrigée par un autre, par exemple).
+  const onBlur = () => {
+    if (!text.trim() || value != null) setDraft(null);
+  };
   const example = pbOf(athlete) || sheet.record?.mark || (sheet.field ? "5.60" : "7.05");
   const age = Number(athlete.birthYear) > 1900 ? Number(year) - Number(athlete.birthYear) : null;
   const hasNational = targets.some((target) => target.kind === "nation");
@@ -136,11 +157,12 @@ function AthleteCard({ entry, sheet, sets, year, text, others, onType }) {
       </header>
       <div className="live-type">
         <label htmlFor="live-result">{tr("Résultat", "Result")}</label>
-        <input id="live-result" inputMode="decimal" autoComplete="off" placeholder={example} value={text} onChange={(e) => onType(e.target.value)} />
-        {text ? <button type="button" onClick={() => onType("")}>{tr("Effacer", "Clear")}</button> : null}
+        <input id="live-result" inputMode="decimal" autoComplete="off" placeholder={example} value={text} onChange={(e) => onType(e.target.value)} onBlur={onBlur} />
+        {text ? <button type="button" onClick={() => { onType(""); setDraft(null); }}>{tr("Effacer", "Clear")}</button> : null}
       </div>
       {verdict ? <Verdict verdict={verdict} field={sheet.field} /> : null}
-      {text && !verdict ? <p className="stats-muted stats-small">{tr(`Marque incomplète ou à vérifier. Exemple : ${example}`, `Incomplete mark, or one to check. Example: ${example}`)}</p> : null}
+      {verdict && row ? <p className="stats-muted stats-small">{row.pending ? tr("Envoi en cours…", "Sending…") : tr(`Partagé · ${row.by}, ${clockText(row.at, language)}`, `Shared · ${row.by}, ${clockText(row.at, language)}`)}</p> : null}
+      {text && !verdict ? <p className="stats-muted stats-small">{tr(`Marque incomplète ou à vérifier, pas encore partagée. Exemple : ${example}`, `Incomplete mark, or one to check: not shared yet. Example: ${example}`)}</p> : null}
       <ul className="live-targets">
         {targets.map((target) => (
           <li key={target.id} className={`is-${target.outcome || target.status}`}>
@@ -167,12 +189,15 @@ function AthleteCard({ entry, sheet, sets, year, text, others, onType }) {
 function AnimationLivePage() {
   const tr = useTr();
   const { language } = useLanguage();
-  const { year, data, loading, error, editions } = useSpeakerData();
+  const { currentUser, userProfile } = useAuth();
+  const { year, data, loading, error, editions, isExample } = useSpeakerData();
   const { sets, saved, loading: recordsLoading, error: recordsError } = useReferenceRecords();
   const now = useClock();
   const [pickedKey, setPickedKey] = useState("");
   const [athleteId, setAthleteId] = useState("");
-  const [results, saveResults] = useTypedResults(year);
+  const [saveError, setSaveError] = useState("");
+  const scope = isExample ? "exemple" : String(year);
+  const { rows, error: rowsError } = useLiveResults(scope);
 
   if (error) return <div className="notice-card notice-card--warn"><strong>{tr("Erreur de chargement", "Loading error")}</strong><p>{error}</p></div>;
   if (loading || !data || recordsLoading) return <p className="panel-note">{tr("Chargement…", "Loading…")}</p>;
@@ -185,18 +210,27 @@ function AnimationLivePage() {
   const threats = eventThreats(sheet, sets, year, language);
   const entry = sheet.entries.find((e) => e.athlete.id === athleteId) || null;
 
-  const typed = sheet.entries.map((e) => ({ entry: e, value: typedValue(e, sheet, sets, year, results) })).filter((row) => row.value != null);
+  const typed = typedResults(sheet, sets, year, rows);
+  const highlights = liveHighlights(data.sheets, sets, year, rows, language);
+  const canClear = getActiveRoles(userProfile).some((role) => ["admin", "gestionnaire"].includes(role));
+  const typedCount = Object.keys(rows).length;
+  const user = {
+    uid: currentUser?.uid || "",
+    label: [userProfile?.firstName, userProfile?.lastName].filter(Boolean).join(" ") || currentUser?.email || "",
+  };
 
   const typedMark = (e) => {
     const row = typed.find((r) => r.entry.athlete.id === e.athlete.id);
     return row ? formatMark(row.value, sheet.field) : "";
   };
 
-  function typeResult(athlete, text) {
-    const next = { ...results };
-    if (text) next[resultId(sheet, athlete)] = text;
-    else delete next[resultId(sheet, athlete)];
-    saveResults(next);
+  const send = (promise) => {
+    setSaveError("");
+    promise.catch((err) => setSaveError(err.message));
+  };
+
+  function clearAll() {
+    if (window.confirm(tr(`Effacer tous les résultats tapés (${typedCount}), pour tout le monde ? C'est définitif.`, `Delete all typed results (${typedCount}), for everyone? This cannot be undone.`))) send(clearLiveResults(scope, Object.keys(rows)));
   }
 
   function openEvent(key) {
@@ -216,8 +250,11 @@ function AnimationLivePage() {
         {currentKey && sheet.key === currentKey ? <span className="live-now">{tr("En cours", "Now")}</span> : null}
         {currentKey && sheet.key !== currentKey ? <button type="button" className="live-back" onClick={() => openEvent(currentKey)}>{tr("Épreuve en cours", "Current event")}</button> : null}
       </div>
+      {rowsError || saveError ? <p className="notice-card notice-card--warn">{tr("Résultats non partagés : ", "Results not shared: ")}{rowsError || saveError}</p> : null}
       {recordsError ? <p className="notice-card notice-card--warn">{tr("Records indisponibles : ", "Records unavailable: ")}{recordsError}</p> : null}
       {!saved.length && !recordsError ? <p className="stats-muted stats-small">{tr("Les records ne sont pas encore remplis (onglet Records) : seuls le record du meeting et les minima s'affichent.", "Records not filled in yet (Records tab): only the meeting record and entry standards are shown.")}</p> : null}
+
+      <Highlights rows={highlights} onOpen={(key, id) => { openEvent(key); setAthleteId(id); }} />
 
       <div className="live-cols">
         <div>
@@ -252,12 +289,13 @@ function AnimationLivePage() {
           {entry ? (
             <>
               <button type="button" className="live-close" onClick={() => setAthleteId("")}>{tr("← Tous les engagés", "← All entries")}</button>
-              <AthleteCard key={entry.athlete.id} entry={entry} sheet={sheet} sets={sets} year={year} text={results[resultId(sheet, entry.athlete)] || ""} others={typed} onType={(text) => typeResult(entry.athlete, text)} />
+              <AthleteCard key={`${sheet.key}|${entry.athlete.id}`} entry={entry} sheet={sheet} sets={sets} year={year} row={rows[liveResultKey(sheet.key, entry.athlete.id)]} others={typed} onSave={(mark) => send(saveLiveResult(scope, sheet.key, entry.athlete.id, mark, user))} onClear={() => send(deleteLiveResult(scope, sheet.key, entry.athlete.id))} />
             </>
           ) : <p className="live-empty">{tr("Choisis un athlète : ses records s'affichent ici.", "Pick an athlete: their records show here.")}</p>}
         </div>
       </div>
-      <p className="stats-muted stats-small">{tr("« Peut tomber » : PB meilleur que la marque, ou à moins de 1 % (courses) ou 2 % (concours).", "“Could fall”: PB better than the mark, or within 1% (track) or 2% (field).")} {tr("Les résultats tapés restent sur cet appareil.", "Typed results stay on this device.")}</p>
+      <p className="stats-muted stats-small">{tr("« Peut tomber » : PB meilleur que la marque, ou à moins de 1 % (courses) ou 2 % (concours).", "“Could fall”: PB better than the mark, or within 1% (track) or 2% (field).")} {tr("Les résultats tapés sont visibles par toutes les personnes qui ont accès à Animation.", "Typed results are visible to everyone with access to Animation.")}</p>
+      {canClear && typedCount ? <button type="button" className="live-more" onClick={clearAll}>{tr(`Effacer tous les résultats tapés (${typedCount})`, `Delete all typed results (${typedCount})`)}</button> : null}
     </div>
   );
 }

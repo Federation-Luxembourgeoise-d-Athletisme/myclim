@@ -211,7 +211,7 @@ const ORGANISATION_MODULES = [
   {
     value: "animation",
     label: "Animation",
-    help: "Fiches par épreuve pour le micro, chiffres de l'édition et comparaisons Bronze / Silver (lecture seule).",
+    help: "Fiches par épreuve pour le micro, chiffres de l'édition et comparaisons Bronze / Silver, et l'écran En direct où l'équipe tape les résultats.",
   },
 ];
 

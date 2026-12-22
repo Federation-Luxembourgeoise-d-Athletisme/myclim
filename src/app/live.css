@@ -53,7 +53,17 @@
 .live-verdict { display: grid; gap: 2px; margin-top: 8px; padding: 9px 12px; border-radius: 8px; background: #eef2f5; color: #17324a; }
 .live-verdict--hit { background: #e5f5ec; color: #0b5c38; }
 .live-verdict strong { font-size: 1.12rem; }
+.live-feed { margin-bottom: 12px; padding: 8px 12px; border: 1px solid #b9dfca; border-radius: 10px; background: #f1faf5; }
+.live-feed h3 { margin: 0 0 4px; font-size: 0.92rem; color: #0b5c38; }
+.live-feed ul { list-style: none; margin: 0; padding: 0; }
+.live-feed li button { display: grid; grid-template-columns: minmax(0, 190px) minmax(0, 260px) minmax(0, 1fr); gap: 2px 12px; align-items: baseline; width: 100%; padding: 7px 0; border: 0; border-top: 1px solid #d5ebdf; background: none; text-align: left; color: #17324a; }
+.live-feed small { color: #4b6072; }
+.live-feed strong { font-variant-numeric: tabular-nums; }
+.live-feed em { font-style: normal; font-size: 0.88rem; color: #0b5c38; }
+.live-more { min-height: 40px; padding: 0; border: 0; background: none; color: #1a4aa1; font-weight: 700; }
 @media (max-width: 800px) {
+  .live-feed li button { grid-template-columns: minmax(0, 1fr); }
+  .live-feed:has(+ .live-cols .live-detail.is-open) { display: none; }
   .live-cols { grid-template-columns: minmax(0, 1fr); }
   /* « En cours » passe à la ligne : le nom de l'épreuve reste entier. */
   .live-bar select { flex: 1 1 calc(100% - 100px); font-size: 0.92rem; }

@@ -133,3 +133,25 @@ export function resultVerdict(value, entry, sheet, sets, year, language = "fr", 
   targets.sort((a, b) => rank[a.outcome] - rank[b.outcome] || (a.outcome === "missed" ? b.margin - a.margin : prestige(a) - prestige(b)));
   return { value, targets, pb: margin(entry.pbValue), sb: margin(entry.sbValue) };
 }
+
+/** Résultats tapés d'une épreuve : [{ entry, value, at, by, pending }], marques illisibles écartées. */
+export function typedResults(sheet, sets, year, rows) {
+  return sheet.entries.map((entry) => {
+    const row = rows[`${sheet.key}|${entry.athlete.id}`];
+    if (!row) return null;
+    const value = parseTypedMark(row.mark, markReference(entry, sheet, athleteTargets(entry, sheet, sets, year)));
+    return value == null ? null : { ...row, entry, value };
+  }).filter(Boolean);
+}
+
+/** Temps forts : résultats qui battent ou égalent un record, ou réussissent un minima, du plus récent au plus ancien. */
+export function liveHighlights(sheets, sets, year, rows, language = "fr") {
+  return sheets.flatMap((sheet) => {
+    const typed = typedResults(sheet, sets, year, rows);
+    return typed.map((row) => ({
+      ...row,
+      sheet,
+      hits: resultVerdict(row.value, row.entry, sheet, sets, year, language, typed).targets.filter((target) => ["beaten", "equalled"].includes(target.outcome)),
+    }));
+  }).filter((row) => row.hits.length).sort((a, b) => (b.at?.getTime() || 0) - (a.at?.getTime() || 0));
+}

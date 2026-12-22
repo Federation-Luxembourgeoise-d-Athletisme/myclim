@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { athleteTargets, currentSheetKey, eventThreats, gapText, parseTypedMark, resultVerdict } from "../src/app/record-live.js";
+import { athleteTargets, currentSheetKey, eventThreats, gapText, liveHighlights, parseTypedMark, resultVerdict } from "../src/app/record-live.js";
 
 const key = "60m|W";
 const set = (id, extra, mark, athlete = "X") => ({ id, category: "senior", ...extra, records: { [key]: { mark, athlete } } });
@@ -84,4 +84,17 @@ test("result verdict in field events", () => {
   const field = { key: "highjump|M", field: true, record: { mark: "2.30", year: 2020 }, entries: [], slots: [] };
   const verdict = resultVerdict(2.33, entry("9", "A", "B", "FRA", 2.32, 2000), field, [], 2027);
   assert.deepEqual([verdict.targets[0].outcome, verdict.targets[0].margin, verdict.pb], ["beaten", 0.03, 0.01]);
+});
+
+test("highlights: latest first, only results that reach something", () => {
+  const rows = {
+    [`${key}|1`]: { mark: "7.00", at: new Date(1000) },
+    [`${key}|2`]: { mark: "7,02", at: new Date(3000) },
+    [`${key}|3`]: { mark: "7.03", at: new Date(2000) },
+    [`${key}|gone`]: { mark: "7.03", at: new Date(2000) },
+  };
+  const list = liveHighlights([sheet], sets, 2027, rows);
+  assert.deepEqual(list.map((row) => [row.entry.athlete.id, row.hits.map((hit) => hit.id).join()]), [
+    ["2", "nation-GER-senior,world-u20,std"], ["1", "nation-LUX-senior,meeting,std"],
+  ]);
 });
