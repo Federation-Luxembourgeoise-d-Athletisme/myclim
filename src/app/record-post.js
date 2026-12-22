@@ -8,6 +8,7 @@ import { formatMark } from "./statistics-levels.js";
 import { formatPersonName } from "./statistics-compute.js";
 
 const MEETING = "CMCM Luxembourg Indoor Meeting";
+const HASHTAGS = "#CMCMLuxembourgIndoorMeeting #Letzmakeithappen #WorldIndoorTour #athletics";
 
 const AREA = {
   europe: { fr: "d'Europe", en: "European" },
@@ -73,5 +74,6 @@ export function buildPost(verdict, entry, sheet, sets, language = "fr") {
     ...(lines.length ? ["", ...lines] : []),
     "",
     `📍 ${MEETING}, Coque`,
+    HASHTAGS,
   ].join("\n");
 }

@@ -22,12 +22,14 @@ test("post: records broken, standard and PB, in both languages", () => {
     "🏆 Record national en salle : ancienne marque 7.01 (Patrizia Van der Weken, 2026)",
     "🏆 Record du meeting : ancienne marque 7.07 (Patrizia Van der Weken, 2025)",
     "✅ Minima réussis : Euro indoor Valence 2027", `📈 Record personnel amélioré de 0,01${nbsp}s`, "", "📍 CMCM Luxembourg Indoor Meeting, Coque",
+    "#CMCMLuxembourgIndoorMeeting #Letzmakeithappen #WorldIndoorTour #athletics",
   ].join("\n"));
   assert.equal(post(7, "en"), [
     "🚨 National indoor record broken!", "", "🇱🇺 Patrizia Van der Weken", "60 m women · 7.00", "",
     "🏆 National indoor record: previous mark 7.01 (Patrizia Van der Weken, 2026)",
     "🏆 Meeting record: previous mark 7.07 (Patrizia Van der Weken, 2025)",
     "✅ Entry standard achieved: European Indoors Valencia 2027", `📈 Personal best improved by 0.01${nbsp}s`, "", "📍 CMCM Luxembourg Indoor Meeting, Coque",
+    "#CMCMLuxembourgIndoorMeeting #Letzmakeithappen #WorldIndoorTour #athletics",
   ].join("\n"));
 });
 
