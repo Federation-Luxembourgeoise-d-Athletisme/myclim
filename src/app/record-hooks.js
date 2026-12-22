@@ -22,6 +22,19 @@ export function useReferenceRecords() {
   return { ...state, sets };
 }
 
+/** Dernière recherche automatique du matin (functions/src/records-watch.js), pour admin et gestionnaires. */
+export function useDailyLookup(enabled) {
+  const [daily, setDaily] = useState(null);
+  useEffect(() => {
+    if (!enabled) return undefined;
+    return onSnapshot(doc(db, "recordLookups", "daily"), (snap) => {
+      const value = snap.data();
+      setDaily(value ? { sets: JSON.parse(value.sets || "[]"), errors: value.errors || [], at: value.checkedAt?.toDate?.() || null } : null);
+    }, () => setDaily(null));
+  }, [enabled]);
+  return daily;
+}
+
 export async function saveRecordSets(sets, userLabel = "") {
   const batch = writeBatch(db);
   sets.forEach(({ id, ...set }) => {

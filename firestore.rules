@@ -383,6 +383,12 @@ service cloud.firestore {
       allow write: if isAdminOrManager();
     }
 
+    // Résultat de la recherche automatique du matin (functions/src/records-watch.js).
+    match /recordLookups/{lookupId} {
+      allow read: if isAdminOrManager();
+      allow write: if false;
+    }
+
     // Animation › En direct : résultats tapés pendant le meeting, partagés entre
     // speaker et community manager (un document par athlète et par épreuve).
     match /liveResults/{resultId} {

@@ -1,99 +1,62 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import {
-  buildToplistUrl,
-  parseToplistHtml,
-  parseWaDate,
-  readToplistQuery,
-  selectToplistRows,
-  splitWaName,
-} from '../netlify/functions/_wa/toplist-core.mjs';
+import { findActionId, parseActionResponse, scriptUrls } from '../netlify/functions/_wa/action.mjs';
+import { buildToplistFilters, rankRows, readToplistQuery, toplistRows } from '../netlify/functions/_wa/toplist-core.mjs';
 
-// Rows copied from a real worldathletics.org toplist page (markup kept as served).
-const row = (rank, mark, href, name, dob, nat, pos, venue, date, score) => `
-  <tr>
-    <td data-th="Rank"> ${rank} </td>
-    <td data-th="Mark"> ${mark} </td>
-    <td data-th="WIND"> </td>
-    <td data-th="Competitor"> <a href="${href}"> ${name} </a> </td>
-    <td data-th="DOB"> ${dob} </td>
-    <td data-th="Nat"> <img alt="${nat}" class="tableflag" src="https://media.aws.iaaf.org/Flags/${nat}.gif" /> ${nat} </td>
-    <td data-th="Pos"> ${pos} </td>
-    <td data-th=" "></td>
-    <td data-th="Venue"> ${venue} </td>
-    <td data-th="Date"> ${date} </td>
-    <td data-th="ResultScore"> ${score} </td>
-  </tr>`;
+// Same fields as a real answer of worldathletics.org (December 2026).
+const result = (position, mark, id, firstName, lastName, nat, venue, extra = {}) => ({
+  position, race: 'f1', placement: '1', result: mark, resultScore: 1262, ISODate: '2026-03-20', venue, environment: 'outdoor', wind: null, records: null,
+  athlete: { id, name: `${firstName} ${lastName}`, nationalityCode: nat, firstName, lastName, ISOBirthDate: '2004-06-29', birthDateValidity: 'D', genderCode: 'm', url: `https://www.worldathletics.org/en/athletes/x-${id}/`, ...extra }, order: position,
+});
+const RESULTS = [
+  result(1, '6.31', 1, 'Armand', 'DUPLANTIS', 'SWE', 'IFU Arena, Uppsala (SWE) (i)'),
+  result(2, '6.20', 2, 'Emmanouil', 'KARALIS', 'GRE', 'Letzigrund, Zürich (SUI)'),
+  result(3, '6.17', 2, 'Emmanouil', 'KARALIS', 'GRE', 'Paiania (GRE) (i)'),
+  result(3, '6.17', 3, 'Alan', "J'HANNO-SMITH", 'LUX', 'Coque Sport Center, Luxembourg (LUX) (i)', { birthDateValidity: 'Y' }),
+  result(5, '6.00', 1, 'Armand', 'DUPLANTIS', 'SWE', 'Berlin (GER) (i)'),
+];
+const query = (text) => readToplistQuery(new URLSearchParams(text));
 
-const SAMPLE = `
-<table class="records-table">
-  <tr><th>Rank</th><th>Mark</th></tr>
-  ${row(1, '6.41', '/athletes/athlete=14961803', 'Jordan ANTHONY', '29 JUN 2004', 'USA', '1', 'Kujawsko-Pomorska Arena, Toruń (POL) (i)', '20 MAR 2026', 1262)}
-  ${row(2, '6.43', '/athletes/ghana/benjamin-azamati-14590512', 'Benjamin AZAMATI', '14 JAN 1998', 'GHA', '1f1', 'Notre Dame HS, Sherman Oaks, CA (USA)', '27 JUN 2026', 1250)}
-  ${row(3, '6.45', '/athletes/athlete=14976296', 'Kayinsola AJAYI', '14 SEP 2004', 'NGR', '1f1', 'R.A. &quot;Murray&quot; Fasken Indoor Track Stadium, College Station, TX (USA) (i)', '26 FEB 2026', 1239)}
-  ${row(3, '6.45', '/athletes/luxembourg/alan-jehanno-15059399', 'Alan J&#201;HANNO', '06 JUN 2002', 'LUX', '1f2', 'Coque Sport Center, Luxembourg (LUX) (i)', '10 JAN 2026', 1239)}
-  <tr><td data-th="Rank"></td><td data-th="Mark"></td></tr>
-</table>`;
-
-test('parseToplistHtml reads every row with WA id, names, dates and indoor flag', () => {
-  const rows = parseToplistHtml(SAMPLE);
-  assert.equal(rows.length, 4);
-  assert.deepEqual(
-    { ...rows[0] },
-    {
-      waRank: 1,
-      mark: '6.41',
-      wind: null,
-      competitor: 'Jordan ANTHONY',
-      firstName: 'Jordan',
-      lastName: 'Anthony',
-      waid: 14961803,
-      waUrl: 'https://worldathletics.org/athletes/athlete=14961803',
-      birthDate: '2004-06-29',
-      birthYear: 2004,
-      country: 'USA',
-      place: '1',
-      venue: 'Kujawsko-Pomorska Arena, Toruń (POL) (i)',
-      indoor: true,
-      date: '2026-03-20',
-      resultScore: 1262,
-    },
-  );
-  assert.equal(rows[1].indoor, false);
-  assert.equal(rows[1].waid, 14590512);
-  assert.equal(rows[2].venue, 'R.A. "Murray" Fasken Indoor Track Stadium, College Station, TX (USA) (i)');
-  assert.equal(rows[3].lastName, 'Jéhanno');
+test('response of the page is read, anything else is an error', () => {
+  const text = `0:{"a":"$@1","b":"2.3.1"}\n1:${JSON.stringify({ pagination: { totalItems: 5 }, data: { results: RESULTS } })}\n`;
+  assert.equal(parseActionResponse(text).data.results.length, 5);
+  assert.throws(() => parseActionResponse('0:{"a":"$@1"}\n1:null\n'), /no data/);
+  assert.throws(() => parseActionResponse('<html>'), /no data/);
 });
 
-test('selectToplistRows keeps WA ranks, or ranks indoor marks again with ties', () => {
-  const rows = parseToplistHtml(SAMPLE);
-  assert.deepEqual(selectToplistRows(rows, { limit: 2, indoorOnly: false }).map((r) => r.rank), [1, 2]);
-  const indoor = selectToplistRows(rows, { limit: 30, indoorOnly: true });
-  assert.deepEqual(indoor.map((r) => [r.rank, r.lastName]), [[1, 'Anthony'], [2, 'Ajayi'], [2, 'Jéhanno']]);
+test('rows: names, WA id, birth, indoor flag', () => {
+  const [first, , , fourth] = toplistRows(RESULTS, { indoorOnly: false });
+  assert.deepEqual(first, {
+    waRank: 1, mark: '6.31', wind: null, competitor: 'Armand DUPLANTIS', firstName: 'Armand', lastName: 'Duplantis', waid: 1,
+    waUrl: 'https://www.worldathletics.org/en/athletes/x-1/', birthDate: '2004-06-29', birthYear: 2004, country: 'SWE', place: '1f1',
+    venue: 'IFU Arena, Uppsala (SWE) (i)', indoor: true, date: '2026-03-20', resultScore: 1262,
+  });
+  assert.deepEqual([fourth.lastName, fourth.birthDate, fourth.birthYear], ["J'Hanno-Smith", null, 2004]);
 });
 
-test('splitWaName separates first name and family name', () => {
-  assert.deepEqual(splitWaName('Nina KENNEDY'), { firstName: 'Nina', lastName: 'Kennedy' });
-  assert.deepEqual(splitWaName('Mondo DUPLANTIS'), { firstName: 'Mondo', lastName: 'Duplantis' });
-  assert.deepEqual(splitWaName('Femke BOL-VAN DER MEER'), { firstName: 'Femke', lastName: 'Bol-Van Der Meer' });
-  assert.deepEqual(splitWaName("Mary Jane O'NEILL"), { firstName: 'Mary Jane', lastName: "O'Neill" });
+test('indoor only: best indoor mark of each athlete, ranked again with ties', () => {
+  const rows = toplistRows(RESULTS, { indoorOnly: true });
+  assert.deepEqual(rankRows(rows, { limit: 30, indoorOnly: true }).map((r) => [r.rank, r.waid, r.mark]), [[1, 1, '6.31'], [2, 2, '6.17'], [2, 3, '6.17']]);
+  assert.deepEqual(rankRows(toplistRows(RESULTS, {}), { limit: 2 }).map((r) => r.rank), [1, 2]);
 });
 
-test('parseWaDate turns WA dates into ISO', () => {
-  assert.equal(parseWaDate('05 APR 1997'), '1997-04-05');
-  assert.equal(parseWaDate('1997'), null);
-  assert.equal(parseWaDate(''), null);
+test('filters: short track list from 200 m up, all marks read for mixed lists', () => {
+  const track = buildToplistFilters(query('discipline=800-metres&sex=women&season=2027&regionType=area&region=europe&indoorOnly=1'), 2);
+  assert.deepEqual([track.disciplineId, track.gender, track.season, track.areaScope, track.regionCode, track.bestResultsOnly, track.page], ['10229579', 'w', '2027', 'area', 'EUR', true, 2]);
+  const vault = buildToplistFilters(query('discipline=pole-vault&regionType=countries&region=lux&indoorOnly=1'));
+  assert.deepEqual([vault.disciplineId, vault.areaScope, vault.regionCode, vault.bestResultsOnly], ['10229616', 'federation', 'LUX', false]);
+  assert.equal(buildToplistFilters(query('discipline=800-metres')).disciplineId, '10229501');
 });
 
-test('readToplistQuery validates and buildToplistUrl builds the WA page address', () => {
-  const query = readToplistQuery(new URLSearchParams('type=sprints&discipline=60-metres&sex=women&season=2026&regionType=countries&region=lux&indoorOnly=1'));
-  assert.equal(query.limit, 30);
-  assert.equal(query.indoorOnly, true);
-  assert.equal(
-    buildToplistUrl(query, 2),
-    'https://worldathletics.org/records/toplists/sprints/60-metres/all/women/senior/2026?regionType=countries&region=lux&page=2&bestResultsOnly=true',
-  );
-  assert.throws(() => readToplistQuery(new URLSearchParams('type=sprints&discipline=../x')), /slugs/);
-  assert.throws(() => readToplistQuery(new URLSearchParams('type=sprints&discipline=60-metres&regionType=area')), /region/);
+test('query is validated', () => {
+  assert.equal(query('discipline=60-metres').limit, 30);
+  for (const bad of ['discipline=../x', 'discipline=constructor', 'discipline=60-metres-hurdles', 'discipline=60-metres&regionType=area', 'discipline=60-metres&regionType=countries&region=luxembourg']) assert.throws(() => query(bad));
+});
+
+test('action id is found in the page scripts', () => {
+  assert.deepEqual(scriptUrls('<script src="/_next/static/chunks/a-1.js"></script><script src="/_next/static/chunks/a-1.js">'), ['https://www.worldathletics.org/_next/static/chunks/a-1.js']);
+  const id = '409e60ff37361c2bd38b48037206a1a3216b701489';
+  assert.equal(findActionId(`x=(0,r.createServerReference)("00aa17a179e98dc43a932d33a57769cb30",r.c,void 0,r.f,"getOther"),y=(0,eg.createServerReference)("${id}",eg.callServer,void 0,eg.findSourceMapURL,"getTopListsData")`, 'getTopListsData'), id);
+  assert.equal(findActionId('nothing', 'getTopListsData'), null);
 });

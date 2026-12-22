@@ -20,6 +20,15 @@
 .live-threat__who { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
 .live-threat__who button { border: 1px solid #dbe4ec; border-radius: 6px; background: #f6f9fb; padding: 5px 8px; font-size: 0.84rem; color: #17324a; }
 .live-threat__who small { color: #627788; }
+.live-season { margin-top: 10px; padding: 10px 12px; border: 1px solid #dbe4ec; border-radius: 10px; background: #fff; }
+.live-season h3 { margin: 0 0 4px; font-size: 0.92rem; color: #17324a; }
+.live-season div { display: grid; grid-template-columns: 92px 64px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 5px 0; border-top: 1px solid #e6edf3; font-size: 0.88rem; }
+.live-season span::first-letter { text-transform: uppercase; }
+.live-season div span { display: inline-block; }
+.live-season strong { font-variant-numeric: tabular-nums; }
+.live-season small { color: #4b6072; }
+.live-season p { margin: 4px 0 0; font-size: 0.8rem; color: #627788; }
+.live-places { list-style: none; margin: 8px 0 0; padding: 0; font-size: 0.9rem; color: #17324a; font-variant-numeric: tabular-nums; }
 .live-athletes { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 6px; }
 .live-athletes button { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 10px; border: 1px solid #dbe4ec; border-radius: 8px; background: #fff; text-align: left; color: #17324a; }
 .live-athletes button[aria-pressed="true"] { border-color: #17324a; background: #17324a; color: #fff; }

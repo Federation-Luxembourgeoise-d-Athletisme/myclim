@@ -29,6 +29,7 @@ export const NOTIFICATION_DEFAULTS = {
   u14_request: { inApp: true, push: true, email: false },
   physio_booking: { inApp: true, push: true, email: false },
   athlete_guests: { inApp: true, push: true, email: false },
+  record_update: { inApp: true, push: true, email: false },
   announcement: { inApp: true, push: true, email: true },
   test: { inApp: true, push: true, email: false },
 };

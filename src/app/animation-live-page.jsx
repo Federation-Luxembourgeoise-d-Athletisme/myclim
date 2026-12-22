@@ -11,6 +11,8 @@ import { athleteTargets, currentSheetKey, eventThreats, gapText, liveHighlights,
 import { buildPost } from "./record-post";
 import { formatPersonName } from "./statistics-compute";
 import { formatMark } from "./statistics-levels";
+import { SEASON_ZONES, entryRank, listRanks, ordinal, resultRanks, seasonSets, toplistEventOf } from "./season-marks";
+import { useSeasonLists } from "./season-marks-hooks";
 import { useSpeakerData } from "./statistics-levels-hooks";
 import { NoEntries } from "./statistics-levels-page";
 import { useTr } from "./use-tr";
@@ -20,7 +22,8 @@ import "./live.css";
  * Animation › En direct (speaker et community manager, pendant la course) :
  * l'épreuve suit le programme horaire le jour du meeting ; en haut ce qui peut
  * tomber, dessous les engagés ; un appui sur un athlète donne ses records, et le
- * résultat tapé dit ce qui est battu. Résultats partagés en temps réel (liveResults).
+ * résultat tapé dit ce qui est battu. Repères de la saison en salle : listes World Athletics.
+ * Résultats partagés en temps réel (liveResults).
  */
 
 const pbOf = (athlete) => athlete.pbIndoor || athlete.pb || athlete.waPbIndoor || "";
@@ -52,14 +55,14 @@ function Highlights({ rows, onOpen }) {
   if (!rows.length) return null;
   return (
     <section className="live-feed" aria-live="polite">
-      <h3>{tr("Records tombés et minima réussis", "Records and standards achieved")}</h3>
+      <h3>{tr("Records, meilleures perfs de l'année et minima", "Records, season leads and standards")}</h3>
       <ul>
         {(all ? rows : rows.slice(0, 3)).map((row) => (
           <li key={`${row.sheet.key}|${row.entry.athlete.id}`}>
             <button type="button" onClick={() => onOpen(row.sheet.key, row.entry.athlete.id)}>
               <small>{[clockText(row.at, language), row.sheet.label].filter(Boolean).join(" · ")}</small>
               <span><b>{formatPersonName(row.entry.athlete)}</b> <strong>{formatMark(row.value, row.sheet.field)}</strong></span>
-              <em>{row.hits.map((hit) => (hit.outcome === "equalled" && hit.kind !== "standard" ? `${hit.label} (${tr("égalé", "equalled")})` : hit.label)).join(", ")}</em>
+              <em>{row.hits.map((hit) => (hit.outcome === "equalled" && hit.kind !== "standard" ? `${hit.label} (${equalledWord(hit, tr)})` : hit.label)).join(", ")}</em>
             </button>
           </li>
         ))}
@@ -68,6 +71,9 @@ function Highlights({ rows, onOpen }) {
     </section>
   );
 }
+
+/** « égalé » (un record) ou « égalée » (une perf). */
+const equalledWord = (target, tr) => (target.kind === "season" ? tr("égalée", "equalled") : tr("égalé", "equalled"));
 
 function OutcomeText({ target, field }) {
   const tr = useTr();
@@ -79,17 +85,18 @@ function OutcomeText({ target, field }) {
     return <span className="live-gap">{tr(`mieux : ${who}`, `better: ${who}`)}</span>;
   }
   if (target.kind === "standard") return <span className="live-gap live-gap--better">{tr("Réussi", "Achieved")}</span>;
-  if (target.outcome === "equalled") return <span className="live-gap live-gap--better">{tr("Égalé", "Equalled")}</span>;
-  return <span className="live-gap live-gap--better">{tr(`Battu de ${text}`, `Beaten by ${text}`)}</span>;
+  if (target.outcome === "equalled") return <span className="live-gap live-gap--better">{target.kind === "season" ? tr("Égalée", "Equalled") : tr("Égalé", "Equalled")}</span>;
+  return <span className="live-gap live-gap--better">{target.kind === "season" ? tr(`Battue de ${text}`, `Beaten by ${text}`) : tr(`Battu de ${text}`, `Beaten by ${text}`)}</span>;
 }
 
-function Verdict({ verdict, field }) {
+function Verdict({ verdict, field, ranks }) {
   const tr = useTr();
   const { language } = useLanguage();
   const lines = verdict.targets.filter((target) => ["beaten", "equalled"].includes(target.outcome)).map((target) => ({
     id: target.id,
-    text: target.kind === "standard"
-      ? tr(`${target.label} : réussi`, `${target.label}: achieved`)
+    text: target.kind === "season"
+      ? `${target.label}${target.outcome === "equalled" ? ` ${equalledWord(target, tr)}` : ""}`
+      : target.kind === "standard" ? tr(`${target.label} : réussi`, `${target.label}: achieved`)
       : target.outcome === "equalled" ? tr(`${target.label} égalé`, `${target.label} equalled`) : tr(`${target.label} battu`, `${target.label} beaten`),
   }));
   const { pb, sb } = verdict;
@@ -99,9 +106,11 @@ function Verdict({ verdict, field }) {
   else if (sb > 0) personal = tr("Meilleure marque de sa saison", "Season's best");
   else if (pb != null) personal = tr(`À ${gapText(pb, field, language)} de son PB`, `${gapText(pb, field, language)} off PB`);
   const hasRecord = verdict.targets.some((target) => target.kind !== "standard" && ["beaten", "equalled"].includes(target.outcome));
+  const hit = lines.length || ranks.length;
   return (
-    <div className={`live-verdict${lines.length ? " live-verdict--hit" : ""}`} role="status">
-      {lines.length ? lines.map((line) => <strong key={line.id}>{line.text}</strong>) : <strong>{tr("Aucun record ni minima", "No record or standard")}</strong>}
+    <div className={`live-verdict${hit ? " live-verdict--hit" : ""}`} role="status">
+      {lines.length ? lines.map((line) => <strong key={line.id}>{line.text}</strong>) : hit ? null : <strong>{tr("Aucun record ni minima", "No record or standard")}</strong>}
+      {ranks.map(({ zone, rank }) => <span key={zone.id}>{tr(`${ordinal(rank)} perf ${zone.title.fr} de l'année en salle`, `${ordinal(rank, "en")} on this year's ${zone.title.en} indoor list`)}</span>)}
       {personal ? <span>{personal}</span> : null}
       {hasRecord ? <small>{tr("À confirmer avec le résultat officiel.", "To be confirmed with the official result.")}</small> : null}
     </div>
@@ -109,13 +118,13 @@ function Verdict({ verdict, field }) {
 }
 
 /** Post prêt à copier (CM) : retouchable avant de copier, refait si le résultat change. */
-function PostBox({ verdict, entry, sheet, sets }) {
+function PostBox({ verdict, entry, sheet, sets, ranks }) {
   const tr = useTr();
   const { language } = useLanguage();
   const [postLanguage, setPostLanguage] = useState(language === "fr" ? "fr" : "en");
   const [copied, setCopied] = useState("");
   const area = useRef(null);
-  const post = buildPost(verdict, entry, sheet, sets, postLanguage);
+  const post = buildPost(verdict, entry, sheet, sets, postLanguage, ranks);
   if (!post) return null;
   async function copy() {
     try {
@@ -144,7 +153,7 @@ function PostBox({ verdict, entry, sheet, sets }) {
 function TargetGap({ target, field }) {
   const tr = useTr();
   const { language } = useLanguage();
-  if (target.status === "holder") return <span className="live-gap live-gap--close">{tr("C'est son record", "Holds it")}</span>;
+  if (target.status === "holder") return <span className="live-gap live-gap--close">{target.kind === "season" ? tr("C'est sa perf", "Holds it") : tr("C'est son record", "Holds it")}</span>;
   if (target.status === "unknown") return <span className="live-gap">—</span>;
   if (target.gap === 0) return <span className="live-gap live-gap--better">{tr("PB égal", "PB equal")}</span>;
   const text = gapText(target.gap, field, language);
@@ -152,7 +161,55 @@ function TargetGap({ target, field }) {
   return <span className={`live-gap${target.status === "close" ? " live-gap--close" : ""}`}>{tr(`à ${text}`, `${text} away`)}</span>;
 }
 
-function AthleteCard({ entry, sheet, sets, year, row, others, onSave, onClear }) {
+/** Meilleures marques en salle de l'année pour l'épreuve : monde, Europe, Luxembourg. */
+function SeasonBox({ sheetKey, zones, previous, status, year }) {
+  const tr = useTr();
+  const { language } = useLanguage();
+  const event = toplistEventOf(sheetKey);
+  if (!event) return null;
+  const current = SEASON_ZONES.some((zone) => zones?.[zone.id]?.length);
+  const shown = current ? zones : previous;
+  const rows = SEASON_ZONES.map((zone) => ({ zone, list: shown?.[zone.id] || [] })).filter(({ list }) => list.length);
+  const shownYear = current || !rows.length ? year : year - 1;
+  return (
+    <section className="live-season">
+      <h3>{tr(`Meilleures perfs ${shownYear} en salle`, `${shownYear} indoor leads`)}</h3>
+      {rows.map(({ zone, list }) => (
+        <div key={zone.id}>
+          <span>{tr(zone.rank.fr, zone.rank.en)}</span>
+          <strong>{list[0].mark}</strong>
+          <small>{list[0].name} ({list[0].country}){zone.min > 1 && list.length >= 10 ? tr(` · 10e : ${list[9].mark}`, ` · 10th: ${list[9].mark}`) : ""}</small>
+        </div>
+      ))}
+      {event.missing ? <p>{tr("World Athletics ne propose pas encore cette épreuve dans ses nouvelles listes.", "World Athletics does not offer this event in its new lists yet.")}</p> : null}
+      {status?.loading ? <p>{tr("Lecture des listes World Athletics…", "Reading the World Athletics lists…")}</p> : null}
+      {!event.missing && !status?.loading && !current && !status?.error ? <p>{tr(`Aucune marque ${year} dans les listes pour l'instant.`, `No ${year} mark in the lists yet.`)}</p> : null}
+      {status?.error ? <p>{status.at ? tr("World Athletics ne répond pas : dernière lecture gardée.", "World Athletics is not responding: last copy kept.") : tr("Listes World Athletics indisponibles pour l'instant.", "World Athletics lists unavailable for now.")}</p> : null}
+      {status?.at ? <p>{tr(`World Athletics, lu à ${clockText(new Date(status.at), language)}`, `World Athletics, read at ${clockText(new Date(status.at), language)}`)}</p> : null}
+    </section>
+  );
+}
+
+/** « 2027 : 3e monde (7.05), 1re Europe » + place par SB parmi les engagés. */
+function SeasonPlaces({ entry, sheet, zones, previous, year }) {
+  const tr = useTr();
+  const { language } = useLanguage();
+  const text = (ranks) => ranks.map(({ zone, rank }) => `${ordinal(rank, language)} ${tr(zone.rank.fr, zone.rank.en)}`).join(" · ");
+  const lines = [[year, zones], [year - 1, previous]].map(([season, lists]) => {
+    const ranks = listRanks(entry.athlete, lists);
+    return ranks.length ? { season, mark: ranks[0].mark, text: text(ranks) } : null;
+  }).filter(Boolean);
+  const among = entryRank(entry, sheet);
+  if (!lines.length && !among) return null;
+  return (
+    <ul className="live-places">
+      {lines.map((line) => <li key={line.season}><b>{tr(`Salle ${line.season}`, `Indoor ${line.season}`)}</b> {line.mark} · {line.text}</li>)}
+      {among ? <li><b>{tr("Engagés", "Entries")}</b> {tr(`${ordinal(among.rank)} SB sur ${among.total}`, `${ordinal(among.rank, "en")} SB of ${among.total}`)}</li> : null}
+    </ul>
+  );
+}
+
+function AthleteCard({ entry, sheet, sets, year, row, others, zones, previous, day, onSave, onClear }) {
   const tr = useTr();
   const { language } = useLanguage();
   const { athlete, history } = entry;
@@ -164,6 +221,9 @@ function AthleteCard({ entry, sheet, sets, year, row, others, onSave, onClear })
   const value = text ? parseTypedMark(text, markReference(entry, sheet, goals)) : null;
   const verdict = value == null ? null : resultVerdict(value, entry, sheet, sets, year, language, others);
   const targets = verdict ? verdict.targets : goals;
+  // Une 1re place mondiale dit déjà tout ; sinon, la place dans chaque liste où l'athlète ne mène pas.
+  const leads = new Set((verdict?.targets || []).filter((target) => target.kind === "season" && ["beaten", "equalled"].includes(target.outcome)).map((target) => target.id));
+  const ranks = value == null ? [] : resultRanks(value, athlete, sheet.field, zones, day, others).filter(({ zone }) => !leads.has(`season-${zone.id}`));
   const onType = (next) => {
     setDraft(next);
     if (!next.trim()) {
@@ -189,13 +249,14 @@ function AthleteCard({ entry, sheet, sets, year, row, others, onSave, onClear })
           <div><dt>SB</dt><dd>{sbOf(athlete) || "—"}</dd></div>
         </dl>
       </header>
+      <SeasonPlaces entry={entry} sheet={sheet} zones={zones} previous={previous} year={year} />
       <div className="live-type">
         <label htmlFor="live-result">{tr("Résultat", "Result")}</label>
         <input id="live-result" inputMode="decimal" autoComplete="off" placeholder={example} value={text} onChange={(e) => onType(e.target.value)} onBlur={onBlur} />
         {text ? <button type="button" onClick={() => { onType(""); setDraft(null); }}>{tr("Effacer", "Clear")}</button> : null}
       </div>
-      {verdict ? <Verdict verdict={verdict} field={sheet.field} /> : null}
-      {verdict ? <PostBox verdict={verdict} entry={entry} sheet={sheet} sets={sets} /> : null}
+      {verdict ? <Verdict verdict={verdict} field={sheet.field} ranks={ranks} /> : null}
+      {verdict ? <PostBox verdict={verdict} entry={entry} sheet={sheet} sets={sets} ranks={ranks} /> : null}
       {verdict && row ? <p className="stats-muted stats-small">{row.pending ? tr("Envoi en cours…", "Sending…") : tr(`Partagé · ${row.by}, ${clockText(row.at, language)}`, `Shared · ${row.by}, ${clockText(row.at, language)}`)}</p> : null}
       {text && !verdict ? <p className="stats-muted stats-small">{tr(`Marque incomplète ou à vérifier, pas encore partagée. Exemple : ${example}`, `Incomplete mark, or one to check: not shared yet. Example: ${example}`)}</p> : null}
       <ul className="live-targets">
@@ -226,7 +287,7 @@ function AnimationLivePage() {
   const { language } = useLanguage();
   const { currentUser, userProfile } = useAuth();
   const { year, data, loading, error, editions, isExample } = useSpeakerData();
-  const { sets, saved, loading: recordsLoading, error: recordsError } = useReferenceRecords();
+  const { sets: recordSets, saved, loading: recordsLoading, error: recordsError } = useReferenceRecords();
   const now = useClock();
   const [pickedKey, setPickedKey] = useState("");
   const [athleteId, setAthleteId] = useState("");
@@ -234,14 +295,23 @@ function AnimationLivePage() {
   const scope = isExample ? "exemple" : String(year);
   const { rows, error: rowsError } = useLiveResults(scope);
 
+  const sheets = data?.sheets || [];
+  const day = editionDateYmd(editions.find((e) => Number(e.year ?? e.id) === Number(year))?.date);
+  const currentKey = currentSheetKey(sheets, day, now);
+  const index = Math.max(sheets.findIndex((s) => s.key === (pickedKey || currentKey)), 0);
+  const sheet = sheets[index] || null;
+  // Listes de l'épreuve affichée (cette année et la précédente) et des épreuves déjà courues.
+  const season = Number(year);
+  const typedKeys = sheets.filter((s) => Object.keys(rows).some((key) => key.startsWith(`${s.key}|`))).map((s) => ({ key: s.key, season }));
+  const { lists, status } = useSeasonLists(sheet ? [{ key: sheet.key, season }, { key: sheet.key, season: season - 1 }, ...typedKeys] : []);
+
   if (error) return <div className="notice-card notice-card--warn"><strong>{tr("Erreur de chargement", "Loading error")}</strong><p>{error}</p></div>;
   if (loading || !data || recordsLoading) return <p className="panel-note">{tr("Chargement…", "Loading…")}</p>;
   if (!data.sheets.length) return <NoEntries year={year} />;
 
-  const edition = editions.find((e) => Number(e.year ?? e.id) === Number(year));
-  const currentKey = currentSheetKey(data.sheets, editionDateYmd(edition?.date), now);
-  const index = Math.max(data.sheets.findIndex((s) => s.key === (pickedKey || currentKey)), 0);
-  const sheet = data.sheets[index];
+  const sets = [...recordSets, ...seasonSets(lists[season] || {}, season, day)];
+  const zones = lists[season]?.[sheet.key];
+  const previous = lists[season - 1]?.[sheet.key];
   const threats = eventThreats(sheet, sets, year, language);
   const entry = sheet.entries.find((e) => e.athlete.id === athleteId) || null;
 
@@ -309,6 +379,7 @@ function AnimationLivePage() {
               </div>
             )) : <p className="stats-muted stats-small">{tr("Aucun engagé n'a un PB assez proche d'un record.", "No entry has a PB close enough to a record.")}</p>}
           </section>
+          <SeasonBox sheetKey={sheet.key} zones={zones} previous={previous} status={status[season]?.[sheet.key]} year={season} />
           <h3 className="live-h">{tr("Engagés", "Entries")} <small>{tr("touche un athlète", "tap an athlete")}</small></h3>
           <div className="live-athletes">
             {sheet.entries.map((e) => (
@@ -324,7 +395,7 @@ function AnimationLivePage() {
           {entry ? (
             <>
               <button type="button" className="live-close" onClick={() => setAthleteId("")}>{tr("← Tous les engagés", "← All entries")}</button>
-              <AthleteCard key={`${sheet.key}|${entry.athlete.id}`} entry={entry} sheet={sheet} sets={sets} year={year} row={rows[liveResultKey(sheet.key, entry.athlete.id)]} others={typed} onSave={(mark) => send(saveLiveResult(scope, sheet.key, entry.athlete.id, mark, user))} onClear={() => send(deleteLiveResult(scope, sheet.key, entry.athlete.id))} />
+              <AthleteCard key={`${sheet.key}|${entry.athlete.id}`} entry={entry} sheet={sheet} sets={sets} year={year} row={rows[liveResultKey(sheet.key, entry.athlete.id)]} others={typed} zones={zones} previous={previous} day={day} onSave={(mark) => send(saveLiveResult(scope, sheet.key, entry.athlete.id, mark, user))} onClear={() => send(deleteLiveResult(scope, sheet.key, entry.athlete.id))} />
             </>
           ) : <p className="live-empty">{tr("Choisis un athlète : ses records s'affichent ici.", "Pick an athlete: their records show here.")}</p>}
         </div>

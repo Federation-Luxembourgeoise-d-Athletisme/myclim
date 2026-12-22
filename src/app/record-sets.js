@@ -172,7 +172,7 @@ export function recordsForSheet(sets, sheet, year) {
     .filter((row) => row.record?.mark);
 }
 
-const KIND_ORDER = ["world", "area", "nation", "standard"];
+const KIND_ORDER = ["world", "area", "nation", "season", "standard"];
 const CATEGORY_ORDER = RECORD_CATEGORIES.map((category) => category.value);
 
 export function sortSets(sets) {

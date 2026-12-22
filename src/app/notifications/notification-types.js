@@ -63,6 +63,13 @@ export const NOTIFICATION_TYPES = [
     defaults: { inApp: true, push: true, email: false },
   },
   {
+    id: "record_update",
+    label: { fr: "Records à vérifier", en: "Records to check" },
+    hint: { fr: "Quand la recherche automatique du matin trouve un nouveau record.", en: "When the automatic morning search finds a new record." },
+    roles: MANAGERS,
+    defaults: { inApp: true, push: true, email: false },
+  },
+  {
     id: "announcement",
     label: { fr: "Messages de l'organisation", en: "Messages from the organisers" },
     hint: { fr: "Annonces envoyées par un administrateur (ex. le jour J).", en: "Announcements sent by an administrator (e.g. on meeting day)." },
