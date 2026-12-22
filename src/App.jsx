@@ -121,6 +121,8 @@ const StatisticsLevelsPage = lazyNamed(() => import("./app/statistics-levels-pag
 const StatisticsToplistsPage = lazyNamed(() => import("./app/statistics-toplists-page"), "StatisticsToplistsPage");
 const SpeakerSheetsPage = lazyNamed(() => import("./app/statistics-levels-page"), "SpeakerSheetsPage");
 const AnimationLayout = lazyNamed(() => import("./app/animation-pages"), "AnimationLayout");
+const AnimationLivePage = lazyNamed(() => import("./app/animation-live-page"), "AnimationLivePage");
+const AnimationRecordsPage = lazyNamed(() => import("./app/animation-records-page"), "AnimationRecordsPage");
 const AnimationEditionPage = lazyNamed(() => import("./app/animation-pages"), "AnimationEditionPage");
 const WebsiteNewsPageScreen = lazyNamed(() => import("./app/website-admin-pages"), "WebsiteNewsPage");
 const WebsiteSponsorsPageScreen = lazyNamed(() => import("./app/website-admin-pages"), "WebsiteSponsorsPage");
@@ -879,6 +881,8 @@ export default function App() {
                 <Route path="animation" element={<AnimationLayout />}>
                   <Route index element={<AnimationEditionPage />} />
                   <Route path="fiches" element={<SpeakerSheetsPage />} />
+                  <Route path="direct" element={<AnimationLivePage />} />
+                  <Route path="records" element={<AnimationRecordsPage />} />
                   <Route path="niveaux" element={<StatisticsLevelsPage />} />
                 </Route>
               </Route>

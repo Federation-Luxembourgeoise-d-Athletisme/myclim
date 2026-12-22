@@ -64,7 +64,8 @@ export function isFieldEvent(discipline) {
 
 /** « 1:48.91 » → 108.91 ; « 7,87 » → 7.87 ; « 6.55i », « 6.55 (=PB) » → 6.55 ; DNF… → null. */
 export function markValue(mark) {
-  const s = String(mark || "").replace(",", ".").trim().match(/^\d+(?::\d+)*(?:\.\d+)?/);
+  // Anciens records du meeting écrits « 3.34.63 » : le premier point sépare les minutes.
+  const s = String(mark || "").replace(",", ".").trim().replace(/^(\d+)\.(\d{2}\.\d{1,2})\b/, "$1:$2").match(/^\d+(?::\d+)*(?:\.\d+)?/);
   if (!s) return null;
   const value = s[0].split(":").reduce((total, part) => total * 60 + Number(part), 0);
   return Number.isFinite(value) && value > 0 ? value : null;

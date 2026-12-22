@@ -9,9 +9,12 @@ import { useTr } from "./use-tr";
 /**
  * Module Animation (/app/animation) : pour les speakers (équipe « Speakers
  * (Athle.ch) ») et toute équipe de l'organisation qui a le module, plus les
- * rôles des Statistiques. Lecture seule : rien sur les voyages ni les contacts.
+ * rôles des Statistiques. Rien sur les voyages ni les contacts.
  *  - L'édition en direct : chiffres calculés sur les engagés ;
  *  - Fiches par épreuve, dans l'ordre du programme horaire ;
+ *  - En direct : épreuve en cours, ce qui peut tomber, records de l'athlète choisi ;
+ *  - Records : monde, continents, pays, Luxembourg, minima (admin et
+ *    gestionnaires les mettent à jour, voir animation-records-page.jsx) ;
  *  - Par niveau : sans label / Bronze / Silver.
  * L'édition affichée suit ?edition= (sinon l'édition active).
  */
@@ -34,8 +37,10 @@ function AnimationLayout() {
     setSearchParams(value === "exemple" ? { exemple: "1" } : value ? { edition: value } : {}, { replace: true });
   }
   const tabs = [
+    { to: `${BASE}/direct`, label: tr("En direct", "Live") },
     { to: BASE, end: true, label: tr(`L'édition ${year}`, `The ${year} edition`) },
     { to: `${BASE}/fiches`, label: tr("Fiches par épreuve", "Event sheets") },
+    { to: `${BASE}/records`, label: "Records" },
     { to: `${BASE}/niveaux`, label: tr("Par niveau", "By level") },
   ];
 
@@ -62,8 +67,8 @@ function AnimationLayout() {
         </div>
         <p className="stats-muted animation-layout__note">
           {tr(
-            "Lecture seule. Noms, nations, épreuves et performances uniquement.",
-            "Read only. Names, nations, events and marks only.",
+            "Noms, nations, épreuves et performances uniquement.",
+            "Names, nations, events and marks only.",
           )}
         </p>
       </div>

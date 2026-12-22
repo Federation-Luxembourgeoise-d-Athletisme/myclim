@@ -1,0 +1,22 @@
+/* Animation › Records (animation-records-page.jsx) ; la barre reprend toplists.css. */
+@import "./toplists.css";
+.records__bar input[type="search"] { width: 190px; font: inherit; font-size: 0.84rem; padding: 3px 8px; border-radius: 6px; border: 1px solid #c9d4de; }
+.records__table { min-width: 720px; }
+.records .records__table td, .records .records__table th { font-size: 0.84rem; padding: 4px 6px; }
+.records__table input[type="checkbox"] { width: auto; margin: 0; }
+.records__mark { font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.records__was { color: #627788; }
+.records__first td { border-top: 2px solid #c9d4de; }
+.records__review, .records__form { margin-bottom: 12px; }
+.records__scroll { max-height: 420px; overflow: auto; }
+.records__actions { display: flex; gap: 6px; margin-top: 10px; }
+.records__fields { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.records__fields label { display: grid; gap: 2px; font-size: 0.78rem; color: #627788; flex: 1 1 130px; }
+.records__fields input, .records__grid input { font: inherit; font-size: 0.84rem; padding: 3px 6px; border-radius: 6px; border: 1px solid #c9d4de; width: 100%; }
+.records__grid { width: auto; margin-top: 8px; }
+.records__grid input { width: 90px; }
+@media (max-width: 640px) { .records__bar input[type="search"] { width: 100%; } }
+/* Le tableau défile dans son cadre, la page ne déborde jamais (390 px compris). */
+.records, .records .stats-box { min-width: 0; max-width: 100%; }
+.animation-layout .tabbed-page__body { min-width: 0; }
+.records .sheet-name { white-space: normal; }

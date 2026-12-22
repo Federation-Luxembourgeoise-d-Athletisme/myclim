@@ -376,6 +376,29 @@ service cloud.firestore {
       allow write: if isAdminOrManager();
     }
 
+    // Records de référence (monde, continents, pays, minima) : affichés aux
+    // speakers dans Animation, tenus à jour par admin / gestionnaire.
+    match /referenceRecords/{setId} {
+      allow read: if isAdminOrManager() || isMeetingDirector() || hasOrganisationModule("animation");
+      allow write: if isAdminOrManager();
+    }
+
+    // Animation › En direct : résultats tapés pendant le meeting, partagés entre
+    // speaker et community manager (un document par athlète et par épreuve).
+    match /liveResults/{resultId} {
+      function canUseAnimation() {
+        return isAdminOrManager() || isMeetingDirector() || hasOrganisationModule("animation");
+      }
+      allow read, delete: if canUseAnimation();
+      allow create, update: if canUseAnimation() &&
+        request.resource.data.keys().hasOnly(["scope", "sheetKey", "athleteId", "mark", "by", "byUid", "at"]) &&
+        resultId == request.resource.data.scope + "|" + request.resource.data.sheetKey + "|" + request.resource.data.athleteId &&
+        request.resource.data.mark is string && request.resource.data.mark.size() <= 12 &&
+        request.resource.data.by is string && request.resource.data.by.size() <= 80 &&
+        request.resource.data.byUid == request.auth.uid &&
+        request.resource.data.at == request.time;
+    }
+
     match /meetingWinners/{winnerId} {
       allow read: if true;
       allow write: if isAdminOrManager();

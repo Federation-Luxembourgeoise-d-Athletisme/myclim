@@ -26,6 +26,13 @@
   to   = "/.netlify/functions/wa-athlete?waid=:waid"
   status = 200
 
+# Records (world, areas, nations) for Animation › Records
+# (see netlify/functions/records-lookup.mjs)
+[[redirects]]
+  from = "/api/records"
+  to   = "/.netlify/functions/records-lookup"
+  status = 200
+
 # CMCM photo gallery — only the CMCM category of flaphoto.net
 # (see netlify/functions/flaphoto-gallery.mjs)
 [[redirects]]
