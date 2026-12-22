@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAuth } from "../context/auth-context";
 import { useLanguage } from "./language-context";
 import { clearLiveResults, deleteLiveResult, liveResultKey, saveLiveResult, useLiveResults } from "./live-results-hooks";
@@ -8,6 +8,7 @@ import { nationName } from "./record-sets";
 import { normalizeNoc } from "./record-nations";
 import { useReferenceRecords } from "./record-hooks";
 import { athleteTargets, currentSheetKey, eventThreats, gapText, liveHighlights, markReference, parseTypedMark, resultVerdict, typedResults } from "./record-live";
+import { buildPost } from "./record-post";
 import { formatPersonName } from "./statistics-compute";
 import { formatMark } from "./statistics-levels";
 import { useSpeakerData } from "./statistics-levels-hooks";
@@ -107,6 +108,39 @@ function Verdict({ verdict, field }) {
   );
 }
 
+/** Post prêt à copier (CM) : retouchable avant de copier, refait si le résultat change. */
+function PostBox({ verdict, entry, sheet, sets }) {
+  const tr = useTr();
+  const { language } = useLanguage();
+  const [postLanguage, setPostLanguage] = useState(language === "fr" ? "fr" : "en");
+  const [copied, setCopied] = useState("");
+  const area = useRef(null);
+  const post = buildPost(verdict, entry, sheet, sets, postLanguage);
+  if (!post) return null;
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(area.current.value);
+      setCopied(post);
+    } catch {
+      // Copie refusée par le téléphone : le texte est sélectionné, reste à appuyer sur « Copier ».
+      area.current.focus();
+      area.current.select();
+    }
+  }
+  return (
+    <details className="live-post">
+      <summary>{tr("Post prêt à copier", "Post ready to copy")}</summary>
+      <div className="live-post__bar">
+        {[["fr", "Français"], ["en", "English"]].map(([value, label]) => (
+          <button key={value} type="button" aria-pressed={postLanguage === value} onClick={() => setPostLanguage(value)}>{label}</button>
+        ))}
+        <button type="button" className="live-post__copy" onClick={copy}>{copied === post ? tr("Copié", "Copied") : tr("Copier", "Copy")}</button>
+      </div>
+      <textarea key={post} ref={area} defaultValue={post} rows={post.split("\n").length + 5} aria-label={tr("Texte du post", "Post text")} onChange={() => setCopied("")} />
+    </details>
+  );
+}
+
 function TargetGap({ target, field }) {
   const tr = useTr();
   const { language } = useLanguage();
@@ -161,6 +195,7 @@ function AthleteCard({ entry, sheet, sets, year, row, others, onSave, onClear })
         {text ? <button type="button" onClick={() => { onType(""); setDraft(null); }}>{tr("Effacer", "Clear")}</button> : null}
       </div>
       {verdict ? <Verdict verdict={verdict} field={sheet.field} /> : null}
+      {verdict ? <PostBox verdict={verdict} entry={entry} sheet={sheet} sets={sets} /> : null}
       {verdict && row ? <p className="stats-muted stats-small">{row.pending ? tr("Envoi en cours…", "Sending…") : tr(`Partagé · ${row.by}, ${clockText(row.at, language)}`, `Shared · ${row.by}, ${clockText(row.at, language)}`)}</p> : null}
       {text && !verdict ? <p className="stats-muted stats-small">{tr(`Marque incomplète ou à vérifier, pas encore partagée. Exemple : ${example}`, `Incomplete mark, or one to check: not shared yet. Example: ${example}`)}</p> : null}
       <ul className="live-targets">

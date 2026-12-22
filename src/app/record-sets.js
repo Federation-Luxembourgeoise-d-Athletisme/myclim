@@ -97,6 +97,12 @@ export function nationName(code, language = "fr") {
 // Code sportif → code ISO à deux lettres, pour le nom français du pays.
 const ISO2 = Object.fromEntries(("ALB:AL ALG:DZ AND:AD ARG:AR ARM:AM AUS:AU AUT:AT AZE:AZ BAH:BS BAR:BB BDI:BI BEL:BE BEN:BJ BER:BM BIH:BA BLR:BY BOT:BW BRA:BR BRN:BH BUL:BG BUR:BF CAN:CA CHI:CL CHN:CN CIV:CI CMR:CM COD:CD COL:CO CPV:CV CRO:HR CUB:CU CYP:CY CZE:CZ DEN:DK DJI:DJ DOM:DO ECU:EC EGY:EG ERI:ER ESP:ES EST:EE ETH:ET FIN:FI FRA:FR GAB:GA GAM:GM GBR:GB GEO:GE GER:DE GHA:GH GRE:GR GRN:GD HAI:HT HUN:HU INA:ID IND:IN IRI:IR IRL:IE ISL:IS ISR:IL ITA:IT JAM:JM JPN:JP KAZ:KZ KEN:KE KOS:XK KSA:SA KUW:KW LAT:LV LBA:LY LBR:LR LIE:LI LTU:LT LUX:LU MAR:MA MDA:MD MEX:MX MKD:MK MLI:ML MLT:MT MNE:ME MON:MC MRI:MU NAM:NA NED:NL NGR:NG NOR:NO NZL:NZ PER:PE POL:PL POR:PT PUR:PR QAT:QA ROU:RO RSA:ZA RUS:RU RWA:RW SEN:SN SKN:KN SLO:SI SMR:SM SOM:SO SRB:RS SRI:LK SUD:SD SUI:CH SVK:SK SWE:SE TAN:TZ TOG:TG TTO:TT TUN:TN TUR:TR UGA:UG UKR:UA URU:UY USA:US UZB:UZ VEN:VE ZAM:ZM ZIM:ZW").split(" ").map((pair) => pair.split(":")));
 
+/** Drapeau en émoji (« LUX » ou « DEU » → 🇱🇺, 🇩🇪), "" si le pays n'est pas connu. */
+export function nationFlag(code) {
+  const iso = ISO2[findNation(code)?.code];
+  return iso ? String.fromCodePoint(...[...iso].map((letter) => 0x1F1E6 + letter.charCodeAt(0) - 65)) : "";
+}
+
 /** Pays connus des engagés (codes sportifs), le Luxembourg toujours compris. */
 export function entryNations(athletes) {
   const codes = new Set(["LUX"]);

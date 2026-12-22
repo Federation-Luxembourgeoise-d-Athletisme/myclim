@@ -60,6 +60,13 @@
 .live-feed small { color: #4b6072; }
 .live-feed strong { font-variant-numeric: tabular-nums; }
 .live-feed em { font-style: normal; font-size: 0.88rem; color: #0b5c38; }
+.live-post { margin-top: 8px; border: 1px solid #dbe4ec; border-radius: 8px; padding: 0 12px; }
+.live-post summary { padding: 10px 0; font-weight: 700; color: #1a4aa1; cursor: pointer; }
+.live-post__bar { display: flex; gap: 6px; }
+.live-post__bar button { min-height: 40px; padding: 0 12px; border: 1px solid #c9d4de; border-radius: 8px; background: #fff; color: #17324a; }
+.live-post__bar button[aria-pressed="true"] { border-color: #17324a; font-weight: 700; }
+.live-post__bar .live-post__copy { margin-left: auto; min-width: 84px; border-color: #17324a; background: #17324a; color: #fff; font-weight: 700; }
+.live-post textarea { display: block; box-sizing: border-box; width: 100%; margin: 8px 0 12px; padding: 9px 10px; border: 1px solid #c9d4de; border-radius: 8px; font: inherit; line-height: 1.45; resize: vertical; field-sizing: content; }
 .live-more { min-height: 40px; padding: 0; border: 0; background: none; color: #1a4aa1; font-weight: 700; }
 @media (max-width: 800px) {
   .live-feed li button { grid-template-columns: minmax(0, 1fr); }
