@@ -73,8 +73,8 @@ export function eventThreats(sheet, sets, year, language = "fr") {
 export function gapText(gap, field, language = "fr") {
   if (gap == null) return "";
   const abs = Math.abs(gap);
-  if (field) return `${Math.round(abs * 100)} cm`;
-  return `${language === "fr" ? abs.toFixed(2).replace(".", ",") : abs.toFixed(2)} s`;
+  if (field) return `${Math.round(abs * 100)}\u00a0cm`;
+  return `${language === "fr" ? abs.toFixed(2).replace(".", ",") : abs.toFixed(2)}\u00a0s`;
 }
 
 const minutes = (time) => {
@@ -89,4 +89,47 @@ export function currentSheetKey(sheets, meetingDay, now = new Date()) {
   const clock = Number(parts.hour) * 60 + Number(parts.minute);
   const slots = sheets.flatMap((sheet) => sheet.slots.map((slot) => ({ key: sheet.key, at: minutes(slot.time) }))).filter((slot) => slot.at != null).sort((a, b) => a.at - b.at);
   return (slots.filter((slot) => slot.at <= clock).pop() || slots[0])?.key || null;
+}
+
+/**
+ * Marque tapée en direct → valeur, ou null si elle est incomplète ou invraisemblable
+ * (« 7 », « 7.0 », « 705 »). Le pavé numérique du téléphone n'a que la virgule :
+ * « 3,34,63 », « 3.34.63 » et « 3:34.63 » se lisent pareil.
+ */
+export function parseTypedMark(text, reference) {
+  const match = String(text || "").trim().match(/^(?:(\d{1,2})[:.,])?(\d{1,2})[.,](\d{2})$/);
+  if (!match || (match[1] && Number(match[2]) >= 60)) return null;
+  const value = Math.round((Number(match[1] || 0) * 60 + Number(match[2]) + Number(match[3]) / 100) * 100) / 100;
+  if (!value || (reference && Math.abs(value - reference) / reference > 0.4)) return null;
+  return value;
+}
+
+/** Référence de vraisemblance d'une marque tapée : PB, sinon record du meeting, sinon un autre record. */
+export function markReference(entry, sheet, targets) {
+  return entry.pbValue ?? markValue(sheet.record?.mark) ?? targets[0]?.value ?? null;
+}
+
+const PRESTIGE = { world: 0, area: 1, nation: 2, meeting: 3, standard: 5 };
+const prestige = (target) => (/-u\d+$/.test(target.id) ? 4 : PRESTIGE[target.kind] ?? 6);
+
+/**
+ * Ce que vaut un résultat. `others` = autres résultats tapés dans l'épreuve
+ * [{ entry, value }] : un record passé aussi par un meilleur résultat n'est pas annoncé.
+ * outcome : "beaten" | "equalled" | "surpassed" (mieux que la marque, mais un autre a fait
+ * encore mieux) | "missed" ; margin = écart à la marque (positif = mieux).
+ */
+export function resultVerdict(value, entry, sheet, sets, year, language = "fr", others = []) {
+  const margin = (reference) => (reference == null ? null : Math.round((sheet.field ? value - reference : reference - value) * 100) / 100);
+  const rivals = others.filter((other) => other.entry.athlete.id !== entry.athlete.id && other.value != null && margin(other.value) < 0)
+    .map((other) => ({ ...other, ids: new Set(athleteTargets(other.entry, sheet, sets, year, language).map((target) => target.id)) }))
+    .sort((a, b) => (sheet.field ? b.value - a.value : a.value - b.value));
+  const targets = athleteTargets(entry, sheet, sets, year, language).map((target) => {
+    const diff = margin(target.value);
+    if (diff < 0) return { ...target, margin: diff, outcome: "missed" };
+    const better = target.kind === "standard" ? null : rivals.find((rival) => rival.ids.has(target.id));
+    return { ...target, margin: diff, outcome: better ? "surpassed" : diff > 0 ? "beaten" : "equalled", better: better || null };
+  });
+  const rank = { beaten: 0, equalled: 0, surpassed: 1, missed: 2 };
+  targets.sort((a, b) => rank[a.outcome] - rank[b.outcome] || (a.outcome === "missed" ? b.margin - a.margin : prestige(a) - prestige(b)));
+  return { value, targets, pb: margin(entry.pbValue), sb: margin(entry.sbValue) };
 }

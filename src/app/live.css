@@ -26,6 +26,7 @@
 .live-athletes b { font-size: 0.76rem; min-width: 30px; }
 .live-athletes span { flex: 1; min-width: 0; font-weight: 600; }
 .live-athletes em { font-style: normal; font-size: 0.86rem; font-variant-numeric: tabular-nums; }
+.live-athletes em strong { padding: 2px 7px; border-radius: 6px; background: #e5f5ec; color: #0b5c38; font-size: 1rem; }
 .live-detail { position: sticky; top: 10px; }
 .live-empty { margin: 0; color: #627788; }
 .live-close { display: none; }
@@ -44,6 +45,14 @@
 .live-gap--close { color: #a15c00; font-weight: 800; }
 .live-gap--better { color: #0f7a4a; font-weight: 800; }
 .live-card__history { margin: 8px 0 0; font-size: 0.88rem; color: #4b6072; }
+.live-type { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
+.live-type label { font-weight: 700; font-size: 0.9rem; color: #17324a; }
+.live-type input { width: 130px; min-width: 0; min-height: 44px; padding: 4px 10px; border: 2px solid #17324a; border-radius: 8px; background: #fff; font: inherit; font-size: 1.3rem; font-weight: 800; font-variant-numeric: tabular-nums; }
+.live-type input::placeholder { color: #a9b7c4; font-weight: 400; }
+.live-type button { min-height: 40px; border: 0; background: none; color: #1a4aa1; font-weight: 700; }
+.live-verdict { display: grid; gap: 2px; margin-top: 8px; padding: 9px 12px; border-radius: 8px; background: #eef2f5; color: #17324a; }
+.live-verdict--hit { background: #e5f5ec; color: #0b5c38; }
+.live-verdict strong { font-size: 1.12rem; }
 @media (max-width: 800px) {
   .live-cols { grid-template-columns: minmax(0, 1fr); }
   /* « En cours » passe à la ligne : le nom de l'épreuve reste entier. */

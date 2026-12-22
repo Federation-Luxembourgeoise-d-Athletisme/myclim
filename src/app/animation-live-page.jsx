@@ -4,8 +4,9 @@ import { editionDateYmd } from "./meeting-edition-utils";
 import { nationName } from "./record-sets";
 import { normalizeNoc } from "./record-nations";
 import { useReferenceRecords } from "./record-hooks";
-import { athleteTargets, currentSheetKey, eventThreats, gapText } from "./record-live";
+import { athleteTargets, currentSheetKey, eventThreats, gapText, markReference, parseTypedMark, resultVerdict } from "./record-live";
 import { formatPersonName } from "./statistics-compute";
+import { formatMark } from "./statistics-levels";
 import { useSpeakerData } from "./statistics-levels-hooks";
 import { NoEntries } from "./statistics-levels-page";
 import { useTr } from "./use-tr";
@@ -14,7 +15,8 @@ import "./live.css";
 /**
  * Animation › En direct (speaker et community manager, pendant la course) :
  * l'épreuve suit le programme horaire le jour du meeting ; en haut ce qui peut
- * tomber, dessous les engagés ; un appui sur un athlète donne ses records.
+ * tomber, dessous les engagés ; un appui sur un athlète donne ses records, et le
+ * résultat tapé dit ce qui est battu. Résultats gardés sur l'appareil seulement.
  */
 
 const pbOf = (athlete) => athlete.pbIndoor || athlete.pb || athlete.waPbIndoor || "";
@@ -29,6 +31,74 @@ function useClock(ms = 30000) {
   return now;
 }
 
+// Le téléphone peut recharger la page quand on passe sur Instagram : on garde la saisie.
+const storageKey = (year) => `myclim-live-results-${year}`;
+function readResults(year) {
+  try {
+    return JSON.parse(localStorage.getItem(storageKey(year))) || {};
+  } catch {
+    return {};
+  }
+}
+
+function useTypedResults(year) {
+  const [state, setState] = useState(() => ({ year, results: readResults(year) }));
+  const results = state.year === year ? state.results : readResults(year);
+  function save(next) {
+    setState({ year, results: next });
+    try {
+      localStorage.setItem(storageKey(year), JSON.stringify(next));
+    } catch { /* stockage refusé : la saisie reste à l'écran */ }
+  }
+  return [results, save];
+}
+
+const resultId = (sheet, athlete) => `${sheet.key}|${athlete.id}`;
+
+function typedValue(entry, sheet, sets, year, results) {
+  const text = results[resultId(sheet, entry.athlete)];
+  return text ? parseTypedMark(text, markReference(entry, sheet, athleteTargets(entry, sheet, sets, year))) : null;
+}
+
+function OutcomeText({ target, field }) {
+  const tr = useTr();
+  const { language } = useLanguage();
+  const text = gapText(target.margin, field, language);
+  if (target.outcome === "missed") return <span className="live-gap">{tr(`manqué de ${text}`, `missed by ${text}`)}</span>;
+  if (target.outcome === "surpassed") {
+    const who = `${formatMark(target.better.value, field)} (${formatPersonName(target.better.entry.athlete)})`;
+    return <span className="live-gap">{tr(`mieux : ${who}`, `better: ${who}`)}</span>;
+  }
+  if (target.kind === "standard") return <span className="live-gap live-gap--better">{tr("Réussi", "Achieved")}</span>;
+  if (target.outcome === "equalled") return <span className="live-gap live-gap--better">{tr("Égalé", "Equalled")}</span>;
+  return <span className="live-gap live-gap--better">{tr(`Battu de ${text}`, `Beaten by ${text}`)}</span>;
+}
+
+function Verdict({ verdict, field }) {
+  const tr = useTr();
+  const { language } = useLanguage();
+  const lines = verdict.targets.filter((target) => ["beaten", "equalled"].includes(target.outcome)).map((target) => ({
+    id: target.id,
+    text: target.kind === "standard"
+      ? tr(`${target.label} : réussi`, `${target.label}: achieved`)
+      : target.outcome === "equalled" ? tr(`${target.label} égalé`, `${target.label} equalled`) : tr(`${target.label} battu`, `${target.label} beaten`),
+  }));
+  const { pb, sb } = verdict;
+  let personal = "";
+  if (pb > 0) personal = tr(`Nouveau PB, amélioré de ${gapText(pb, field, language)}`, `New PB, improved by ${gapText(pb, field, language)}`);
+  else if (pb === 0) personal = tr("PB égalé", "PB equalled");
+  else if (sb > 0) personal = tr("Meilleure marque de sa saison", "Season's best");
+  else if (pb != null) personal = tr(`À ${gapText(pb, field, language)} de son PB`, `${gapText(pb, field, language)} off PB`);
+  const hasRecord = verdict.targets.some((target) => target.kind !== "standard" && ["beaten", "equalled"].includes(target.outcome));
+  return (
+    <div className={`live-verdict${lines.length ? " live-verdict--hit" : ""}`} role="status">
+      {lines.length ? lines.map((line) => <strong key={line.id}>{line.text}</strong>) : <strong>{tr("Aucun record ni minima", "No record or standard")}</strong>}
+      {personal ? <span>{personal}</span> : null}
+      {hasRecord ? <small>{tr("À confirmer avec le résultat officiel.", "To be confirmed with the official result.")}</small> : null}
+    </div>
+  );
+}
+
 function TargetGap({ target, field }) {
   const tr = useTr();
   const { language } = useLanguage();
@@ -40,12 +110,16 @@ function TargetGap({ target, field }) {
   return <span className={`live-gap${target.status === "close" ? " live-gap--close" : ""}`}>{tr(`à ${text}`, `${text} away`)}</span>;
 }
 
-function AthleteCard({ entry, sheet, sets, year }) {
+function AthleteCard({ entry, sheet, sets, year, text, others, onType }) {
   const tr = useTr();
   const { language } = useLanguage();
   const { athlete, history } = entry;
   const noc = normalizeNoc(athlete.nationality);
-  const targets = athleteTargets(entry, sheet, sets, year, language);
+  const goals = athleteTargets(entry, sheet, sets, year, language);
+  const value = text ? parseTypedMark(text, markReference(entry, sheet, goals)) : null;
+  const verdict = value == null ? null : resultVerdict(value, entry, sheet, sets, year, language, others);
+  const targets = verdict ? verdict.targets : goals;
+  const example = pbOf(athlete) || sheet.record?.mark || (sheet.field ? "5.60" : "7.05");
   const age = Number(athlete.birthYear) > 1900 ? Number(year) - Number(athlete.birthYear) : null;
   const hasNational = targets.some((target) => target.kind === "nation");
   return (
@@ -60,12 +134,19 @@ function AthleteCard({ entry, sheet, sets, year }) {
           <div><dt>SB</dt><dd>{sbOf(athlete) || "—"}</dd></div>
         </dl>
       </header>
+      <div className="live-type">
+        <label htmlFor="live-result">{tr("Résultat", "Result")}</label>
+        <input id="live-result" inputMode="decimal" autoComplete="off" placeholder={example} value={text} onChange={(e) => onType(e.target.value)} />
+        {text ? <button type="button" onClick={() => onType("")}>{tr("Effacer", "Clear")}</button> : null}
+      </div>
+      {verdict ? <Verdict verdict={verdict} field={sheet.field} /> : null}
+      {text && !verdict ? <p className="stats-muted stats-small">{tr(`Marque incomplète ou à vérifier. Exemple : ${example}`, `Incomplete mark, or one to check. Example: ${example}`)}</p> : null}
       <ul className="live-targets">
         {targets.map((target) => (
-          <li key={target.id} className={`is-${target.status}`}>
+          <li key={target.id} className={`is-${target.outcome || target.status}`}>
             <span className="live-targets__label">{target.label}{target.holder ? <small>{target.holder}{target.noc ? ` (${target.noc})` : ""}{target.when ? ` · ${target.when}` : ""}</small> : null}</span>
             <strong>{target.mark}</strong>
-            <TargetGap target={target} field={sheet.field} />
+            {verdict ? <OutcomeText target={target} field={sheet.field} /> : <TargetGap target={target} field={sheet.field} />}
           </li>
         ))}
       </ul>
@@ -91,6 +172,7 @@ function AnimationLivePage() {
   const now = useClock();
   const [pickedKey, setPickedKey] = useState("");
   const [athleteId, setAthleteId] = useState("");
+  const [results, saveResults] = useTypedResults(year);
 
   if (error) return <div className="notice-card notice-card--warn"><strong>{tr("Erreur de chargement", "Loading error")}</strong><p>{error}</p></div>;
   if (loading || !data || recordsLoading) return <p className="panel-note">{tr("Chargement…", "Loading…")}</p>;
@@ -102,6 +184,20 @@ function AnimationLivePage() {
   const sheet = data.sheets[index];
   const threats = eventThreats(sheet, sets, year, language);
   const entry = sheet.entries.find((e) => e.athlete.id === athleteId) || null;
+
+  const typed = sheet.entries.map((e) => ({ entry: e, value: typedValue(e, sheet, sets, year, results) })).filter((row) => row.value != null);
+
+  const typedMark = (e) => {
+    const row = typed.find((r) => r.entry.athlete.id === e.athlete.id);
+    return row ? formatMark(row.value, sheet.field) : "";
+  };
+
+  function typeResult(athlete, text) {
+    const next = { ...results };
+    if (text) next[resultId(sheet, athlete)] = text;
+    else delete next[resultId(sheet, athlete)];
+    saveResults(next);
+  }
 
   function openEvent(key) {
     // Revenir à l'épreuve en cours = suivre de nouveau le programme horaire.
@@ -147,7 +243,7 @@ function AnimationLivePage() {
               <button key={e.athlete.id} type="button" aria-pressed={e.athlete.id === athleteId} onClick={() => setAthleteId(e.athlete.id)}>
                 <b>{normalizeNoc(e.athlete.nationality) || "—"}</b>
                 <span>{formatPersonName(e.athlete)}{e.pacer ? <small> {tr("lièvre", "pacer")}</small> : null}</span>
-                <em>{pbOf(e.athlete)}</em>
+                <em>{typedMark(e) ? <strong>{typedMark(e)}</strong> : pbOf(e.athlete)}</em>
               </button>
             ))}
           </div>
@@ -156,12 +252,12 @@ function AnimationLivePage() {
           {entry ? (
             <>
               <button type="button" className="live-close" onClick={() => setAthleteId("")}>{tr("← Tous les engagés", "← All entries")}</button>
-              <AthleteCard key={entry.athlete.id} entry={entry} sheet={sheet} sets={sets} year={year} />
+              <AthleteCard key={entry.athlete.id} entry={entry} sheet={sheet} sets={sets} year={year} text={results[resultId(sheet, entry.athlete)] || ""} others={typed} onType={(text) => typeResult(entry.athlete, text)} />
             </>
           ) : <p className="live-empty">{tr("Choisis un athlète : ses records s'affichent ici.", "Pick an athlete: their records show here.")}</p>}
         </div>
       </div>
-      <p className="stats-muted stats-small">{tr("« Peut tomber » : PB meilleur que la marque, ou à moins de 1 % (courses) ou 2 % (concours).", "“Could fall”: PB better than the mark, or within 1% (track) or 2% (field).")}</p>
+      <p className="stats-muted stats-small">{tr("« Peut tomber » : PB meilleur que la marque, ou à moins de 1 % (courses) ou 2 % (concours).", "“Could fall”: PB better than the mark, or within 1% (track) or 2% (field).")} {tr("Les résultats tapés restent sur cet appareil.", "Typed results stay on this device.")}</p>
     </div>
   );
 }
