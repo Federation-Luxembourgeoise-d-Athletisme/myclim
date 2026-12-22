@@ -1,0 +1,26 @@
+[
+  {
+    "id": "standard-eic-2027",
+    "kind": "standard",
+    "category": "senior",
+    "name": "Minima Euro indoor Valence 2027",
+    "nameEn": "European Indoors Valencia 2027 standard",
+    "source": "European Athletics (avril 2026)",
+    "sourceUrl": "https://lengvoji.lt/wp-content/uploads/2026/04/norm2027EIC.pdf",
+    "sourceDate": "2026-04-30",
+    "period": "2026-02-22/2027-02-21",
+    "records": {
+      "60m|M": { "mark": "6.58" }, "60m|W": { "mark": "7.17" },
+      "400m|M": { "mark": "45.90" }, "400m|W": { "mark": "51.70" },
+      "800m|M": { "mark": "1:45.60" }, "800m|W": { "mark": "2:00.40" },
+      "1500m|M": { "mark": "3:35.50" }, "1500m|W": { "mark": "4:05.50" },
+      "3000m|M": { "mark": "7:40.00" }, "3000m|W": { "mark": "8:46.00" },
+      "60mhurdles|M": { "mark": "7.61" }, "60mhurdles|W": { "mark": "7.95" },
+      "highjump|M": { "mark": "2.29" }, "highjump|W": { "mark": "1.97" },
+      "polevault|M": { "mark": "5.90" }, "polevault|W": { "mark": "4.73" },
+      "longjump|M": { "mark": "8.17" }, "longjump|W": { "mark": "6.83" },
+      "triplejump|M": { "mark": "17.00" }, "triplejump|W": { "mark": "14.35" },
+      "shotput|M": { "mark": "21.20" }, "shotput|W": { "mark": "18.90" }
+    }
+  }
+]

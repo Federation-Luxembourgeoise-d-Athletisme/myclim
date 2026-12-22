@@ -376,6 +376,13 @@ service cloud.firestore {
       allow write: if isAdminOrManager();
     }
 
+    // Records de référence (monde, continents, pays, minima) : affichés aux
+    // speakers dans Animation, tenus à jour par admin / gestionnaire.
+    match /referenceRecords/{setId} {
+      allow read: if isAdminOrManager() || isMeetingDirector() || hasOrganisationModule("animation");
+      allow write: if isAdminOrManager();
+    }
+
     match /meetingWinners/{winnerId} {
       allow read: if true;
       allow write: if isAdminOrManager();
